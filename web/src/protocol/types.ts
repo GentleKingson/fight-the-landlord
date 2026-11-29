@@ -217,6 +217,7 @@ export interface IncomingPayloadMap {
     player_hands: PlayerHand[];
     multiplier: number;
     scores: PlayerScore[];
+    spring_type?: 'spring' | 'anti_spring' | '';
   };
   stats_result: StatsResultPayload;
   leaderboard_result: { type: string; entries: LeaderboardEntry[] };

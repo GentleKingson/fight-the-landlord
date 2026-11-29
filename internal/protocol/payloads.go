@@ -230,6 +230,7 @@ type GameOverPayload struct {
 	PlayerHands []PlayerHand  `json:"player_hands"` // 所有玩家剩余手牌
 	Multiplier  int           `json:"multiplier"`   // 最终倍数
 	Scores      []PlayerScore `json:"scores"`       // 每位玩家本局得分
+	SpringType  string        `json:"spring_type,omitempty"`
 }
 
 // PlayerHand 玩家手牌信息（用于游戏结束展示）

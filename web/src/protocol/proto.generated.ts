@@ -1290,6 +1290,7 @@ export function encodeGameOverPayload(msg: MsgRecord, w: ProtoWriter = Writer.cr
   wRepMsg(w, 34, msg.player_hands, encodePlayerHand);
   wI64(w, 40, msg.multiplier);
   wRepMsg(w, 50, msg.scores, encodePlayerScore);
+  wStr(w, 58, msg.spring_type);
   return w;
 }
 
@@ -1303,6 +1304,7 @@ export function decodeGameOverPayload(input: ProtoReader | Uint8Array, length?: 
     player_hands: [] as unknown[],
     multiplier: 0,
     scores: [] as unknown[],
+    spring_type: '',
   };
   while (r.pos < end) {
     const tag = r.uint32();
@@ -1313,6 +1315,7 @@ export function decodeGameOverPayload(input: ProtoReader | Uint8Array, length?: 
       case 34: (out.player_hands as unknown[]).push(decodePlayerHand(r, r.uint32())); break;
       case 40: out.multiplier = rI64(r); break;
       case 50: (out.scores as unknown[]).push(decodePlayerScore(r, r.uint32())); break;
+      case 58: out.spring_type = r.string(); break;
       default: r.skipType(tag & 7); break;
     }
   }

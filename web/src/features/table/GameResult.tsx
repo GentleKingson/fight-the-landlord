@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MsgType } from '../../protocol/types';
+import { springFeedback } from '../../shared/resultPresentation';
 import { resolveSettlementOutcome } from '../../shared/ui/backgroundScene';
 import { useAppStore } from '../../stores/appStore';
 import type { GameSocket } from '../../transport/wsClient';
@@ -19,6 +20,7 @@ export function GameResult({ socket }: GameResultProps) {
   const finalMultiplier = useAppStore((state) => state.finalMultiplier);
   const scores = useAppStore((state) => state.scores);
   const snapshot = useAppStore((state) => state.endSnapshot);
+  const spring = springFeedback(snapshot?.springType);
   const reviewEndTable = useAppStore((state) => state.reviewEndTable);
   const outcome = resolveSettlementOutcome(playerId, winnerId, winnerIsLandlord, scores);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -42,14 +44,16 @@ export function GameResult({ socket }: GameResultProps) {
     <main className="result-screen" data-outcome={outcome}>
       <section className="result-panel">
         <header className="result-heading">
-          <span className="result-badge">{winnerIsLandlord ? '地主获胜' : '农民获胜'}</span>
+          <span className="result-badge">
+            {winnerIsLandlord ? '地主获胜' : '农民获胜'}{spring && ` · ${spring.label}`}
+          </span>
           <h1 ref={heading} tabIndex={-1}>
             {outcome === 'victory' ? '你赢了' : outcome === 'defeat' ? '你输了' : '本局结束'}
           </h1>
           <p>
             {winnerName || '获胜玩家'} · {winnerIsLandlord ? '地主' : '农民'}获胜
           </p>
-          <p>最终倍数 x{finalMultiplier || 1}</p>
+          <p>{spring && `${spring.reason} · `}最终倍数 x{finalMultiplier || 1}</p>
         </header>
         <div className="score-list">
           {[...scores]

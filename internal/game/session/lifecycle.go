@@ -185,6 +185,7 @@ func (gs *GameSession) endGame(winner *GamePlayer) {
 		PlayerHands: playerHands,
 		Multiplier:  multiplier,
 		Scores:      scores,
+		SpringType:  gs.springType(winner),
 	})
 	gs.broadcast(gs.lastResult)
 
@@ -215,16 +216,21 @@ func (gs *GameSession) finalMultiplier(winner *GamePlayer) int {
 		mult *= 2
 	}
 
-	// 春天：地主获胜且农民一张牌都没出过
-	// 反春天：农民获胜且地主只在首攻出过一手牌
-	switch {
-	case winner.IsLandlord && gs.farmerPlays == 0:
-		mult *= 2
-	case !winner.IsLandlord && gs.landlordPlays == 1:
+	if gs.springType(winner) != "" {
 		mult *= 2
 	}
-
 	return mult
+}
+
+func (gs *GameSession) springType(winner *GamePlayer) string {
+	switch {
+	case winner.IsLandlord && gs.farmerPlays == 0:
+		return "spring"
+	case !winner.IsLandlord && gs.landlordPlays == 1:
+		return "anti_spring"
+	default:
+		return ""
+	}
 }
 
 // computeScores 按最终倍数计算各玩家得分（地主独自对抗两名农民）

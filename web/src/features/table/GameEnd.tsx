@@ -3,7 +3,7 @@ import { SoundToggle } from '../../audio/SoundToggle';
 import type { CardInfo, PlayerInfo } from '../../protocol/types';
 import { Card } from '../../shared/cards/Card';
 import { sortPlayedCards } from '../../shared/cards/cardModel';
-import { RESULT_ACTION_GUARD_MS } from '../../shared/resultPresentation';
+import { RESULT_ACTION_GUARD_MS, springFeedback } from '../../shared/resultPresentation';
 import { useAppStore } from '../../stores/appStore';
 import { END_REVEAL_DURATION_MS, type EndSnapshot } from '../../stores/endGame';
 
@@ -80,6 +80,7 @@ export function GameEnd() {
   const right = snapshot.players.find((player) => player.seat === ((me?.seat ?? 0) + 1) % 3);
   const remaining = deadline === null ? 0 : Math.max(0, Math.ceil((deadline - now) / 1000));
   const review = view === 'review';
+  const spring = springFeedback(snapshot.springType);
   const unlockAt = deadline === null ? 0 : deadline - END_REVEAL_DURATION_MS + RESULT_ACTION_GUARD_MS;
 
   return (
@@ -89,6 +90,7 @@ export function GameEnd() {
           <span className="end-table__eyebrow">斗地主 · 房间 {snapshot.roomCode || '练习桌'}</span>
           <h1 ref={heading} tabIndex={-1}>
             {review ? '本局牌面' : '本局已结束'}
+            {spring && ` · ${spring.label}`}
           </h1>
         </div>
         <div className="end-table__tools">

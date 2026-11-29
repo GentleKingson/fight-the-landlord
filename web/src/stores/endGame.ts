@@ -16,6 +16,7 @@ export interface EndSnapshot {
   winnerName: string;
   winnerIsLandlord: boolean;
   finalMultiplier: number;
+  springType?: IncomingPayloadMap['game_over']['spring_type'];
   scores: PlayerScore[];
 }
 
@@ -54,6 +55,7 @@ export function captureEndSnapshot(state: TableSource, result: IncomingPayloadMa
     winnerName: result.winner_name,
     winnerIsLandlord: result.is_landlord,
     finalMultiplier: result.multiplier || 1,
+    springType: result.spring_type,
     scores: (result.scores ?? []).map((score) => ({ ...score }))
   };
 }

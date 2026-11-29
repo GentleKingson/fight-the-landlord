@@ -122,4 +122,5 @@ message GameOverPayload {
   repeated PlayerHand player_hands = 4;
   int64 multiplier = 5;             // 最终倍数
   repeated PlayerScore scores = 6;  // 每位玩家本局得分
+  string spring_type = 7;           // spring / anti_spring；普通结算为空
 }
