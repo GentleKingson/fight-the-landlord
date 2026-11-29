@@ -933,8 +933,9 @@ type GameOverPayload struct {
 	WinnerName    string                 `protobuf:"bytes,2,opt,name=winner_name,json=winnerName,proto3" json:"winner_name,omitempty"`
 	IsLandlord    bool                   `protobuf:"varint,3,opt,name=is_landlord,json=isLandlord,proto3" json:"is_landlord,omitempty"`
 	PlayerHands   []*PlayerHand          `protobuf:"bytes,4,rep,name=player_hands,json=playerHands,proto3" json:"player_hands,omitempty"`
-	Multiplier    int64                  `protobuf:"varint,5,opt,name=multiplier,proto3" json:"multiplier,omitempty"` // 最终倍数
-	Scores        []*PlayerScore         `protobuf:"bytes,6,rep,name=scores,proto3" json:"scores,omitempty"`          // 每位玩家本局得分
+	Multiplier    int64                  `protobuf:"varint,5,opt,name=multiplier,proto3" json:"multiplier,omitempty"`                  // 最终倍数
+	Scores        []*PlayerScore         `protobuf:"bytes,6,rep,name=scores,proto3" json:"scores,omitempty"`                           // 每位玩家本局得分
+	SpringType    string                 `protobuf:"bytes,7,opt,name=spring_type,json=springType,proto3" json:"spring_type,omitempty"` // spring / anti_spring；普通结算为空
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1009,6 +1010,13 @@ func (x *GameOverPayload) GetScores() []*PlayerScore {
 		return x.Scores
 	}
 	return nil
+}
+
+func (x *GameOverPayload) GetSpringType() string {
+	if x != nil {
+		return x.SpringType
+	}
+	return ""
 }
 
 var File_internal_protocol_proto_game_proto protoreflect.FileDescriptor
@@ -1100,7 +1108,7 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	" \x01(\tR\vactionToken\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
-	"playerName\"\xf8\x01\n" +
+	"playerName\"\x99\x02\n" +
 	"\x0fGameOverPayload\x12\x1b\n" +
 	"\twinner_id\x18\x01 \x01(\tR\bwinnerId\x12\x1f\n" +
 	"\vwinner_name\x18\x02 \x01(\tR\n" +
@@ -1111,7 +1119,9 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	"\n" +
 	"multiplier\x18\x05 \x01(\x03R\n" +
 	"multiplier\x12-\n" +
-	"\x06scores\x18\x06 \x03(\v2\x15.protocol.PlayerScoreR\x06scoresB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
+	"\x06scores\x18\x06 \x03(\v2\x15.protocol.PlayerScoreR\x06scores\x12\x1f\n" +
+	"\vspring_type\x18\a \x01(\tR\n" +
+	"springTypeB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
 
 var (
 	file_internal_protocol_proto_game_proto_rawDescOnce sync.Once

@@ -301,6 +301,7 @@ func encodeServerGameMessages(msgType protocol.MessageType, payload any) (proto.
 			PlayerHands: convert.PlayerHandsToProto(p.PlayerHands),
 			Multiplier:  int64(p.Multiplier),
 			Scores:      convert.PlayerScoresToProto(p.Scores),
+			SpringType:  p.SpringType,
 		}, true
 	}
 	return nil, false

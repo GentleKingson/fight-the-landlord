@@ -5,10 +5,9 @@ import {
   type CardInfo,
   type DealTiming,
   type GameStateDto,
+  type IncomingPayloadMap,
   type LeaderboardEntry,
-  type PlayerHand,
   type PlayerInfo,
-  type PlayerScore,
   type RoomListItem,
   type StatsResultPayload
 } from '../protocol/types';
@@ -525,14 +524,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (!['dealing', 'bidding', 'playing', 'game_over'].includes(state.phase)) break;
         // A replay must not restart the reveal or interrupt review.
         if (state.endSnapshot) break;
-        const payload = message.payload as {
-          winner_id: string;
-          winner_name: string;
-          is_landlord: boolean;
-          multiplier: number;
-          scores: PlayerScore[];
-          player_hands: PlayerHand[];
-        };
+        const payload = message.payload as IncomingPayloadMap['game_over'];
         const endSnapshot = captureEndSnapshot(state, payload);
         set({
           deal: null,

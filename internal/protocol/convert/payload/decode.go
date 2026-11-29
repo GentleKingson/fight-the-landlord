@@ -467,6 +467,7 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 			PlayerHands: convert.ProtoToPlayerHands(pbMsg.PlayerHands),
 			Multiplier:  int(pbMsg.Multiplier),
 			Scores:      convert.ProtoToPlayerScores(pbMsg.Scores),
+			SpringType:  pbMsg.SpringType,
 		}
 		return true, nil
 	}
