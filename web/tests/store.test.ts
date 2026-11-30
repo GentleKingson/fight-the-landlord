@@ -1,7 +1,33 @@
 import './resetStore';
 import { describe, expect, it } from 'vitest';
+import { decodeMessage, encodeMessage } from '../src/protocol/codec';
 import { MsgType } from '../src/protocol/types';
 import { useAppStore } from '../src/stores/appStore';
+
+it.each([true, false])('takes scores from the wire on deal, replay, reconnect and settlement (ranked=%s)', (ranked) => {
+  const receive = (type: string, payload: Record<string, unknown>) => {
+    useAppStore.getState().handleMessage(decodeMessage(encodeMessage(type, payload)));
+  };
+  receive(MsgType.GameStart, {});
+  receive(MsgType.DealCards, { base_score: 1, multiplier: 2 });
+  expect(useAppStore.getState()).toMatchObject({ baseScore: 1, multiplier: 2 });
+  const bomb = { player_id: 'p2', hand_type: '炸弹', multiplier: 4 };
+  receive(MsgType.CardPlayed, bomb);
+  receive(MsgType.CardPlayed, bomb);
+  expect(useAppStore.getState().multiplier).toBe(4);
+  useAppStore.setState({ baseScore: 99, multiplier: 99 });
+  receive(MsgType.Reconnected, { game_state: { phase: 'playing', base_score: 1, multiplier: 16 } });
+  expect(useAppStore.getState()).toMatchObject({ baseScore: 1, multiplier: 16 });
+  const scores = [{ player_id: 'p2', is_landlord: true, score: -64 }, { player_id: 'p1', score: 32 }, { player_id: 'p3', score: 32 }];
+  receive(MsgType.GameOver, {
+    winner_id: 'p1', base_score: 1, bid_multiplier: 2, bomb_count: 2, rocket_count: 1,
+    spring_type: 'anti_spring', multiplier: 32, ranked, scores
+  });
+  expect(useAppStore.getState().endSnapshot).toMatchObject({
+    ranked, baseScore: 1, bidMultiplier: 2, bombCount: 2, rocketCount: 1,
+    springType: 'anti_spring', finalMultiplier: 32, scores
+  });
+});
 
 describe('reconnect preserves recoverable table state', () => {
   it.each([1, 4, 8])('restores authoritative x%i multiplier through a playing snapshot and turn replay', (multiplier) => {
@@ -20,7 +46,7 @@ describe('reconnect preserves recoverable table state', () => {
     useAppStore.setState({ playerId: 'farmer', multiplier: 4, cardCounter: {} });
     const receive = useAppStore.getState().handleMessage;
     receive({ type: MsgType.Reconnected, payload: {
-      player_id: 'farmer', game_state: { phase, players: [], hand, bottom_cards: [] }
+      player_id: 'farmer', game_state: { phase, players: [], hand, bottom_cards: [], base_score: 1, multiplier: 1 }
     } });
     expect(useAppStore.getState().multiplier).toBe(1);
     expect(useAppStore.getState().cardCounter[3]).toBe(0);

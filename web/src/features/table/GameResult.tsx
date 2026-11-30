@@ -13,21 +13,18 @@ export interface GameResultProps {
 /** Displays round settlement scores, outcome summary, and rematch/review actions. */
 export function GameResult({ socket }: GameResultProps) {
   const matchMode = useAppStore((state) => state.matchMode);
-  const playerId = useAppStore((state) => state.playerId);
-  const winnerId = useAppStore((state) => state.winnerId);
-  const winnerName = useAppStore((state) => state.winnerName);
-  const winnerIsLandlord = useAppStore((state) => state.winnerIsLandlord);
-  const finalMultiplier = useAppStore((state) => state.finalMultiplier);
-  const scores = useAppStore((state) => state.scores);
   const snapshot = useAppStore((state) => state.endSnapshot);
-  const spring = springFeedback(snapshot?.springType);
   const reviewEndTable = useAppStore((state) => state.reviewEndTable);
-  const outcome = resolveSettlementOutcome(playerId, winnerId, winnerIsLandlord, scores);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     heading.current?.focus();
   }, []);
+
+  if (!snapshot) return null;
+  const { playerId, winnerId, winnerName, winnerIsLandlord, scores } = snapshot;
+  const outcome = resolveSettlementOutcome(playerId, winnerId, winnerIsLandlord, scores);
+  const spring = springFeedback(snapshot.springType);
 
   function playAgain() {
     const state = useAppStore.getState();
@@ -51,10 +48,13 @@ export function GameResult({ socket }: GameResultProps) {
             {outcome === 'victory' ? '你赢了' : outcome === 'defeat' ? '你输了' : '本局结束'}
           </h1>
           <p>
-            {winnerName || '获胜玩家'} · {winnerIsLandlord ? '地主' : '农民'}获胜
+            {winnerName || '获胜玩家'}出完手牌 · {snapshot.ranked ? '正式局，计入战绩' : '练习局，不计入战绩和积分'}
           </p>
-          <p>{spring && `${spring.reason} · `}最终倍数 x{finalMultiplier || 1}</p>
         </header>
+        <section className="result-breakdown" aria-label="计分明细">
+          <strong>最终倍数 x{snapshot.finalMultiplier}</strong>
+          <p>底分 {snapshot.baseScore} · 叫抢 ×{snapshot.bidMultiplier} · 普通炸弹 {snapshot.bombCount} 次 · 王炸 {snapshot.rocketCount} 次 · {spring ? `${spring.label}（${spring.reason}）` : '无春天'}</p>
+        </section>
         <div className="score-list">
           {[...scores]
             .sort((a, b) => Number(b.player_id === playerId) - Number(a.player_id === playerId))
@@ -76,11 +76,9 @@ export function GameResult({ socket }: GameResultProps) {
             {matchMode === 'practice' ? '再练一局' : '重新匹配'}
           </button>
           <div className="room-actions">
-            {snapshot ? (
-              <button className="secondary-action" onClick={reviewEndTable}>
-                查看本局牌面
-              </button>
-            ) : null}
+            <button className="secondary-action" onClick={reviewEndTable}>
+              查看本局牌面
+            </button>
             <button
               className="secondary-action"
               onClick={() => {

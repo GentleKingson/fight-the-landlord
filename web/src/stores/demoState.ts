@@ -43,7 +43,7 @@ export function seedDemoState(mode: string): void {
     : DEMO_PLAYERS.map((player) => ({
         ...player,
         is_landlord: !isBidding && player.is_landlord,
-        is_bot: mode === 'practice' && player.id !== 'p1'
+        is_bot: (mode === 'practice' && player.id !== 'p1') || (mode === 'practice-result' && player.id === 'p2')
       }));
   useAppStore.setState({
     connected: true,
@@ -52,21 +52,30 @@ export function seedDemoState(mode: string): void {
       mode === 'leaderboard' ? 'leaderboard' : mode === 'stats' || mode === 'stats-empty' ? 'stats' : 'home',
     playerId: 'p1',
     playerName: '青竹',
+    matchMode: mode === 'practice' || mode === 'practice-result' ? 'practice' : 'online',
     roomCode: '836219',
     ownerId: isWaiting ? 'p1' : '',
     players: demoPlayers,
     onlineCount: 128,
     leaderboard:
       isLobbyScene && mode !== 'stats-empty'
-        ? [
+        ? { total: [
             { rank: 1, player_id: 'p9', player_name: '云鹤', score: 268, wins: 42, win_rate: 67.7 },
             { rank: 2, player_id: 'p8', player_name: '墨竹轩', score: 214, wins: 35, win_rate: 62.5 },
             { rank: 3, player_id: 'p1', player_name: '青竹', score: 186, wins: 29, win_rate: 60.4 },
             { rank: 4, player_id: 'p2', player_name: '山月', score: 152, wins: 24, win_rate: 55.8 },
             { rank: 5, player_id: 'p3', player_name: '松风', score: 129, wins: 21, win_rate: 52.5 },
             { rank: 6, player_id: 'p4', player_name: '听雨眠', score: 96, wins: 17, win_rate: 48.6 }
-          ]
-        : [],
+          ], daily: [
+            { rank: 1, player_id: 'p1', player_name: '青竹', score: 8, wins: 1, win_rate: 100 },
+            { rank: 2, player_id: 'p2', player_name: '山月', score: -4, wins: 0, win_rate: 0 },
+            { rank: 3, player_id: 'p3', player_name: '松风', score: -4, wins: 0, win_rate: 0 }
+          ], weekly: [
+            { rank: 1, player_id: 'p3', player_name: '松风', score: 10, wins: 1, win_rate: 33.3 },
+            { rank: 2, player_id: 'p1', player_name: '青竹', score: -2, wins: 1, win_rate: 33.3 },
+            { rank: 3, player_id: 'p2', player_name: '山月', score: -8, wins: 1, win_rate: 33.3 }
+          ] }
+        : { total: [], daily: [], weekly: [] },
     stats:
       isLobbyScene && mode !== 'stats-empty'
         ? {
@@ -96,7 +105,8 @@ export function seedDemoState(mode: string): void {
     lastHandType: isBidding ? '' : '对子',
     mustPlay: false,
     canBeat: true,
-    multiplier: 3,
+    baseScore: 1,
+    multiplier: isBidding ? 1 : 4,
     timeout: 25,
     timerStart: Date.now(),
     cardCounter: initialCounter(sortedHand),
@@ -126,26 +136,9 @@ export function seedDemoState(mode: string): void {
             hand_type: '对子'
           },
           { type: 'pass', player_id: 'p2', player_name: '山月' }
-        ],
-    scores: [
-      { player_id: 'p1', player_name: '青竹', is_landlord: false, score: 6 },
-      { player_id: 'p2', player_name: '山月', is_landlord: true, score: -12 },
-      { player_id: 'p3', player_name: '松风', is_landlord: false, score: 6 }
-    ],
-    playerHands: [
-      {
-        player_id: 'p2',
-        player_name: '山月',
-        cards: [createDemoCard(1, 4), createDemoCard(2, 4), createDemoCard(3, 7)]
-      },
-      { player_id: 'p3', player_name: '松风', cards: [createDemoCard(0, 5), createDemoCard(2, 6)] }
-    ],
-    winnerId: 'p1',
-    winnerName: '青竹',
-    winnerIsLandlord: false,
-    finalMultiplier: 3
+        ]
   });
-  if (['result', 'reveal', 'review'].includes(mode)) {
+  if (['result', 'practice-result', 'reveal', 'review'].includes(mode)) {
     const state = useAppStore.getState();
     state.handleMessage({
       type: 'game_over',
@@ -153,8 +146,17 @@ export function seedDemoState(mode: string): void {
         winner_id: 'p3',
         winner_name: '松风',
         is_landlord: false,
-        multiplier: 3,
-        scores: state.scores,
+        ranked: mode !== 'practice-result',
+        base_score: 1,
+        bid_multiplier: 2,
+        bomb_count: 1,
+        rocket_count: 0,
+        multiplier: 4,
+        scores: [
+          { player_id: 'p1', player_name: '青竹', is_landlord: false, score: 4 },
+          { player_id: 'p2', player_name: '山月', is_landlord: true, score: -8 },
+          { player_id: 'p3', player_name: '松风', is_landlord: false, score: 4 }
+        ],
         player_hands: [
           { player_id: 'p1', player_name: '青竹', cards: sortedHand },
           {
@@ -166,7 +168,7 @@ export function seedDemoState(mode: string): void {
         ]
       }
     });
-    if (mode === 'result') {
+    if (mode === 'result' || mode === 'practice-result') {
       state.showSettlement();
     }
     if (mode === 'review') {

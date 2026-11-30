@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest';
 import { GameResult } from '../src/features/table/GameResult';
 import { loadMatchMode, useAppStore } from '../src/stores/appStore';
+import { seedDemoState } from '../src/stores/demoState';
 import { MsgType } from '../src/protocol/types';
 import type { GameSocket } from '../src/transport/wsClient';
 
@@ -28,7 +29,7 @@ it('replays practice after reloading and reconnecting, then allows switching to 
   fireEvent.click(screen.getByRole('button', { name: '再练一局' }));
   expect(send).toHaveBeenLastCalledWith(MsgType.PracticeMatch);
   act(() => {
-    useAppStore.setState({ matchMode: 'online', phase: 'game_over' });
+    seedDemoState('result'); // Finish a new online round; replay cleared the practice settlement.
   });
   expect(loadMatchMode()).toBe('online');
   fireEvent.click(screen.getByRole('button', { name: '重新匹配' }));
@@ -37,7 +38,7 @@ it('replays practice after reloading and reconnecting, then allows switching to 
 
 
 it('keeps the result available when replay matching fails', () => {
-  useAppStore.setState({ phase: 'game_over', error: '' });
+  seedDemoState('result');
   render(<GameResult socket={{ send: vi.fn().mockReturnValue(false) } as unknown as GameSocket} />);
   fireEvent.click(screen.getByRole('button', { name: /再练一局|重新匹配/ }));
   expect(useAppStore.getState().phase).toBe('game_over');

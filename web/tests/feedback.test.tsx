@@ -69,7 +69,7 @@ it('keeps matching until the server confirms cancellation and keeps a reserved m
 it('distinguishes loading, empty response, timeout and retry in the leaderboard', () => {
   vi.useFakeTimers();
   const { socket, receive, send } = transport();
-  useAppStore.setState({ phase: 'lobby', lobbyPanel: 'leaderboard', leaderboard: [] });
+  useAppStore.setState({ phase: 'lobby', lobbyPanel: 'leaderboard' });
   render(<Lobby socket={socket} />);
   expect(screen.getByText('正在加载…')).toBeVisible();
   expect(screen.queryByText(/尚无玩家积分/)).toBeNull();
@@ -83,6 +83,34 @@ it('distinguishes loading, empty response, timeout and retry in the leaderboard'
   fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
   expect(send).toHaveBeenCalledTimes(3);
   expect(screen.getByRole('button', { name: '战绩榜' })).toHaveAttribute('aria-current', 'page');
+});
+
+it('does not release loading or overwrite weekly results for delayed daily or total responses', () => {
+  const { socket, receive, send } = transport();
+  useAppStore.setState({ phase: 'lobby', lobbyPanel: 'leaderboard' });
+  render(<Lobby socket={socket} />);
+  const select = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const result = (type: string, score: number, wins: number, win_rate: number) => receive({
+    type: MsgType.LeaderboardResult,
+    payload: { type, entries: [{ rank: 1, player_id: 'p1', player_name: '青竹', score, wins, win_rate }] }
+  });
+  select('日榜');
+  select('周榜');
+  expect(send.mock.calls).toEqual(['total', 'daily', 'weekly'].map(type => [MsgType.GetLeaderboard, { type, offset: 0, limit: 30 }]));
+  result('daily', -4, 0, 0);
+  expect(screen.getByText('正在加载…')).toBeVisible();
+  result('weekly', -2, 1, 33.3);
+  result('total', 186, 29, 60.4);
+  expect(screen.getByRole('heading', { name: '正式局周榜' })).toBeVisible();
+  expect(screen.getByText(/香港时间本周一 00:00/)).toBeVisible();
+  expect(screen.getByText('-2 分')).toBeVisible();
+  expect(screen.getByText('1 胜 · 胜率 33.3%')).toBeVisible();
+  expect(screen.queryByText('186 分')).toBeNull();
+  select('日榜');
+  result('daily', -4, 0, 0);
+  expect(screen.getByText(/香港时间今日 00:00/)).toBeVisible();
+  expect(screen.getByText('-4 分')).toBeVisible();
+  expect(screen.getByText('0 胜 · 胜率 0.0%')).toBeVisible();
 });
 
 it('shows pending roles, read-only faces and disconnected status', () => {
@@ -110,14 +138,7 @@ it('shows pending roles, read-only faces and disconnected status', () => {
 
 it('announces a teammate win as your victory', () => {
   const { socket } = transport();
-  useAppStore.setState({
-    playerId: 'me',
-    winnerId: 'ally',
-    winnerName: '队友',
-    winnerIsLandlord: false,
-    scores: [{ player_id: 'me', player_name: '我', is_landlord: false, score: 3 }],
-    matchMode: 'online',
-  });
+  seedDemoState('result'); // p3 goes out; p1 shares the farmer victory.
   render(<GameResult socket={socket} />);
   expect(screen.getByRole('heading', { name: '你赢了' })).toBeVisible();
   expect(screen.getByRole('button', { name: '重新匹配' })).toBeVisible();

@@ -9,7 +9,6 @@ import (
 
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
-	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/storage"
 )
 
@@ -47,7 +46,11 @@ func (gs *GameSession) transition(action func() error) error {
 	}
 	if record.Ended {
 		record.ExpiresAt = gs.endedAt.Add(gs.gameConfig.ResultRetentionDuration())
-		record.Results = gs.settlementResults()
+		if gs.committed != nil && gs.committed.Ended {
+			record.Results = gs.committed.Results // Reconnect must not replace an outstanding legacy settlement.
+		} else {
+			record.Results = gs.settlementResults()
+		}
 	} else if !gs.allOfflineAt.IsZero() {
 		record.ExpiresAt = gs.allOfflineAt.Add(gs.gameConfig.OfflineRoomRetentionDuration())
 	}
@@ -160,20 +163,15 @@ func (gs *GameSession) armPersistentTimers() {
 }
 
 func (gs *GameSession) settlementResults() []storage.GameResult {
-	if gs.lastResult == nil {
+	result := gs.lastResult
+	if result == nil || !result.Ranked {
 		return nil
 	}
-	result, err := codec.ParsePayload[protocol.GameOverPayload](gs.lastResult)
-	if err != nil {
-		return nil
-	}
-	var results []storage.GameResult
-	for _, p := range gs.players {
-		if !gs.room.IsPlayerBot(p.ID) {
-			results = append(results, storage.GameResult{
-				GameID: gs.gameID, PlayerID: p.ID,
-				PlayerName: p.Name, IsLandlord: p.IsLandlord, IsWinner: p.IsLandlord == result.IsLandlord,
-			})
+	results := make([]storage.GameResult, len(result.Scores))
+	for i, p := range result.Scores {
+		results[i] = storage.GameResult{
+			GameID: gs.gameID, PlayerID: p.PlayerID, PlayerName: p.PlayerName,
+			IsLandlord: p.IsLandlord, IsWinner: p.Score > 0, Score: p.Score, EndedAt: gs.endedAt,
 		}
 	}
 	return results

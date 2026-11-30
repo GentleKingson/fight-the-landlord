@@ -112,6 +112,8 @@ func TestPayloadRoundTrip_GameMessages(t *testing.T) {
 	})
 
 	assertRoundTrip(t, "DealCards", protocol.MsgDealCards, protocol.DealCardsPayload{
+		BaseScore:  3,
+		Multiplier: 1,
 		Cards: []protocol.CardInfo{
 			{Suit: 0, Rank: 3, Color: 0},
 			{Suit: 1, Rank: 14, Color: 1},
@@ -156,6 +158,7 @@ func TestPayloadRoundTrip_GameMessages(t *testing.T) {
 		Cards:      []protocol.CardInfo{{Suit: 0, Rank: 3, Color: 0}},
 		CardsLeft:  16,
 		HandType:   "Single",
+		Multiplier: 8,
 	})
 
 	assertRoundTrip(t, "PlayerPass", protocol.MsgPlayerPass, protocol.PlayerPassPayload{
@@ -170,10 +173,16 @@ func TestPayloadRoundTrip_GameMessages(t *testing.T) {
 		PlayerHands: []protocol.PlayerHand{
 			{PlayerID: "p1", PlayerName: "Player1", Cards: []protocol.CardInfo{}},
 		},
-		Multiplier: 8,
+		BaseScore:     3,
+		BidMultiplier: 4,
+		BombCount:     2,
+		RocketCount:   1,
+		SpringType:    "spring",
+		Multiplier:    64,
+		Ranked:        true,
 		Scores: []protocol.PlayerScore{
-			{PlayerID: "p1", PlayerName: "Player1", IsLandlord: true, Score: 16},
-			{PlayerID: "p2", PlayerName: "Player2", IsLandlord: false, Score: -8},
+			{PlayerID: "p1", PlayerName: "Player1", IsLandlord: true, Score: 384},
+			{PlayerID: "p2", PlayerName: "Player2", IsLandlord: false, Score: -192},
 		},
 	})
 }
@@ -249,6 +258,7 @@ func TestPayloadRoundTrip_ReconnectionMessages(t *testing.T) {
 		RoomCode:   "123456",
 		GameState: &protocol.GameStateDTO{
 			Phase:       "playing",
+			BaseScore:   3,
 			BidHistory:  []protocol.PublicBid{},
 			PublicPlays: []protocol.PublicPlay{},
 			LastPlayed:  []protocol.CardInfo{},

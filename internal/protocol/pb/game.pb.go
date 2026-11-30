@@ -362,6 +362,8 @@ type DealCardsPayload struct {
 	DealStartAt   int64                  `protobuf:"varint,4,opt,name=deal_start_at,json=dealStartAt,proto3" json:"deal_start_at,omitempty"`
 	DealEndAt     int64                  `protobuf:"varint,5,opt,name=deal_end_at,json=dealEndAt,proto3" json:"deal_end_at,omitempty"`
 	ServerTime    int64                  `protobuf:"varint,6,opt,name=server_time,json=serverTime,proto3" json:"server_time,omitempty"`
+	BaseScore     int64                  `protobuf:"varint,7,opt,name=base_score,json=baseScore,proto3" json:"base_score,omitempty"`
+	Multiplier    int64                  `protobuf:"varint,8,opt,name=multiplier,proto3" json:"multiplier,omitempty"`
 	Cards         []*CardInfo            `protobuf:"bytes,1,rep,name=cards,proto3" json:"cards,omitempty"`
 	BottomCards   []*CardInfo            `protobuf:"bytes,2,rep,name=bottom_cards,json=bottomCards,proto3" json:"bottom_cards,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -422,6 +424,20 @@ func (x *DealCardsPayload) GetDealEndAt() int64 {
 func (x *DealCardsPayload) GetServerTime() int64 {
 	if x != nil {
 		return x.ServerTime
+	}
+	return 0
+}
+
+func (x *DealCardsPayload) GetBaseScore() int64 {
+	if x != nil {
+		return x.BaseScore
+	}
+	return 0
+}
+
+func (x *DealCardsPayload) GetMultiplier() int64 {
+	if x != nil {
+		return x.Multiplier
 	}
 	return 0
 }
@@ -789,6 +805,7 @@ type CardPlayedPayload struct {
 	Cards         []*CardInfo            `protobuf:"bytes,3,rep,name=cards,proto3" json:"cards,omitempty"`
 	CardsLeft     int64                  `protobuf:"varint,4,opt,name=cards_left,json=cardsLeft,proto3" json:"cards_left,omitempty"`
 	HandType      string                 `protobuf:"bytes,5,opt,name=hand_type,json=handType,proto3" json:"hand_type,omitempty"`
+	Multiplier    int64                  `protobuf:"varint,6,opt,name=multiplier,proto3" json:"multiplier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -865,6 +882,13 @@ func (x *CardPlayedPayload) GetHandType() string {
 	return ""
 }
 
+func (x *CardPlayedPayload) GetMultiplier() int64 {
+	if x != nil {
+		return x.Multiplier
+	}
+	return 0
+}
+
 // PlayerPassPayload 不出通知
 type PlayerPassPayload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -936,6 +960,11 @@ type GameOverPayload struct {
 	Multiplier    int64                  `protobuf:"varint,5,opt,name=multiplier,proto3" json:"multiplier,omitempty"`                  // 最终倍数
 	Scores        []*PlayerScore         `protobuf:"bytes,6,rep,name=scores,proto3" json:"scores,omitempty"`                           // 每位玩家本局得分
 	SpringType    string                 `protobuf:"bytes,7,opt,name=spring_type,json=springType,proto3" json:"spring_type,omitempty"` // spring / anti_spring；普通结算为空
+	BaseScore     int64                  `protobuf:"varint,8,opt,name=base_score,json=baseScore,proto3" json:"base_score,omitempty"`
+	BidMultiplier int64                  `protobuf:"varint,9,opt,name=bid_multiplier,json=bidMultiplier,proto3" json:"bid_multiplier,omitempty"` // 叫抢结束后的倍数
+	BombCount     int64                  `protobuf:"varint,10,opt,name=bomb_count,json=bombCount,proto3" json:"bomb_count,omitempty"`            // 普通炸弹次数，不含火箭
+	RocketCount   int64                  `protobuf:"varint,11,opt,name=rocket_count,json=rocketCount,proto3" json:"rocket_count,omitempty"`
+	Ranked        bool                   `protobuf:"varint,12,opt,name=ranked,proto3" json:"ranked,omitempty"` // 正式计分对局
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1019,6 +1048,41 @@ func (x *GameOverPayload) GetSpringType() string {
 	return ""
 }
 
+func (x *GameOverPayload) GetBaseScore() int64 {
+	if x != nil {
+		return x.BaseScore
+	}
+	return 0
+}
+
+func (x *GameOverPayload) GetBidMultiplier() int64 {
+	if x != nil {
+		return x.BidMultiplier
+	}
+	return 0
+}
+
+func (x *GameOverPayload) GetBombCount() int64 {
+	if x != nil {
+		return x.BombCount
+	}
+	return 0
+}
+
+func (x *GameOverPayload) GetRocketCount() int64 {
+	if x != nil {
+		return x.RocketCount
+	}
+	return 0
+}
+
+func (x *GameOverPayload) GetRanked() bool {
+	if x != nil {
+		return x.Ranked
+	}
+	return false
+}
+
 var File_internal_protocol_proto_game_proto protoreflect.FileDescriptor
 
 const file_internal_protocol_proto_game_proto_rawDesc = "" +
@@ -1044,13 +1108,18 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\"B\n" +
 	"\x10GameStartPayload\x12.\n" +
-	"\aplayers\x18\x01 \x03(\v2\x14.protocol.PlayerInfoR\aplayers\"\xf1\x01\n" +
+	"\aplayers\x18\x01 \x03(\v2\x14.protocol.PlayerInfoR\aplayers\"\xb0\x02\n" +
 	"\x10DealCardsPayload\x12\x17\n" +
 	"\adeal_id\x18\x03 \x01(\tR\x06dealId\x12\"\n" +
 	"\rdeal_start_at\x18\x04 \x01(\x03R\vdealStartAt\x12\x1e\n" +
 	"\vdeal_end_at\x18\x05 \x01(\x03R\tdealEndAt\x12\x1f\n" +
 	"\vserver_time\x18\x06 \x01(\x03R\n" +
-	"serverTime\x12(\n" +
+	"serverTime\x12\x1d\n" +
+	"\n" +
+	"base_score\x18\a \x01(\x03R\tbaseScore\x12\x1e\n" +
+	"\n" +
+	"multiplier\x18\b \x01(\x03R\n" +
+	"multiplier\x12(\n" +
 	"\x05cards\x18\x01 \x03(\v2\x12.protocol.CardInfoR\x05cards\x125\n" +
 	"\fbottom_cards\x18\x02 \x03(\v2\x12.protocol.CardInfoR\vbottomCards\"\xe3\x01\n" +
 	"\x0eBidTurnPayload\x12#\n" +
@@ -1092,7 +1161,7 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x18\n" +
 	"\atimeout\x18\x02 \x01(\x03R\atimeout\x12\x1b\n" +
 	"\tmust_play\x18\x03 \x01(\bR\bmustPlay\x12\x19\n" +
-	"\bcan_beat\x18\x04 \x01(\bR\acanBeat\"\xda\x01\n" +
+	"\bcan_beat\x18\x04 \x01(\bR\acanBeat\"\xfa\x01\n" +
 	"\x11CardPlayedPayload\x12!\n" +
 	"\faction_token\x18\n" +
 	" \x01(\tR\vactionToken\x12\x1b\n" +
@@ -1102,13 +1171,16 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	"\x05cards\x18\x03 \x03(\v2\x12.protocol.CardInfoR\x05cards\x12\x1d\n" +
 	"\n" +
 	"cards_left\x18\x04 \x01(\x03R\tcardsLeft\x12\x1b\n" +
-	"\thand_type\x18\x05 \x01(\tR\bhandType\"t\n" +
+	"\thand_type\x18\x05 \x01(\tR\bhandType\x12\x1e\n" +
+	"\n" +
+	"multiplier\x18\x06 \x01(\x03R\n" +
+	"multiplier\"t\n" +
 	"\x11PlayerPassPayload\x12!\n" +
 	"\faction_token\x18\n" +
 	" \x01(\tR\vactionToken\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
-	"playerName\"\x99\x02\n" +
+	"playerName\"\xb9\x03\n" +
 	"\x0fGameOverPayload\x12\x1b\n" +
 	"\twinner_id\x18\x01 \x01(\tR\bwinnerId\x12\x1f\n" +
 	"\vwinner_name\x18\x02 \x01(\tR\n" +
@@ -1121,7 +1193,15 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	"multiplier\x12-\n" +
 	"\x06scores\x18\x06 \x03(\v2\x15.protocol.PlayerScoreR\x06scores\x12\x1f\n" +
 	"\vspring_type\x18\a \x01(\tR\n" +
-	"springTypeB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
+	"springType\x12\x1d\n" +
+	"\n" +
+	"base_score\x18\b \x01(\x03R\tbaseScore\x12%\n" +
+	"\x0ebid_multiplier\x18\t \x01(\x03R\rbidMultiplier\x12\x1d\n" +
+	"\n" +
+	"bomb_count\x18\n" +
+	" \x01(\x03R\tbombCount\x12!\n" +
+	"\frocket_count\x18\v \x01(\x03R\vrocketCount\x12\x16\n" +
+	"\x06ranked\x18\f \x01(\bR\x06rankedB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
 
 var (
 	file_internal_protocol_proto_game_proto_rawDescOnce sync.Once

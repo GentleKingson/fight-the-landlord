@@ -59,6 +59,7 @@ message PublicBid {
 }
 
 message GameStateDTO {
+ int64 base_score = 24;
  repeated PublicBid bid_history = 23;
  string last_action_token = 22;
  string game_id = 19;

@@ -6,7 +6,6 @@ import {
   type DealTiming,
   type GameStateDto,
   type IncomingPayloadMap,
-  type LeaderboardEntry,
   type PlayerInfo,
   type RoomListItem,
   type StatsResultPayload
@@ -35,18 +34,13 @@ const INITIAL_TABLE: TableSlice = {
   lastHandType: '',
   mustPlay: false,
   canBeat: false,
-  multiplier: 1,
+  baseScore: 0,
+  multiplier: 0,
   isGrabTurn: false,
   timeout: 0,
   timerStart: 0,
   serverDeadline: 0,
   serverTimestamp: 0,
-  winnerId: '',
-  winnerName: '',
-  winnerIsLandlord: false,
-  finalMultiplier: 1,
-  scores: [],
-  playerHands: [],
   cardCounter: {},
   recentActions: [],
   seatActions: {}
@@ -74,8 +68,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   lobbyPanel: 'home',
   roomCodeInput: '',
   stats: null,
-  leaderboard: [],
-  leaderboardType: 'total',
+  leaderboard: { total: [], daily: [], weekly: [] },
   roomList: [],
   ...INITIAL_TABLE,
   selectedCards: new Set<string>(),
@@ -333,7 +326,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.DealCards: {
-        const payload = message.payload as DealTiming & { cards: CardInfo[]; bottom_cards: CardInfo[] };
+        const payload = message.payload as IncomingPayloadMap['deal_cards'];
         const hand = sortCards(payload.cards ?? []);
         const deal = restoreDeal(payload);
         if (deal && state.deal?.id === deal.id) break;
@@ -348,6 +341,8 @@ export const useAppStore = create<AppState>((set, get) => ({
               }
             : {}),
           roundId: payload.deal_id ?? state.roundId,
+          baseScore: payload.base_score ?? 0,
+          multiplier: payload.multiplier ?? 0,
           hand,
           bottomCards: payload.bottom_cards ?? [],
           bottomCardsRevealed: hand.length === 20 && state.bottomCardsRevealed,
@@ -379,7 +374,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           phase: 'bidding',
           currentTurn: payload.player_id,
           isGrabTurn: payload.is_grab,
-          multiplier: payload.multiplier || 1,
+          multiplier: payload.multiplier,
           ...turnTiming(payload),
           tableMessage: ''
         });
@@ -408,7 +403,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         };
         set({ seatActions: setSeatAction(state.seatActions, seatAction) });
         set({
-          multiplier: payload.multiplier || state.multiplier,
+          multiplier: payload.multiplier,
           recentActions: pushAction(state.recentActions, {
             type: 'bid',
             player_id: payload.player_id,
@@ -431,7 +426,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           players: syncLandlordCounts(state.players, state.playerId, payload.player_id, nextHand.length),
           bottomCards: payload.bottom_cards ?? [],
           bottomCardsRevealed: true,
-          multiplier: payload.multiplier || 1,
+          multiplier: payload.multiplier,
           hand: nextHand,
           seatActions: {},
           recentActions: pushAction(state.recentActions, {
@@ -463,13 +458,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.CardPlayed: {
-        const payload = message.payload as {
-          player_id: string;
-          player_name: string;
-          cards: CardInfo[];
-          cards_left: number;
-          hand_type: string;
-        };
+        const payload = message.payload as IncomingPayloadMap['card_played'];
         const playedKeys = new Set((payload.cards ?? []).map((card) => cardKey(card)));
         const isMe = payload.player_id === state.playerId;
         const action: SeatAction = {
@@ -480,7 +469,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           hand_type: payload.hand_type
         };
         set({
-          multiplier: ['炸弹', '王炸'].includes(payload.hand_type) ? state.multiplier * 2 : state.multiplier,
+          multiplier: payload.multiplier ?? 0,
           lastPlayed: payload.cards ?? [],
           lastPlayedBy: payload.player_id,
           lastPlayedName: payload.player_name,
@@ -531,12 +520,6 @@ export const useAppStore = create<AppState>((set, get) => ({
           bidToken: '',
           turnToken: '',
           phase: 'game_over',
-          winnerId: endSnapshot.winnerId,
-          winnerName: endSnapshot.winnerName,
-          winnerIsLandlord: endSnapshot.winnerIsLandlord,
-          finalMultiplier: endSnapshot.finalMultiplier,
-          scores: endSnapshot.scores,
-          playerHands: endSnapshot.playerHands,
           drawer: 'none',
           endSnapshot,
           endView: 'reveal',
@@ -555,8 +538,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ stats: message.payload as StatsResultPayload });
         break;
       case MsgType.LeaderboardResult: {
-        const payload = message.payload as { type: string; entries: LeaderboardEntry[] };
-        set({ leaderboardType: payload.type, leaderboard: payload.entries ?? [] });
+        const { type, entries } = message.payload as IncomingPayloadMap['leaderboard_result'];
+        if (type !== 'total' && type !== 'daily' && type !== 'weekly') break;
+        set({ leaderboard: { ...state.leaderboard, [type]: entries ?? [] } });
         break;
       }
       case MsgType.RoomListResult:
@@ -706,7 +690,8 @@ function restoreSnapshot(dto: GameStateDto): Partial<AppState> {
   return {
     ...INITIAL_TABLE,
     roundId: dto.deal_id ?? '',
-    multiplier: dto.multiplier || 1,
+    baseScore: dto.base_score ?? 0,
+    multiplier: dto.multiplier ?? 0,
     isGrabTurn: dto.phase === 'bidding' && bids.some((entry) => entry.bid),
     ...turnTiming({ ...dto, timeout: 0, turn_deadline: dto.turn_paused ? 0 : dto.turn_deadline }),
     deal: dto.phase === 'dealing' ? restoreDeal(dto) : null,

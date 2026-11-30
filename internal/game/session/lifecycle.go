@@ -9,11 +9,11 @@ import (
 
 	"github.com/palemoky/fight-the-landlord/internal/game/card"
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
+	"github.com/palemoky/fight-the-landlord/internal/game/rule"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
 	"github.com/palemoky/fight-the-landlord/internal/securerand"
-	"github.com/palemoky/fight-the-landlord/internal/storage"
 )
 
 // Start 开始游戏
@@ -141,6 +141,7 @@ func (gs *GameSession) deal() {
 	// 发送手牌给各玩家（先不显示底牌）
 	for _, p := range gs.players {
 		gs.sendToPlayer(p.ID, codec.MustNewMessage(protocol.MsgDealCards, protocol.DealCardsPayload{
+			BaseScore: baseScore, Multiplier: gs.multiplier(),
 			DealID:      gs.dealID,
 			DealStartAt: gs.dealStartAt.UnixMilli(),
 			DealEndAt:   gs.dealEndAt.UnixMilli(),
@@ -156,45 +157,19 @@ func (gs *GameSession) endGame(winner *GamePlayer) {
 	gs.stopDealTimer()
 	gs.stopTimer()
 	gs.cancelBotTurn()
-	gs.finishRecording("completed", winner)
-	// Enqueue before exposing the ended state or releasing seats for a new game.
-	gs.recordGameResults(winner)
 	gs.endedAt = time.Now()
 	gs.state = GameStateEnded
 	gs.setRoomState(room.RoomStateEnded)
-
-	// 计算最终倍数与各玩家得分
-	multiplier := gs.finalMultiplier(winner)
-	scores := gs.computeScores(winner, multiplier)
-
-	// 收集所有玩家剩余手牌
-	playerHands := make([]protocol.PlayerHand, len(gs.players))
-	for i, p := range gs.players {
-		playerHands[i] = protocol.PlayerHand{
-			PlayerID:   p.ID,
-			PlayerName: p.Name,
-			Cards:      convert.CardsToInfos(p.Hand),
-		}
-	}
-
-	// 广播游戏结束
-	gs.lastResult = codec.MustNewMessage(protocol.MsgGameOver, protocol.GameOverPayload{
-		WinnerID:    winner.ID,
-		WinnerName:  winner.Name,
-		IsLandlord:  winner.IsLandlord,
-		PlayerHands: playerHands,
-		Multiplier:  multiplier,
-		Scores:      scores,
-		SpringType:  gs.springType(winner),
-	})
-	gs.broadcast(gs.lastResult)
+	gs.lastResult = gs.settlement(winner)
+	gs.effect(func() { gs.finishRecording("completed", gs.lastResult) })
+	gs.broadcast(codec.MustNewMessage(protocol.MsgGameOver, *gs.lastResult))
 
 	role := "农民"
 	if winner.IsLandlord {
 		role = "地主"
 	}
 	log.Printf("🎮 游戏结束！房间 %s，获胜者: %s (%s)，倍数: %d",
-		gs.room.Code, winner.Name, role, multiplier)
+		gs.room.Code, winner.Name, role, gs.lastResult.Multiplier)
 
 	// 游戏结束，解散房间
 	for _, p := range gs.players {
@@ -207,19 +182,43 @@ func (gs *GameSession) endGame(winner *GamePlayer) {
 	}
 }
 
-// finalMultiplier 计算本局最终倍数：底倍 × 炸弹/王炸 × 春天/反春天
-func (gs *GameSession) finalMultiplier(winner *GamePlayer) int {
-	mult := max(gs.bidMultiplier, 1)
+const baseScore = 1
 
-	// 炸弹与王炸：每个翻一倍
-	for range gs.bombCount {
-		mult *= 2
+func (gs *GameSession) multiplier() int {
+	if gs.lastResult != nil {
+		return gs.lastResult.Multiplier
 	}
+	return gs.bidMultiplier << gs.bombCount
+}
 
-	if gs.springType(winner) != "" {
-		mult *= 2
+func (gs *GameSession) settlement(winner *GamePlayer) *protocol.GameOverPayload {
+	result := &protocol.GameOverPayload{
+		WinnerID: winner.ID, WinnerName: winner.Name, IsLandlord: winner.IsLandlord,
+		Multiplier: gs.multiplier(), SpringType: gs.springType(winner),
 	}
-	return mult
+	gs.describeSettlement(result)
+	if result.SpringType != "" {
+		result.Multiplier *= 2
+	}
+	result.Scores = gs.computeScores(winner, result.Multiplier)
+	for _, p := range gs.players {
+		result.PlayerHands = append(result.PlayerHands, protocol.PlayerHand{
+			PlayerID: p.ID, PlayerName: p.Name, Cards: convert.CardsToInfos(p.Hand),
+		})
+	}
+	return result
+}
+
+// The accepted public history also identifies rockets in pre-breakdown snapshots.
+func (gs *GameSession) describeSettlement(result *protocol.GameOverPayload) {
+	result.BaseScore, result.BidMultiplier = baseScore, gs.bidMultiplier
+	for _, play := range gs.publicPlays {
+		if play.HandType == rule.Rocket.String() {
+			result.RocketCount++
+		}
+	}
+	result.BombCount = gs.bombCount - result.RocketCount
+	result.Ranked = !slices.ContainsFunc(gs.players, func(p *GamePlayer) bool { return gs.room.IsPlayerBot(p.ID) })
 }
 
 func (gs *GameSession) springType(winner *GamePlayer) string {
@@ -235,19 +234,14 @@ func (gs *GameSession) springType(winner *GamePlayer) string {
 
 // computeScores 按最终倍数计算各玩家得分（地主独自对抗两名农民）
 func (gs *GameSession) computeScores(winner *GamePlayer, mult int) []protocol.PlayerScore {
-	landlordWins := winner.IsLandlord
 	scores := make([]protocol.PlayerScore, len(gs.players))
 	for i, p := range gs.players {
-		var score int
-		switch {
-		case p.IsLandlord && landlordWins:
-			score = 2 * mult
-		case p.IsLandlord && !landlordWins:
-			score = -2 * mult
-		case !p.IsLandlord && landlordWins:
-			score = -mult
-		default: // 农民获胜
-			score = mult
+		score := baseScore * mult
+		if p.IsLandlord {
+			score *= 2
+		}
+		if p.IsLandlord != winner.IsLandlord {
+			score = -score
 		}
 		scores[i] = protocol.PlayerScore{
 			PlayerID:   p.ID,
@@ -257,49 +251,6 @@ func (gs *GameSession) computeScores(winner *GamePlayer, mult int) []protocol.Pl
 		}
 	}
 	return scores
-}
-
-// recordGameResults 记录游戏结果到排行榜
-func (gs *GameSession) recordGameResults(winner *GamePlayer) {
-	if gs.store != nil {
-		return
-	} // The terminal snapshot contains the durable outbox.
-	gameID := gs.dealID
-	if gameID == "" {
-		gameID = rand.Text()
-	}
-	leaderboard := gs.leaderboard
-	if leaderboard == nil || !leaderboard.IsReady() {
-		return
-	}
-
-	// 计算获胜方
-	landlordWins := winner.IsLandlord
-
-	for _, p := range gs.players {
-		client := gs.room.GetClient(p.ID)
-		if client != nil && client.IsBot() {
-			continue // Bot 不计入排行榜
-		}
-
-		isWinner := false
-		if landlordWins {
-			isWinner = p.IsLandlord
-		} else {
-			isWinner = !p.IsLandlord
-		}
-
-		// 获取玩家名称
-		playerName := p.Name
-		if client != nil {
-			playerName = client.GetName()
-		}
-
-		leaderboard.QueueGameResult(storage.GameResult{
-			GameID: gameID, PlayerID: p.ID, PlayerName: playerName,
-			IsLandlord: p.IsLandlord, IsWinner: isWinner,
-		})
-	}
 }
 
 // BelongsToRoom distinguishes successive games that reuse the same room code.

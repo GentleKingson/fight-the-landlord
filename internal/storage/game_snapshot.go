@@ -40,26 +40,38 @@ if current and tonumber(current) == tonumber(ARGV[2]) then
   return 0
 end
 if (tonumber(current) or 0) ~= tonumber(ARGV[1]) then return 0 end
-redis.call('HSET', KEYS[1], 'revision', ARGV[2], 'data', ARGV[3])
 if ARGV[4] == '1' and redis.call('HEXISTS', KEYS[1], 'settlement') == 0 then
+  -- A Lua error does not roll back earlier writes. Check the queue type
+  -- before allocating a sequence or exposing an unqueued terminal revision.
+  redis.call('ZSCORE', KEYS[2], ARGV[5])
   local seq = redis.call('INCR', KEYS[3])
   redis.call('HSET', KEYS[1], 'settlement', 'pending')
   redis.call('ZADD', KEYS[2], seq, ARGV[5])
 end
+redis.call('HSET', KEYS[1], 'revision', ARGV[2], 'data', ARGV[3])
 return 1
 `)
 
 func (rs *RedisStore) SaveGame(ctx context.Context, record *GameRecord) error {
+	if record == nil || record.Version != 2 || record.ID == "" || record.Revision < 1 {
+		return errors.New("invalid game snapshot")
+	}
+	queue := "0"
+	if len(record.Results) > 0 {
+		results, err := record.rankedResults()
+		if err != nil {
+			return err
+		}
+		if len(results) > 0 {
+			queue = "1"
+		}
+	}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err
 	}
-	ended := "0"
-	if record.Ended {
-		ended = "1"
-	}
 	ok, err := saveGameScript.Run(ctx, rs.client, []string{gameKeyPrefix + record.ID, pendingGamesKey, "game:finish-sequence"},
-		record.Revision-1, record.Revision, data, ended, record.ID).Int()
+		record.Revision-1, record.Revision, data, queue, record.ID).Int()
 	if err != nil {
 		return err
 	}
@@ -124,6 +136,7 @@ func (rs *RedisStore) DrainSettlements(ctx context.Context, lb *LeaderboardManag
 		return err
 	}
 	blocked := make(map[string]bool)
+	var firstError error
 	for _, id := range ids {
 		record, err := rs.LoadGame(ctx, id)
 		if err != nil {
@@ -132,13 +145,37 @@ func (rs *RedisStore) DrainSettlements(ctx context.Context, lb *LeaderboardManag
 		if record == nil {
 			return fmt.Errorf("missing pending settlement %s", id)
 		}
+		results, err := record.rankedResults()
+		if err != nil {
+			err = fmt.Errorf("invalid pending settlement %s: %w", id, err)
+			// If the roster is known, a bad historical score must not stall
+			// unrelated tables. Otherwise we cannot safely preserve order.
+			var roster struct{ Players []struct{ ID string } }
+			if json.Unmarshal(record.State, &roster) != nil || len(roster.Players) != 3 {
+				return err
+			}
+			seats := make(map[string]bool, 3)
+			for _, p := range roster.Players {
+				if p.ID == "" || seats[p.ID] {
+					return err
+				}
+				seats[p.ID], blocked[p.ID] = true, true
+			}
+			if firstError == nil {
+				firstError = err
+			}
+			continue
+		}
 		complete := true
-		for _, result := range record.Results {
+		for _, result := range results {
 			if blocked[result.PlayerID] {
 				complete = false
 				continue
 			}
-			if err := lb.RecordGameResultOnce(ctx, id, result.PlayerID, result.PlayerName, result.IsLandlord, result.IsWinner); err != nil {
+			if err := lb.RecordGameResultOnce(ctx, result); err != nil {
+				if firstError == nil {
+					firstError = fmt.Errorf("writing settlement %s: %w", id, err)
+				}
 				blocked[result.PlayerID], complete = true, false
 			}
 		}
@@ -153,7 +190,7 @@ func (rs *RedisStore) DrainSettlements(ctx context.Context, lb *LeaderboardManag
 			}
 		}
 	}
-	return nil
+	return firstError
 }
 
 func (lm *LeaderboardManager) GameStore() *RedisStore { return NewRedisStore(lm.redis) }

@@ -300,6 +300,7 @@ export function decodePublicBid(input: ProtoReader | Uint8Array, length?: number
 }
 
 export function encodeGameStateDTO(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
+  wI64(w, 192, msg.base_score);
   wRepMsg(w, 186, msg.bid_history, encodePublicBid);
   wStr(w, 178, msg.last_action_token);
   wStr(w, 154, msg.game_id);
@@ -330,6 +331,7 @@ export function decodeGameStateDTO(input: ProtoReader | Uint8Array, length?: num
   const r = toReader(input);
   const end = length === undefined ? r.len : r.pos + length;
   const out: MsgRecord = {
+    base_score: 0,
     bid_history: [] as unknown[],
     last_action_token: '',
     game_id: '',
@@ -357,6 +359,7 @@ export function decodeGameStateDTO(input: ProtoReader | Uint8Array, length?: num
   while (r.pos < end) {
     const tag = r.uint32();
     switch (tag) {
+      case 192: out.base_score = rI64(r); break;
       case 186: (out.bid_history as unknown[]).push(decodePublicBid(r, r.uint32())); break;
       case 178: out.last_action_token = r.string(); break;
       case 154: out.game_id = r.string(); break;
@@ -1045,6 +1048,8 @@ export function encodeDealCardsPayload(msg: MsgRecord, w: ProtoWriter = Writer.c
   wI64(w, 32, msg.deal_start_at);
   wI64(w, 40, msg.deal_end_at);
   wI64(w, 48, msg.server_time);
+  wI64(w, 56, msg.base_score);
+  wI64(w, 64, msg.multiplier);
   wRepMsg(w, 10, msg.cards, encodeCardInfo);
   wRepMsg(w, 18, msg.bottom_cards, encodeCardInfo);
   return w;
@@ -1058,6 +1063,8 @@ export function decodeDealCardsPayload(input: ProtoReader | Uint8Array, length?:
     deal_start_at: 0,
     deal_end_at: 0,
     server_time: 0,
+    base_score: 0,
+    multiplier: 0,
     cards: [] as unknown[],
     bottom_cards: [] as unknown[],
   };
@@ -1068,6 +1075,8 @@ export function decodeDealCardsPayload(input: ProtoReader | Uint8Array, length?:
       case 32: out.deal_start_at = rI64(r); break;
       case 40: out.deal_end_at = rI64(r); break;
       case 48: out.server_time = rI64(r); break;
+      case 56: out.base_score = rI64(r); break;
+      case 64: out.multiplier = rI64(r); break;
       case 10: (out.cards as unknown[]).push(decodeCardInfo(r, r.uint32())); break;
       case 18: (out.bottom_cards as unknown[]).push(decodeCardInfo(r, r.uint32())); break;
       default: r.skipType(tag & 7); break;
@@ -1227,6 +1236,7 @@ export function encodeCardPlayedPayload(msg: MsgRecord, w: ProtoWriter = Writer.
   wRepMsg(w, 26, msg.cards, encodeCardInfo);
   wI64(w, 32, msg.cards_left);
   wStr(w, 42, msg.hand_type);
+  wI64(w, 48, msg.multiplier);
   return w;
 }
 
@@ -1240,6 +1250,7 @@ export function decodeCardPlayedPayload(input: ProtoReader | Uint8Array, length?
     cards: [] as unknown[],
     cards_left: 0,
     hand_type: '',
+    multiplier: 0,
   };
   while (r.pos < end) {
     const tag = r.uint32();
@@ -1250,6 +1261,7 @@ export function decodeCardPlayedPayload(input: ProtoReader | Uint8Array, length?
       case 26: (out.cards as unknown[]).push(decodeCardInfo(r, r.uint32())); break;
       case 32: out.cards_left = rI64(r); break;
       case 42: out.hand_type = r.string(); break;
+      case 48: out.multiplier = rI64(r); break;
       default: r.skipType(tag & 7); break;
     }
   }
@@ -1291,6 +1303,11 @@ export function encodeGameOverPayload(msg: MsgRecord, w: ProtoWriter = Writer.cr
   wI64(w, 40, msg.multiplier);
   wRepMsg(w, 50, msg.scores, encodePlayerScore);
   wStr(w, 58, msg.spring_type);
+  wI64(w, 64, msg.base_score);
+  wI64(w, 72, msg.bid_multiplier);
+  wI64(w, 80, msg.bomb_count);
+  wI64(w, 88, msg.rocket_count);
+  wBool(w, 96, msg.ranked);
   return w;
 }
 
@@ -1305,6 +1322,11 @@ export function decodeGameOverPayload(input: ProtoReader | Uint8Array, length?: 
     multiplier: 0,
     scores: [] as unknown[],
     spring_type: '',
+    base_score: 0,
+    bid_multiplier: 0,
+    bomb_count: 0,
+    rocket_count: 0,
+    ranked: false,
   };
   while (r.pos < end) {
     const tag = r.uint32();
@@ -1316,6 +1338,11 @@ export function decodeGameOverPayload(input: ProtoReader | Uint8Array, length?: 
       case 40: out.multiplier = rI64(r); break;
       case 50: (out.scores as unknown[]).push(decodePlayerScore(r, r.uint32())); break;
       case 58: out.spring_type = r.string(); break;
+      case 64: out.base_score = rI64(r); break;
+      case 72: out.bid_multiplier = rI64(r); break;
+      case 80: out.bomb_count = rI64(r); break;
+      case 88: out.rocket_count = rI64(r); break;
+      case 96: out.ranked = r.bool(); break;
       default: r.skipType(tag & 7); break;
     }
   }

@@ -15,8 +15,6 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/game/card"
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
-	"github.com/palemoky/fight-the-landlord/internal/protocol"
-	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
 	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
@@ -41,11 +39,11 @@ func persistentGame(t *testing.T) (game *GameSession, mr *miniredis.Miniredis, r
 }
 
 func TestAuthorityRoundTripAcrossStagesAndDuplicateActions(t *testing.T) {
-	gs, _, _ := persistentGame(t)
+	gs, _, rdb := persistentGame(t)
 	assertRestores := func() {
 		record, err := gs.store.LoadGame(context.Background(), gs.gameID)
 		require.NoError(t, err)
-		restored, _, err := RestoreGame(record, gs.leaderboard, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
+		restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 		require.NoError(t, err)
 		t.Cleanup(restored.Suspend)
 		require.Equal(t, gs.gameID, restored.gameID)
@@ -156,7 +154,7 @@ func TestCrashAfterWriteBeforeAcknowledgementRecoversCommittedAction(t *testing.
 	gs.Suspend() // No retry and no outgoing accepted-action message.
 	record, err := gs.store.LoadGame(context.Background(), gs.gameID)
 	require.NoError(t, err)
-	restored, _, err := RestoreGame(record, gs.leaderboard, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
+	restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 	require.NoError(t, err)
 	t.Cleanup(restored.Suspend)
 	require.Equal(t, token, restored.actionReceipts[player])
@@ -166,7 +164,7 @@ func TestCrashAfterWriteBeforeAcknowledgementRecoversCommittedAction(t *testing.
 }
 
 func TestRecoveryExecutesOnlyOneExpiredTimeout(t *testing.T) {
-	gs, _, _ := persistentGame(t)
+	gs, _, rdb := persistentGame(t)
 	gs.finishDeal(gs.dealID)
 	gs.mu.Lock()
 	require.NoError(t, gs.transition(func() error { gs.timerStartTime = time.Now().Add(-time.Hour); return nil }))
@@ -176,7 +174,7 @@ func TestRecoveryExecutesOnlyOneExpiredTimeout(t *testing.T) {
 	gs.mu.Unlock()
 	record, err := gs.store.LoadGame(context.Background(), gs.gameID)
 	require.NoError(t, err)
-	restored, _, err := RestoreGame(record, gs.leaderboard, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
+	restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 	require.NoError(t, err)
 	t.Cleanup(restored.Suspend)
 	restored.Resume()
@@ -189,7 +187,8 @@ func TestRecoveryExecutesOnlyOneExpiredTimeout(t *testing.T) {
 }
 
 func TestTerminalSnapshotRecoversResultAndDurableStatistics(t *testing.T) {
-	gs, _, _ := persistentGame(t)
+	gs, _, rdb := persistentGame(t)
+	lb := storage.NewLeaderboardManager(rdb)
 	gs.finishDeal(gs.dealID)
 	require.NoError(t, gs.HandleBid(gs.players[gs.currentBidder].ID, true))
 	for gs.state == GameStateBidding {
@@ -205,21 +204,19 @@ func TestTerminalSnapshotRecoversResultAndDurableStatistics(t *testing.T) {
 	require.Len(t, record.Results, 3)
 	gs.Suspend()
 	for range 3 {
-		restored, _, err := RestoreGame(record, gs.leaderboard, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
+		restored, _, err := RestoreGame(record, lb, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 		require.NoError(t, err)
 		restored.Resume()
 		require.Nil(t, restored.turnTimer)
-		want, err := codec.ParsePayload[protocol.GameOverPayload](gs.lastResult)
-		require.NoError(t, err)
-		got, err := codec.ParsePayload[protocol.GameOverPayload](restored.lastResult)
-		require.NoError(t, err)
-		require.Equal(t, want, got)
-		require.NoError(t, gs.store.DrainSettlements(context.Background(), gs.leaderboard))
+		require.Equal(t, gs.lastResult, restored.lastResult)
+		require.NoError(t, gs.store.DrainSettlements(context.Background(), lb))
 		restored.Suspend()
 	}
-	for _, p := range gs.players {
-		stats, err := gs.leaderboard.GetPlayerStats(context.Background(), p.ID)
+	for _, p := range gs.lastResult.Scores {
+		stats, err := lb.GetPlayerStats(context.Background(), p.PlayerID)
 		require.NoError(t, err)
+		require.NotNil(t, stats)
+		require.Equal(t, p.Score, stats.Score)
 		require.Equal(t, 1, stats.TotalGames)
 	}
 }
@@ -234,7 +231,7 @@ func (e *recoveryBotEngine) DecidePlay(_ context.Context, _ string, game bot.Gam
 }
 
 func TestRestoredBotRebuildsOwnHandAndPublicHistory(t *testing.T) {
-	gs, _, _ := persistentGame(t)
+	gs, _, rdb := persistentGame(t)
 	gs.finishDeal(gs.dealID)
 	require.NoError(t, gs.HandleBid(gs.players[gs.currentBidder].ID, true))
 	for gs.state == GameStateBidding {
@@ -254,7 +251,7 @@ func TestRestoredBotRebuildsOwnHandAndPublicHistory(t *testing.T) {
 	require.NoError(t, err)
 	gs.Suspend()
 	var recoveredBot *bot.BotClient
-	restored, _, err := RestoreGame(record, gs.leaderboard, func(p SnapshotPlayer) types.ClientInterface {
+	restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface {
 		if p.IsBot {
 			recoveredBot = bot.RestoreClient(p.ID, p.Name, engine)
 			return recoveredBot

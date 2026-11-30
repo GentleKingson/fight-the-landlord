@@ -33,7 +33,7 @@ func (gs *GameSession) ReconnectClient(manager *room.RoomManager, client types.C
 	client.SendMessage(codec.MustNewMessage(protocol.MsgReconnected, *payload))
 	gs.resendTurnToLocked(client)
 	if gs.state == GameStateEnded && gs.lastResult != nil {
-		client.SendMessage(gs.lastResult)
+		client.SendMessage(codec.MustNewMessage(protocol.MsgGameOver, *gs.lastResult))
 		client.SetRoom("")
 	}
 	return nil
@@ -101,7 +101,7 @@ func (gs *GameSession) buildGameStateDTOLocked(playerID string, sessionManager *
 		BidHistory:      bids,
 		LastActionToken: gs.actionReceipts[playerID],
 		GameID:          gs.gameID, StateVersion: gs.revision, TurnToken: gs.playToken,
-		Multiplier: max(gs.bidMultiplier, 1) << gs.bombCount, PublicPlays: plays,
+		BaseScore: baseScore, Multiplier: gs.multiplier(), PublicPlays: plays,
 		TurnDeadline: deadline, TurnPaused: paused, LastHandType: lastType,
 		DealID:       gs.dealID,
 		DealStartAt:  gs.dealStartAt.UnixMilli(),

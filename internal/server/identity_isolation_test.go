@@ -9,6 +9,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
+	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
@@ -43,8 +44,8 @@ func TestSlowRedisQueryDoesNotBlockOtherIdentity(t *testing.T) {
 			oldA := s.GetClientByID(identityA.PlayerID).(*Client)
 			b, cookies := dialIdentity(t, web.URL, nil)
 			identityB := receivePayload[protocol.ReconnectedPayload](t, b, protocol.MsgReconnected)
-			require.NoError(t, s.leaderboard.RecordGameResultOnce(context.Background(), "seed", identityA.PlayerID, "A", true, true))
-			hook := &blockedStatsHook{key: "player:stats:" + identityA.PlayerID, entered: make(chan struct{}), release: make(chan struct{})}
+			require.NoError(t, s.leaderboard.RecordGameResultOnce(context.Background(), storage.GameResult{GameID: "seed", PlayerID: identityA.PlayerID, PlayerName: "A", IsWinner: true, Score: 2, EndedAt: time.Now()}))
+			hook := &blockedStatsHook{key: "player:stats:v2:" + identityA.PlayerID, entered: make(chan struct{}), release: make(chan struct{})}
 			s.redis.AddHook(hook)
 			defer close(hook.release)
 			var payload any

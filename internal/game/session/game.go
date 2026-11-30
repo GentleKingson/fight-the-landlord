@@ -54,10 +54,9 @@ type GameSession struct {
 	playToken       string
 	bidHistory      []protocol.BidResultPayload
 	room            *room.Room
-	leaderboard     *storage.LeaderboardManager
 	gameConfig      config.GameConfig
-	publicPlays     []protocol.PublicPlay // Only accepted, public play/pass actions; no training/private data.
-	lastResult      *protocol.Message     // Replay settlement if a reconnect races with game completion.
+	publicPlays     []protocol.PublicPlay     // Only accepted, public play/pass actions; no training/private data.
+	lastResult      *protocol.GameOverPayload // Immutable settlement for replay, recording and ranking.
 	state           GameState
 	players         []*GamePlayer // 按座位顺序
 
@@ -124,7 +123,6 @@ func NewGameSession(r *room.Room, lb *storage.LeaderboardManager, gameCfg config
 	gs := &GameSession{
 		gameID:            rand.Text(),
 		room:              r,
-		leaderboard:       lb,
 		gameConfig:        gameCfg,
 		state:             GameStateInit,
 		players:           players,

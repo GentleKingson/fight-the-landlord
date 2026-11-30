@@ -9,7 +9,6 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/game/card"
 	"github.com/palemoky/fight-the-landlord/internal/game/rule"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
-	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/storage"
 )
 
@@ -47,10 +46,6 @@ type Snapshot struct {
 }
 
 func (gs *GameSession) snapshotLocked() Snapshot {
-	var result *protocol.GameOverPayload
-	if gs.lastResult != nil {
-		result, _ = codec.ParsePayload[protocol.GameOverPayload](gs.lastResult)
-	}
 	players := make([]SnapshotPlayer, len(gs.players))
 	for i, p := range gs.players {
 		players[i] = SnapshotPlayer{GamePlayer: *p, IsBot: gs.room.IsPlayerBot(p.ID)}
@@ -59,7 +54,7 @@ func (gs *GameSession) snapshotLocked() Snapshot {
 		ActionReceipts: gs.actionReceipts,
 		Players:        players, State: gs.state, Config: gs.gameConfig, CreatedAt: gs.room.CreatedAt,
 		AllOfflineAt: gs.allOfflineAt, EndedAt: gs.endedAt,
-		Deck: gs.deck, BottomCards: gs.bottomCards, PublicPlays: gs.publicPlays, Bids: gs.bidHistory, LastResult: result,
+		Deck: gs.deck, BottomCards: gs.bottomCards, PublicPlays: gs.publicPlays, Bids: gs.bidHistory, LastResult: gs.lastResult,
 		CurrentBidder: gs.currentBidder, LandlordCaller: gs.landlordCaller, LandlordCandidate: gs.landlordCandidate,
 		BidPasses: gs.bidPasses, DeclinedCall: gs.declinedCall, GrabDecided: gs.grabDecided,
 		BidMultiplier: gs.bidMultiplier, RedealCount: gs.redealCount, BombCount: gs.bombCount,
@@ -82,12 +77,13 @@ func (gs *GameSession) loadSnapshot(s Snapshot) {
 	gs.allOfflineAt, gs.endedAt = s.AllOfflineAt, s.EndedAt
 	gs.deck, gs.bottomCards = s.Deck, s.BottomCards
 	gs.publicPlays, gs.bidHistory = s.PublicPlays, s.Bids
-	if s.LastResult != nil {
-		gs.lastResult = codec.MustNewMessage(protocol.MsgGameOver, *s.LastResult)
-	}
+	gs.lastResult = s.LastResult
 	gs.currentBidder, gs.landlordCaller, gs.landlordCandidate = s.CurrentBidder, s.LandlordCaller, s.LandlordCandidate
 	gs.bidPasses, gs.declinedCall, gs.grabDecided = s.BidPasses, s.DeclinedCall, s.GrabDecided
 	gs.bidMultiplier, gs.redealCount, gs.bombCount = s.BidMultiplier, s.RedealCount, s.BombCount
+	if gs.lastResult != nil && gs.lastResult.BaseScore == 0 {
+		gs.describeSettlement(gs.lastResult) // Preserve the original scores and final multiplier.
+	}
 	gs.landlordPlays, gs.farmerPlays = s.LandlordPlays, s.FarmerPlays
 	gs.currentPlayer, gs.lastPlayerIdx, gs.consecutivePasses = s.CurrentPlayer, s.LastPlayerIdx, s.ConsecutivePasses
 	gs.lastPlayedHand = s.LastPlayedHand

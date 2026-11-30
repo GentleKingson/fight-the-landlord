@@ -784,6 +784,29 @@
 }
 
 /* ---------- Leaderboard ---------- */
+.sub-panel--leaderboard .sub-panel__title p { white-space: normal; }
+
+.ranking-periods {
+  display: flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .26);
+}
+
+.ranking-periods button {
+  padding: 7px 18px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #f2ede1;
+  font-weight: 700;
+}
+
+.ranking-periods button[aria-pressed="true"] { background: #f3cf7a; color: #39290d; }
+.ranking-periods button:hover:not([aria-pressed="true"]) { background: rgba(255, 255, 255, .12); }
+
 .ranking-board {
   flex: 1;
   min-height: 0;

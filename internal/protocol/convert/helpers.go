@@ -87,6 +87,7 @@ func ProtoToPlayerInfos(pbs []*pb.PlayerInfo) []protocol.PlayerInfo {
 
 func GameStateDTOToProto(gs *protocol.GameStateDTO) *pb.GameStateDTO {
 	return &pb.GameStateDTO{
+		BaseScore:       int64(gs.BaseScore),
 		BidHistory:      PublicBidsToProto(gs.BidHistory),
 		LastActionToken: gs.LastActionToken,
 		GameId:          gs.GameID, StateVersion: gs.StateVersion, TurnToken: gs.TurnToken,
@@ -110,6 +111,7 @@ func GameStateDTOToProto(gs *protocol.GameStateDTO) *pb.GameStateDTO {
 
 func ProtoToGameStateDTO(pb *pb.GameStateDTO) *protocol.GameStateDTO {
 	return &protocol.GameStateDTO{
+		BaseScore:       int(pb.BaseScore),
 		BidHistory:      ProtoToPublicBids(pb.BidHistory),
 		LastActionToken: pb.LastActionToken,
 		GameID:          pb.GameId, StateVersion: pb.StateVersion, TurnToken: pb.TurnToken,

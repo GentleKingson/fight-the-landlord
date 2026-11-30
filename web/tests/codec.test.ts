@@ -12,6 +12,29 @@ interface DecodedBotPayload {
 }
 
 describe('protocol codec', () => {
+  it.each([
+    [MsgType.DealCards, { base_score: 3, multiplier: 1 }],
+    [MsgType.Reconnected, { game_state: { base_score: 3, multiplier: 4 } }],
+    [MsgType.CardPlayed, { multiplier: 8 }],
+    [MsgType.GameOver, {
+      base_score: 3, bid_multiplier: 4, bomb_count: 2, rocket_count: 1,
+      spring_type: 'spring', multiplier: 64, ranked: true,
+    }],
+  ] as const)('round trips scoring fields in %s', (type, payload) => {
+    expect(decodeMessage(encodeMessage(type, payload))).toMatchObject({ type, payload });
+  });
+
+  it('applies proto3 scoring defaults to older messages', () => {
+    expect(decodeMessage(encodeMessage(MsgType.DealCards)).payload).toMatchObject({ base_score: 0, multiplier: 0 });
+    expect(decodeMessage(encodeMessage(MsgType.CardPlayed)).payload).toMatchObject({ multiplier: 0 });
+    expect(decodeMessage(encodeMessage(MsgType.Reconnected, { game_state: {} })).payload)
+      .toMatchObject({ game_state: { base_score: 0 } });
+    expect(decodeMessage(encodeMessage(MsgType.GameOver)).payload).toMatchObject({
+      base_score: 0, bid_multiplier: 0, bomb_count: 0, rocket_count: 0, ranked: false,
+      spring_type: '', multiplier: 0,
+    });
+  });
+
   it.each([MsgType.GameStart, MsgType.Reconnected])('preserves explicit bot identity in %s messages', (type) => {
     const players = [
       { id: 'human', name: '🤖不是机器人', is_bot: false },

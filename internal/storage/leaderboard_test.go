@@ -2,10 +2,11 @@ package storage
 
 import (
 	"context"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -13,6 +14,11 @@ func newTestLeaderboardManager(t *testing.T) (*LeaderboardManager, *miniredis.Mi
 	t.Helper()
 	store, mr := newTestRedisStore(t)
 	return NewLeaderboardManager(store.client), mr
+}
+
+func testResult(game, player string, landlord bool, delta int) GameResult {
+	return GameResult{GameID: game, PlayerID: player, PlayerName: player, IsLandlord: landlord,
+		IsWinner: delta > 0, Score: delta, EndedAt: time.Now()}
 }
 
 func TestLeaderboard_RecordGameResult_NewPlayer(t *testing.T) {
@@ -24,7 +30,7 @@ func TestLeaderboard_RecordGameResult_NewPlayer(t *testing.T) {
 
 	// Record result for new player
 	// Landlord, Win
-	err := lm.RecordGameResult(ctx, "p1", "Player1", true, true)
+	err := lm.RecordGameResultOnce(ctx, testResult("first", "p1", true, 30))
 	assert.NoError(t, err)
 
 	stats, err := lm.GetPlayerStats(ctx, "p1")
@@ -47,11 +53,11 @@ func TestLeaderboard_RecordGameResult_Update(t *testing.T) {
 	ctx := context.Background()
 
 	// Initial record (Farmer Win) -> Score 15
-	err := lm.RecordGameResult(ctx, "p1", "Player1", false, true)
+	err := lm.RecordGameResultOnce(ctx, testResult("first", "p1", false, 15))
 	assert.NoError(t, err)
 
-	// Second record (Landlord Loss) -> Score 15 - 20 = -5 -> 0 (min 0)
-	err = lm.RecordGameResult(ctx, "p1", "Player1", true, false)
+	// Negative balances are not clamped.
+	err = lm.RecordGameResultOnce(ctx, testResult("second", "p1", true, -20))
 	assert.NoError(t, err)
 
 	stats, err := lm.GetPlayerStats(ctx, "p1")
@@ -60,37 +66,25 @@ func TestLeaderboard_RecordGameResult_Update(t *testing.T) {
 	assert.Equal(t, 2, stats.TotalGames)
 	assert.Equal(t, 1, stats.Wins)
 	assert.Equal(t, 1, stats.Losses)
-	assert.Equal(t, 0, stats.Score)
+	assert.Equal(t, -5, stats.Score)
 	assert.Equal(t, -1, stats.CurrentStreak)
 }
 
-func TestLeaderboard_StreakBonus(t *testing.T) {
+func TestLeaderboard_StreakWithoutScoreBonus(t *testing.T) {
 	t.Parallel()
 
 	lm, mr := newTestLeaderboardManager(t)
 	defer mr.Close()
 	ctx := context.Background()
 
-	// Win 3 times as Farmer (15 * 3 = 45)
-	// Bonus: 3rd win gets StreakBonus3 (5)
-	// Expected score: 15 + 15 + (15 + 5) = 50?
-	// Let's check logic:
-	// currentStreak increased BEFORE bonus check.
-	// 1st: streak 1.
-	// 2nd: streak 2.
-	// 3rd: streak 3. -> check streak >= 3 -> add bonus.
-
 	for i := 0; i < 3; i++ {
-		err := lm.RecordGameResult(ctx, "p1", "Player1", false, true)
+		err := lm.RecordGameResultOnce(ctx, testResult(strconv.Itoa(i), "p1", false, 4))
 		assert.NoError(t, err)
 	}
 
 	stats, _ := lm.GetPlayerStats(ctx, "p1")
 
-	// 1st: 15, streak 1
-	// 2nd: 30, streak 2
-	// 3rd: 30 + 15 + 5 = 50, streak 3
-	assert.Equal(t, 50, stats.Score)
+	assert.Equal(t, 12, stats.Score)
 	assert.Equal(t, 3, stats.CurrentStreak)
 }
 
@@ -102,40 +96,39 @@ func TestLeaderboard_GetLeaderboard(t *testing.T) {
 	ctx := context.Background()
 
 	// Create p1: Score 30 (present in total/daily/weekly)
-	err := lm.RecordGameResult(ctx, "p1", "Player1", true, true)
+	err := lm.RecordGameResultOnce(ctx, testResult("first", "p1", true, 30))
 	assert.NoError(t, err)
-	// Create p2: Score 15 (present in total/daily/weekly)
-	err = lm.RecordGameResult(ctx, "p2", "Player2", false, true)
+	// A prior win puts p2 above p1 on the total board, but not on either period board.
+	priorWin := testResult("prior", "p2", false, 64)
+	priorWin.EndedAt = priorWin.EndedAt.AddDate(0, 0, -14)
+	assert.NoError(t, lm.RecordGameResultOnce(ctx, priorWin))
+	err = lm.RecordGameResultOnce(ctx, testResult("first", "p2", false, -4))
 	assert.NoError(t, err)
 
 	// Seed a historical player only on total leaderboard (not active today/this week)
-	err = lm.SavePlayerStats(ctx, &PlayerStats{
-		PlayerID:   "p0",
-		PlayerName: "Legend",
-		TotalGames: 10,
-		Wins:       10,
-		Score:      100,
-	})
-	assert.NoError(t, err)
-	assert.NoError(t, lm.redis.ZAdd(ctx, leaderboardKey, redis.Z{Score: 100, Member: "p0"}).Err())
+	old := testResult("old", "p0", true, 100)
+	old.EndedAt = old.EndedAt.AddDate(0, 0, -14)
+	assert.NoError(t, lm.RecordGameResultOnce(ctx, old))
 
 	entries, err := lm.GetLeaderboard(ctx, "total", 0, 10)
 	assert.NoError(t, err)
 	assert.Len(t, entries, 3)
 	assert.Equal(t, "p0", entries[0].PlayerID)
 	assert.Equal(t, 1, entries[0].Rank)
-	assert.Equal(t, "p1", entries[1].PlayerID)
+	assert.Equal(t, "p2", entries[1].PlayerID)
+	assert.Equal(t, 60, entries[1].Score)
+	assert.Equal(t, 50.0, entries[1].WinRate)
 	assert.Equal(t, 2, entries[1].Rank)
-	assert.Equal(t, "p2", entries[2].PlayerID)
+	assert.Equal(t, "p1", entries[2].PlayerID)
 	assert.Equal(t, 3, entries[2].Rank)
 
 	// Offset pagination preserves global Rank (offset + i + 1)
 	paged, err := lm.GetLeaderboard(ctx, "total", 1, 2)
 	assert.NoError(t, err)
 	assert.Len(t, paged, 2)
-	assert.Equal(t, "p1", paged[0].PlayerID)
+	assert.Equal(t, "p2", paged[0].PlayerID)
 	assert.Equal(t, 2, paged[0].Rank)
-	assert.Equal(t, "p2", paged[1].PlayerID)
+	assert.Equal(t, "p1", paged[1].PlayerID)
 	assert.Equal(t, 3, paged[1].Rank)
 
 	// Daily & weekly leaderboards only include players updated in that period
@@ -150,6 +143,11 @@ func TestLeaderboard_GetLeaderboard(t *testing.T) {
 	assert.Len(t, weekly, 1)
 	assert.Equal(t, "p2", weekly[0].PlayerID)
 	assert.Equal(t, 2, weekly[0].Rank)
+	for _, row := range []*LeaderboardEntry{daily[1], weekly[0]} {
+		assert.Equal(t, -4, row.Score)
+		assert.Zero(t, row.Wins)
+		assert.Zero(t, row.WinRate)
+	}
 }
 
 func TestLeaderboard_GetPlayerRank(t *testing.T) {
@@ -159,9 +157,9 @@ func TestLeaderboard_GetPlayerRank(t *testing.T) {
 	defer mr.Close()
 	ctx := context.Background()
 
-	err := lm.RecordGameResult(ctx, "p1", "Player1", true, true) // Score 30
+	err := lm.RecordGameResultOnce(ctx, testResult("first", "p1", true, 30))
 	assert.NoError(t, err)
-	err = lm.RecordGameResult(ctx, "p2", "Player2", false, true) // Score 15
+	err = lm.RecordGameResultOnce(ctx, testResult("first", "p2", false, 15))
 	assert.NoError(t, err)
 
 	rank, err := lm.GetPlayerRank(ctx, "p1")
