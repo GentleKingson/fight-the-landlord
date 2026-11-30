@@ -17,10 +17,27 @@ export GOBIN="$HOME/.local/bin"
 export PATH="$GOBIN:$PATH"
 mkdir -p "$tools" "$downloads" "$GOBIN"
 
-if [[ $(uname -sm) != 'Linux x86_64' ]]; then
-  echo 'Orb setup currently supports Linux x86_64.' >&2
-  exit 1
-fi
+platform=$(uname -sm)
+case "$platform" in
+  'Linux x86_64')
+    go_arch=amd64
+    node_arch=x64
+    protoc_arch=x86_64
+    node_checksum=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+    protoc_checksum=121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278
+    ;;
+  'Linux aarch64')
+    go_arch=arm64
+    node_arch=arm64
+    protoc_arch=aarch_64
+    node_checksum=2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09
+    protoc_checksum=8b8f18bd2b30346efbc698dd5a73dd7c805f3ef8380f6dfc95c768f3f1852f6a
+    ;;
+  *)
+    echo "Unsupported orb platform: $platform. Expected Linux x86_64 or aarch64." >&2
+    exit 1
+    ;;
+esac
 
 step() { echo "[orb setup ${SECONDS}s] $*"; }
 
@@ -48,7 +65,7 @@ fi
 step "Installing Go $go_version, Node $node_version, and protoc $protoc_version if needed"
 if [[ ! -x "$tools/go$go_version/bin/go" ]]; then
   # Read the checksum for the exact go.mod version from Go's official manifest.
-  go_archive="go$go_version.linux-amd64.tar.gz"
+  go_archive="go$go_version.linux-$go_arch.tar.gz"
   go_checksum=$(curl -fsSL --retry 3 --max-time 60 'https://go.dev/dl/?mode=json&include=all' |
     python3 -c 'import json,sys; name=sys.argv[1]; print(next(f["sha256"] for v in json.load(sys.stdin) for f in v["files"] if f["filename"] == name))' "$go_archive")
   download "https://go.dev/dl/$go_archive" "$go_archive" "$go_checksum"
@@ -59,9 +76,8 @@ ln -sfn "$tools/go$go_version/bin/go" "$GOBIN/go"
 ln -sfn "$tools/go$go_version/bin/gofmt" "$GOBIN/gofmt"
 
 if [[ ! -x "$tools/node-v$node_version/bin/node" ]]; then
-  node_archive="node-v$node_version-linux-x64.tar.xz"
-  download "https://nodejs.org/dist/v$node_version/$node_archive" "$node_archive" \
-    cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+  node_archive="node-v$node_version-linux-$node_arch.tar.xz"
+  download "https://nodejs.org/dist/v$node_version/$node_archive" "$node_archive" "$node_checksum"
   mkdir -p "$tools/node-v$node_version"
   tar -xJf "$downloads/$node_archive" --strip-components=1 -C "$tools/node-v$node_version"
 fi
@@ -70,9 +86,9 @@ for binary in node npm npx; do
 done
 
 if [[ ! -x "$tools/protoc-$protoc_version/bin/protoc" ]]; then
-  protoc_archive="protoc-$protoc_version-linux-x86_64.zip"
+  protoc_archive="protoc-$protoc_version-linux-$protoc_arch.zip"
   download "https://github.com/protocolbuffers/protobuf/releases/download/v$protoc_version/$protoc_archive" \
-    "$protoc_archive" 121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278
+    "$protoc_archive" "$protoc_checksum"
   unzip -qo "$downloads/$protoc_archive" -d "$tools/protoc-$protoc_version"
 fi
 ln -sfn "$tools/protoc-$protoc_version/bin/protoc" "$GOBIN/protoc"
