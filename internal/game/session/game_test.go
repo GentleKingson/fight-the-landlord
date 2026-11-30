@@ -319,7 +319,7 @@ func TestGrabBombRocketAndAntiSpringInPractice(t *testing.T) {
 	require.Equal(t, 16, result.Scores[farmer.Seat].Score)
 	require.Equal(t, 16, result.Scores[other.Seat].Score)
 	lb := storage.NewLeaderboardManager(rdb)
-	require.NoError(t, gs.store.DrainSettlements(t.Context(), lb))
+	require.NoError(t, gs.store.DrainSettlements(t.Context()))
 	for _, p := range gs.players {
 		stats, err := lb.GetPlayerStats(t.Context(), p.ID)
 		require.NoError(t, err)

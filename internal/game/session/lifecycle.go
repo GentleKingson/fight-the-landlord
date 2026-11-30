@@ -162,7 +162,7 @@ func (gs *GameSession) endGame(winner *GamePlayer) {
 	gs.setRoomState(room.RoomStateEnded)
 	gs.lastResult = gs.settlement(winner)
 	gs.effect(func() { gs.finishRecording("completed", gs.lastResult) })
-	gs.broadcast(codec.MustNewMessage(protocol.MsgGameOver, *gs.lastResult))
+	gs.broadcast(gs.gameOverMessage())
 
 	role := "农民"
 	if winner.IsLandlord {
@@ -183,6 +183,17 @@ func (gs *GameSession) endGame(winner *GamePlayer) {
 }
 
 const baseScore = 1
+
+func (gs *GameSession) gameOverMessage() *protocol.Message {
+	result := *gs.lastResult
+	if result.BaseScore == 0 {
+		gs.describeSettlement(&result) // Upgrade the replay, not the historical outbox.
+	}
+	if result.Ranked && gs.store != nil {
+		result.GameID = gs.gameID
+	}
+	return codec.MustNewMessage(protocol.MsgGameOver, result)
+}
 
 func (gs *GameSession) multiplier() int {
 	if gs.lastResult != nil {

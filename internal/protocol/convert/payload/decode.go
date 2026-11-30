@@ -476,6 +476,7 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 			BombCount:     int(pbMsg.BombCount),
 			RocketCount:   int(pbMsg.RocketCount),
 			Ranked:        pbMsg.Ranked,
+			GameID:        pbMsg.GameId,
 		}
 		return true, nil
 	}

@@ -6,6 +6,7 @@ export type EndView = 'reveal' | 'result' | 'review';
 
 export interface EndSnapshot {
   roundId: string;
+  gameId?: string;
   roomCode: string;
   playerId: string;
   players: PlayerInfo[];
@@ -46,6 +47,7 @@ export function captureEndSnapshot(state: TableSource, result: IncomingPayloadMa
   }));
   return {
     roundId: state.roundId,
+    gameId: result.game_id,
     roomCode: state.roomCode,
     playerId: state.playerId,
     players: state.players.map((player) => ({

@@ -131,4 +131,5 @@ message GameOverPayload {
   int64 bomb_count = 10;            // 普通炸弹次数，不含火箭
   int64 rocket_count = 11;
   bool ranked = 12;                 // 正式计分对局
+  string game_id = 13;              // 查询正式局到账状态；练习局为空
 }

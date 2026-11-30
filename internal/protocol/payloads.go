@@ -235,11 +235,12 @@ type GameOverPayload struct {
 	Multiplier    int           `json:"multiplier"`   // 最终倍数
 	Scores        []PlayerScore `json:"scores"`       // 每位玩家本局得分
 	SpringType    string        `json:"spring_type,omitempty"`
-	BaseScore     int           `json:"base_score"`
+	BaseScore     int           `json:"base_score,omitempty"`
 	BidMultiplier int           `json:"bid_multiplier"`
 	BombCount     int           `json:"bomb_count"`
 	RocketCount   int           `json:"rocket_count"`
 	Ranked        bool          `json:"ranked"`
+	GameID        string        `json:"game_id,omitempty"`
 }
 
 // PlayerHand 玩家手牌信息（用于游戏结束展示）

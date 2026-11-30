@@ -964,7 +964,8 @@ type GameOverPayload struct {
 	BidMultiplier int64                  `protobuf:"varint,9,opt,name=bid_multiplier,json=bidMultiplier,proto3" json:"bid_multiplier,omitempty"` // 叫抢结束后的倍数
 	BombCount     int64                  `protobuf:"varint,10,opt,name=bomb_count,json=bombCount,proto3" json:"bomb_count,omitempty"`            // 普通炸弹次数，不含火箭
 	RocketCount   int64                  `protobuf:"varint,11,opt,name=rocket_count,json=rocketCount,proto3" json:"rocket_count,omitempty"`
-	Ranked        bool                   `protobuf:"varint,12,opt,name=ranked,proto3" json:"ranked,omitempty"` // 正式计分对局
+	Ranked        bool                   `protobuf:"varint,12,opt,name=ranked,proto3" json:"ranked,omitempty"`              // 正式计分对局
+	GameId        string                 `protobuf:"bytes,13,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"` // 查询正式局到账状态；练习局为空
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1083,6 +1084,13 @@ func (x *GameOverPayload) GetRanked() bool {
 	return false
 }
 
+func (x *GameOverPayload) GetGameId() string {
+	if x != nil {
+		return x.GameId
+	}
+	return ""
+}
+
 var File_internal_protocol_proto_game_proto protoreflect.FileDescriptor
 
 const file_internal_protocol_proto_game_proto_rawDesc = "" +
@@ -1180,7 +1188,7 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	" \x01(\tR\vactionToken\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
-	"playerName\"\xb9\x03\n" +
+	"playerName\"\xd2\x03\n" +
 	"\x0fGameOverPayload\x12\x1b\n" +
 	"\twinner_id\x18\x01 \x01(\tR\bwinnerId\x12\x1f\n" +
 	"\vwinner_name\x18\x02 \x01(\tR\n" +
@@ -1201,7 +1209,8 @@ const file_internal_protocol_proto_game_proto_rawDesc = "" +
 	"bomb_count\x18\n" +
 	" \x01(\x03R\tbombCount\x12!\n" +
 	"\frocket_count\x18\v \x01(\x03R\vrocketCount\x12\x16\n" +
-	"\x06ranked\x18\f \x01(\bR\x06rankedB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
+	"\x06ranked\x18\f \x01(\bR\x06ranked\x12\x17\n" +
+	"\agame_id\x18\r \x01(\tR\x06gameIdB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
 
 var (
 	file_internal_protocol_proto_game_proto_rawDescOnce sync.Once

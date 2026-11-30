@@ -735,12 +735,6 @@ function LeaderboardPanel({ socket }: LobbyProps) {
   const playerId = useAppStore((state) => state.playerId);
   const isLoading = status === '正在加载…';
   const listRef = useRef<HTMLDivElement | null>(null);
-  const [locateSeq, setLocateSeq] = useState(0);
-
-  const handleReload = useCallback(() => {
-    retry();
-    setLocateSeq((seq) => seq + 1);
-  }, [retry]);
 
   useLayoutEffect(() => {
     if (status) {
@@ -763,7 +757,7 @@ function LeaderboardPanel({ socket }: LobbyProps) {
     const rowTop = meRow.offsetParent === listEl ? meRow.offsetTop : meRow.offsetTop - listEl.offsetTop;
     const centerOffset = Math.max(0, (listEl.clientHeight - meRow.offsetHeight) / 2);
     listEl.scrollTop = Math.min(maxScrollTop, Math.max(0, Math.round(rowTop - centerOffset)));
-  }, [status, entries, playerId, locateSeq]);
+  }, [status, period, playerId]);
 
   return (
     <section className="sub-panel sub-panel--leaderboard">
@@ -775,7 +769,7 @@ function LeaderboardPanel({ socket }: LobbyProps) {
         <button
           type="button"
           className={`secondary-action sub-panel__reload${isLoading ? ' is-loading' : ''}`}
-          onClick={handleReload}
+          onClick={retry}
         >
           <Icon name="refresh" />
           <span>重新加载</span>

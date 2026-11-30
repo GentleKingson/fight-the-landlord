@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MsgType } from '../../protocol/types';
 import { springFeedback } from '../../shared/resultPresentation';
 import { resolveSettlementOutcome } from '../../shared/ui/backgroundScene';
@@ -47,8 +47,10 @@ export function GameResult({ socket }: GameResultProps) {
           <h1 ref={heading} tabIndex={-1}>
             {outcome === 'victory' ? '你赢了' : outcome === 'defeat' ? '你输了' : '本局结束'}
           </h1>
-          <p>
-            {winnerName || '获胜玩家'}出完手牌 · {snapshot.ranked ? '正式局，计入战绩' : '练习局，不计入战绩和积分'}
+          <p role="status">
+            {winnerName || '获胜玩家'}出完手牌 · {snapshot.ranked ? (
+              snapshot.gameId ? <PointsStatus key={snapshot.gameId} gameId={snapshot.gameId} /> : '正式局 · 暂无法确认到账'
+            ) : '练习局，不计入战绩和积分'}
           </p>
         </header>
         <section className="result-breakdown" aria-label="计分明细">
@@ -92,4 +94,42 @@ export function GameResult({ socket }: GameResultProps) {
       </section>
     </main>
   );
+}
+
+function PointsStatus({ gameId }: { gameId: string }) {
+  const [status, setStatus] = useState('正在确认到账');
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let checking = false;
+    let finished = false;
+
+    async function check() {
+      if (checking || finished || document.hidden) return;
+      window.clearTimeout(timer);
+      checking = true;
+      try {
+        const response = await fetch(`/api/points/${encodeURIComponent(gameId)}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        finished = response.status === 204 || response.status === 404 || response.status === 401;
+        setStatus(response.status === 204 ? '积分已到账' : response.status === 202 ? '积分待到账' : '暂无法确认到账');
+      } catch {
+        if (!controller.signal.aborted) setStatus('暂无法确认到账');
+      } finally {
+        checking = false;
+        if (!finished && !controller.signal.aborted) timer = window.setTimeout(check, 3000);
+      }
+    }
+
+    void check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('online', check);
+    };
+  }, [gameId]);
+  return <>正式局 · {status}</>;
 }

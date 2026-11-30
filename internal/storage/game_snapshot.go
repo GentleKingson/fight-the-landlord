@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -56,22 +57,16 @@ func (rs *RedisStore) SaveGame(ctx context.Context, record *GameRecord) error {
 	if record == nil || record.Version != 2 || record.ID == "" || record.Revision < 1 {
 		return errors.New("invalid game snapshot")
 	}
-	queue := "0"
-	if len(record.Results) > 0 {
-		results, err := record.rankedResults()
-		if err != nil {
-			return err
-		}
-		if len(results) > 0 {
-			queue = "1"
-		}
+	results, err := record.rankedResults()
+	if err != nil {
+		return err
 	}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err
 	}
 	ok, err := saveGameScript.Run(ctx, rs.client, []string{gameKeyPrefix + record.ID, pendingGamesKey, "game:finish-sequence"},
-		record.Revision-1, record.Revision, data, queue, record.ID).Int()
+		record.Revision-1, record.Revision, data, len(results) > 0, record.ID).Int()
 	if err != nil {
 		return err
 	}
@@ -130,7 +125,7 @@ return redis.call('DEL', KEYS[1])`, []string{gameKeyPrefix + record.ID}, record.
 
 // DrainSettlements preserves each player's finish order without blocking other
 // players behind a failing result. Only one server instance may run this worker.
-func (rs *RedisStore) DrainSettlements(ctx context.Context, lb *LeaderboardManager) error {
+func (rs *RedisStore) DrainSettlements(ctx context.Context) error {
 	ids, err := rs.client.ZRange(ctx, pendingGamesKey, 0, -1).Result()
 	if err != nil {
 		return err
@@ -166,31 +161,80 @@ func (rs *RedisStore) DrainSettlements(ctx context.Context, lb *LeaderboardManag
 			}
 			continue
 		}
-		complete := true
-		for _, result := range results {
-			if blocked[result.PlayerID] {
-				complete = false
+		if !record.Ended {
+			return fmt.Errorf("unfinished game %s in settlement queue", id)
+		}
+		if !slices.ContainsFunc(results, func(row GameResult) bool { return blocked[row.PlayerID] }) {
+			err := writeResults(ctx, rs.client, id, results)
+			if err == nil {
 				continue
 			}
-			if err := lb.RecordGameResultOnce(ctx, result); err != nil {
-				if firstError == nil {
-					firstError = fmt.Errorf("writing settlement %s: %w", id, err)
-				}
-				blocked[result.PlayerID], complete = true, false
+			if firstError == nil {
+				firstError = fmt.Errorf("writing settlement %s: %w", id, err)
 			}
 		}
-		if complete {
-			_, err = rs.client.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-				pipe.HSet(ctx, gameKeyPrefix+id, "settlement", "done")
-				pipe.ZRem(ctx, pendingGamesKey, id)
-				return nil
-			})
-			if err != nil {
-				return err
-			}
+		for _, row := range results {
+			blocked[row.PlayerID] = true
 		}
 	}
 	return firstError
+}
+
+// PointsStatus only reports an award to a seat on that game's ranked outbox.
+// The receipt survives snapshot expiry and never consults the old ledger.
+func (rs *RedisStore) PointsStatus(ctx context.Context, gameID, playerID string) (string, error) {
+	var marker *redis.StringCmd
+	var state *redis.SliceCmd
+	_, err := rs.client.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		marker = pipe.Get(ctx, resultMarker(gameID, playerID))
+		state = pipe.HMGet(ctx, gameKeyPrefix+gameID, "settlement", "data")
+		return nil
+	})
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return "", err
+	}
+	fields, err := state.Result()
+	if err != nil {
+		return "", err
+	}
+	if marker.Val() == "credited" || (marker.Val() == "1" && fields[0] == "done") {
+		return "credited", nil
+	}
+	if fields[0] != "pending" {
+		return "", nil
+	}
+	data, ok := fields[1].(string)
+	if !ok {
+		return "", errors.New("missing pending settlement data")
+	}
+	var record GameRecord
+	if err := json.Unmarshal([]byte(data), &record); err != nil {
+		return "", err
+	}
+	if record.ID != gameID || !record.Ended {
+		return "", nil
+	}
+	// Legacy outbox rows may be incomplete. The roster, not those rows, owns eligibility.
+	var roster struct {
+		Players []struct {
+			ID    string
+			IsBot *bool
+		}
+	}
+	if err := json.Unmarshal(record.State, &roster); err != nil {
+		return "", err
+	}
+	member := false
+	for _, seat := range roster.Players {
+		if seat.IsBot == nil || *seat.IsBot {
+			return "", nil
+		}
+		member = member || seat.ID == playerID
+	}
+	if len(roster.Players) == 3 && member {
+		return "pending", nil
+	}
+	return "", nil
 }
 
 func (lm *LeaderboardManager) GameStore() *RedisStore { return NewRedisStore(lm.redis) }

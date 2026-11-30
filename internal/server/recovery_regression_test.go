@@ -118,6 +118,48 @@ func TestRecoveredSettlementCleanupPreservesNewActiveGame(t *testing.T) {
 	require.Equal(t, 1, restarted.roomManager.GetActiveGamesCount())
 }
 
+func TestPendingSettlementSurvivesRestartAndReconnect(t *testing.T) {
+	mr := miniredis.RunT(t)
+	original, web, cookies, r, gs := connectedRecoveryGame(t, mr)
+	playerID := r.PlayerOrder[0]
+	badStatsKey := "player:stats:v2:" + r.PlayerOrder[2]
+	require.NoError(t, mr.Set(badStatsKey, "invalid"))
+	completeRecoveryGame(t, gs, original.sessionManager, playerID)
+	gameID := gs.BuildGameStateDTO(playerID, original.sessionManager).GameID
+	require.Error(t, original.redisStore.DrainSettlements(t.Context()))
+	status := func(server *Server, cookie *http.Cookie) int {
+		req := httptest.NewRequest(http.MethodGet, "/api/points/"+gameID, http.NoBody)
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		res := httptest.NewRecorder()
+		server.routes().ServeHTTP(res, req)
+		return res.Code
+	}
+	require.Equal(t, http.StatusAccepted, status(original, cookies[0]))
+	require.Equal(t, http.StatusUnauthorized, status(original, nil))
+	_, outsider := dialIdentity(t, web.URL, nil)
+	require.Equal(t, http.StatusNotFound, status(original, outsider[0]))
+	original.SuspendRecovery()
+
+	restarted, reopened := identityServer(t, mr)
+	conn, _ := dialIdentity(t, reopened.URL, cookies[0])
+	recovered := receivePayload[protocol.ReconnectedPayload](t, conn, protocol.MsgReconnected)
+	require.Equal(t, gameID, recovered.GameState.GameID)
+	result := receivePayload[protocol.GameOverPayload](t, conn, protocol.MsgGameOver)
+	require.Equal(t, gameID, result.GameID)
+	require.Equal(t, http.StatusAccepted, status(restarted, cookies[0]))
+	mr.Del(badStatsKey)
+	require.Eventually(t, func() bool { return status(restarted, cookies[0]) == http.StatusNoContent }, 5*time.Second, 20*time.Millisecond)
+	for _, score := range result.Scores {
+		stats, err := restarted.leaderboard.GetPlayerStats(t.Context(), score.PlayerID)
+		require.NoError(t, err)
+		require.NotNil(t, stats)
+		require.Equal(t, score.Score, stats.Score)
+		require.Equal(t, 1, stats.TotalGames)
+	}
+}
+
 func TestFailedRecoveryClosesSocketAndRetryRestoresSnapshot(t *testing.T) {
 	for _, pendingBeforeReplacement := range []bool{true, false} {
 		t.Run(fmt.Sprintf("pending_before_replacement=%v", pendingBeforeReplacement), func(t *testing.T) {

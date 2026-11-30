@@ -310,6 +310,7 @@ func encodeServerGameMessages(msgType protocol.MessageType, payload any) (proto.
 			BombCount:     int64(p.BombCount),
 			RocketCount:   int64(p.RocketCount),
 			Ranked:        p.Ranked,
+			GameId:        p.GameID,
 		}, true
 	}
 	return nil, false

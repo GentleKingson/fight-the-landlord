@@ -1308,6 +1308,7 @@ export function encodeGameOverPayload(msg: MsgRecord, w: ProtoWriter = Writer.cr
   wI64(w, 80, msg.bomb_count);
   wI64(w, 88, msg.rocket_count);
   wBool(w, 96, msg.ranked);
+  wStr(w, 106, msg.game_id);
   return w;
 }
 
@@ -1327,6 +1328,7 @@ export function decodeGameOverPayload(input: ProtoReader | Uint8Array, length?: 
     bomb_count: 0,
     rocket_count: 0,
     ranked: false,
+    game_id: '',
   };
   while (r.pos < end) {
     const tag = r.uint32();
@@ -1343,6 +1345,7 @@ export function decodeGameOverPayload(input: ProtoReader | Uint8Array, length?: 
       case 80: out.bomb_count = rI64(r); break;
       case 88: out.rocket_count = rI64(r); break;
       case 96: out.ranked = r.bool(); break;
+      case 106: out.game_id = r.string(); break;
       default: r.skipType(tag & 7); break;
     }
   }

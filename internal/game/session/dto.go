@@ -33,7 +33,7 @@ func (gs *GameSession) ReconnectClient(manager *room.RoomManager, client types.C
 	client.SendMessage(codec.MustNewMessage(protocol.MsgReconnected, *payload))
 	gs.resendTurnToLocked(client)
 	if gs.state == GameStateEnded && gs.lastResult != nil {
-		client.SendMessage(codec.MustNewMessage(protocol.MsgGameOver, *gs.lastResult))
+		client.SendMessage(gs.gameOverMessage())
 		client.SetRoom("")
 	}
 	return nil

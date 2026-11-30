@@ -15,6 +15,8 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/game/card"
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
+	"github.com/palemoky/fight-the-landlord/internal/protocol"
+	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
 	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
@@ -203,13 +205,20 @@ func TestTerminalSnapshotRecoversResultAndDurableStatistics(t *testing.T) {
 	require.True(t, record.Ended)
 	require.Len(t, record.Results, 3)
 	gs.Suspend()
+	bad := *record
+	bad.Results = nil
+	_, err = DecodeSnapshot(&bad)
+	require.ErrorContains(t, err, "missing ranked outbox")
 	for range 3 {
 		restored, _, err := RestoreGame(record, lb, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 		require.NoError(t, err)
 		restored.Resume()
 		require.Nil(t, restored.turnTimer)
 		require.Equal(t, gs.lastResult, restored.lastResult)
-		require.NoError(t, gs.store.DrainSettlements(context.Background(), lb))
+		replayed, err := codec.ParsePayload[protocol.GameOverPayload](restored.gameOverMessage())
+		require.NoError(t, err)
+		require.Equal(t, record.ID, replayed.GameID)
+		require.NoError(t, restored.store.DrainSettlements(t.Context()))
 		restored.Suspend()
 	}
 	for _, p := range gs.lastResult.Scores {

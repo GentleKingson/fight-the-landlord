@@ -113,6 +113,53 @@ it('does not release loading or overwrite weekly results for delayed daily or to
   expect(screen.getByText('0 胜 · 胜率 0.0%')).toBeVisible();
 });
 
+it.each([
+  ['leaderboard', MsgType.GetLeaderboard, MsgType.LeaderboardResult],
+  ['stats', MsgType.GetStats, MsgType.StatsResult]
+] as const)('refreshes the visible %s without clearing data and resumes after reconnect', (panel, request, response) => {
+  vi.useFakeTimers();
+  const { socket, send, receive } = transport();
+  seedDemoState(panel);
+  render(<Lobby socket={socket} />);
+  // A successful reply populates the active view, then a background one can fail safely.
+  const state = useAppStore.getState();
+  receive(response === MsgType.StatsResult
+    ? { type: response, payload: state.stats! }
+    : { type: response, payload: { type: 'total', entries: state.leaderboard.total } });
+  const visibleScore = panel === 'stats' ? '+186' : '186 分';
+  act(() => vi.advanceTimersByTime(15_000));
+  expect(send).toHaveBeenCalledTimes(2);
+  receive({ type: MsgType.Error, payload: { code: 1, message: '暂不可用', request_type: request } });
+  expect(screen.getByText(visibleScore)).toBeVisible();
+  expect(screen.queryByText('暂不可用')).not.toBeInTheDocument();
+  expect(useAppStore.getState().error).toBe('');
+  act(() => useAppStore.getState().setConnected(false));
+  act(() => vi.advanceTimersByTime(30_000));
+  expect(send).toHaveBeenCalledTimes(2);
+  act(() => useAppStore.getState().setConnected(true));
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(send).toHaveBeenLastCalledWith(request, panel === 'leaderboard' ? { type: 'total', offset: 0, limit: 30 } : undefined);
+});
+
+it('reports pending and interrupted points checks without claiming credit before confirmation', async () => {
+  vi.useFakeTimers();
+  const fetchPoints = vi.fn().mockResolvedValueOnce({ status: 202 }).mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ status: 204 });
+  vi.stubGlobal('fetch', fetchPoints);
+  seedDemoState('result');
+  useAppStore.setState((state) => ({ endSnapshot: { ...state.endSnapshot!, gameId: 'ranked-game' } }));
+  render(<GameResult socket={transport().socket} />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole('status')).toHaveTextContent('积分待到账');
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(screen.getByRole('status')).toHaveTextContent('暂无法确认到账');
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(screen.getByRole('status')).toHaveTextContent('积分已到账');
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(fetchPoints).toHaveBeenCalledTimes(3);
+  expect(fetchPoints).toHaveBeenLastCalledWith('/api/points/ranked-game', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+});
+
 it('shows pending roles, read-only faces and disconnected status', () => {
   vi.useFakeTimers();
   const { socket } = transport();
