@@ -105,6 +105,7 @@ func (gs *GameSession) handlePlayCardsLocked(playerID string, cardInfos []protoc
 	gs.publicPlays = append(gs.publicPlays, protocol.PublicPlay{Type: "play", PlayerID: playerID, PlayerName: currentPlayer.Name, Cards: convert.CardsToInfos(sortedCards), HandType: handToPlay.Type.String(), NewTrick: isNewRound})
 	// 广播出牌信息
 	gs.broadcast(codec.MustNewMessage(protocol.MsgCardPlayed, protocol.CardPlayedPayload{
+		Multiplier:  gs.multiplier(),
 		ActionToken: gs.submittingToken, PlayerID: playerID,
 		PlayerName: currentPlayer.Name,
 		Cards:      convert.CardsToInfos(sortedCards), // 使用排序后的牌

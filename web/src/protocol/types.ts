@@ -112,6 +112,7 @@ export interface GameStateDto extends DealTiming {
   game_id?: string;
   state_version?: number;
   turn_token?: string;
+  base_score: number;
   multiplier?: number;
   public_plays?: PublicPlay[];
   last_action_token?: string;
@@ -181,7 +182,7 @@ export interface IncomingPayloadMap {
   match_canceled: Record<string, never>;
   match_found: Record<string, never>;
   game_start: { players: PlayerInfo[] };
-  deal_cards: DealTiming & { cards: CardInfo[]; bottom_cards: CardInfo[] };
+  deal_cards: DealTiming & { cards: CardInfo[]; bottom_cards: CardInfo[]; base_score: number; multiplier: number };
   bid_turn: {
     server_time?: number;
     turn_deadline?: number;
@@ -208,6 +209,7 @@ export interface IncomingPayloadMap {
     cards: CardInfo[];
     cards_left: number;
     hand_type: string;
+    multiplier: number;
   };
   player_pass: { player_id: string; player_name: string };
   game_over: {
@@ -215,6 +217,11 @@ export interface IncomingPayloadMap {
     winner_name: string;
     is_landlord: boolean;
     player_hands: PlayerHand[];
+    base_score: number;
+    bid_multiplier: number;
+    bomb_count: number;
+    rocket_count: number;
+    ranked: boolean;
     multiplier: number;
     scores: PlayerScore[];
     spring_type?: 'spring' | 'anti_spring' | '';

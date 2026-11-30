@@ -16,8 +16,15 @@ permissions:
 jobs:
   web:
     runs-on: ubuntu-24.04
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -35,8 +42,18 @@ jobs:
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps --only-shell chromium
         working-directory: web
-      - run: npm run test:e2e
-        working-directory: web
+      - name: Run browser regressions against the game server
+        env:
+          DDZ_LIVE_URL: http://127.0.0.1:1780
+          WEB_DIR: web/dist
+          DOUZERO_ENABLED: 'false'
+        run: |
+          go build -o "$RUNNER_TEMP/game-server" ./cmd/server
+          "$RUNNER_TEMP/game-server" >"$RUNNER_TEMP/game-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --fail --retry 15 --retry-connrefused --retry-delay 1 "$DDZ_LIVE_URL/api/config"
+          npm --prefix web run test:e2e
       - name: Keep browser test evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4

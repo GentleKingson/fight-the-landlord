@@ -228,6 +228,8 @@ func encodeServerGameMessages(msgType protocol.MessageType, payload any) (proto.
 	case protocol.MsgDealCards:
 		p := payload.(protocol.DealCardsPayload)
 		return &pb.DealCardsPayload{
+			BaseScore:   int64(p.BaseScore),
+			Multiplier:  int64(p.Multiplier),
 			DealId:      p.DealID,
 			DealStartAt: p.DealStartAt,
 			DealEndAt:   p.DealEndAt,
@@ -284,6 +286,7 @@ func encodeServerGameMessages(msgType protocol.MessageType, payload any) (proto.
 			Cards:       convert.CardsToProto(p.Cards),
 			CardsLeft:   int64(p.CardsLeft),
 			HandType:    p.HandType,
+			Multiplier:  int64(p.Multiplier),
 		}, true
 	case protocol.MsgPlayerPass:
 		p := payload.(protocol.PlayerPassPayload)
@@ -295,13 +298,18 @@ func encodeServerGameMessages(msgType protocol.MessageType, payload any) (proto.
 	case protocol.MsgGameOver:
 		p := payload.(protocol.GameOverPayload)
 		return &pb.GameOverPayload{
-			WinnerId:    p.WinnerID,
-			WinnerName:  p.WinnerName,
-			IsLandlord:  p.IsLandlord,
-			PlayerHands: convert.PlayerHandsToProto(p.PlayerHands),
-			Multiplier:  int64(p.Multiplier),
-			Scores:      convert.PlayerScoresToProto(p.Scores),
-			SpringType:  p.SpringType,
+			WinnerId:      p.WinnerID,
+			WinnerName:    p.WinnerName,
+			IsLandlord:    p.IsLandlord,
+			PlayerHands:   convert.PlayerHandsToProto(p.PlayerHands),
+			Multiplier:    int64(p.Multiplier),
+			Scores:        convert.PlayerScoresToProto(p.Scores),
+			SpringType:    p.SpringType,
+			BaseScore:     int64(p.BaseScore),
+			BidMultiplier: int64(p.BidMultiplier),
+			BombCount:     int64(p.BombCount),
+			RocketCount:   int64(p.RocketCount),
+			Ranked:        p.Ranked,
 		}, true
 	}
 	return nil, false

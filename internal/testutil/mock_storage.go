@@ -15,11 +15,6 @@ type MockLeaderboard struct {
 	mock.Mock
 }
 
-func (m *MockLeaderboard) RecordGameResult(ctx context.Context, playerID, playerName string, isWinner, isLandlord bool) error {
-	args := m.Called(ctx, playerID, playerName, isWinner, isLandlord)
-	return args.Error(0)
-}
-
 func (m *MockLeaderboard) GetPlayerStats(ctx context.Context, playerID string) (*storage.PlayerStats, error) {
 	args := m.Called(ctx, playerID)
 	if args.Get(0) == nil {

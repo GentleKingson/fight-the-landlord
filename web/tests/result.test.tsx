@@ -37,6 +37,11 @@ function result(winnerId = 'p3'): IncomingPayloadMap['game_over'] {
     winner_id: winnerId,
     winner_name: winner.name,
     is_landlord: winner.is_landlord,
+    ranked: true,
+    base_score: 1,
+    bid_multiplier: 2,
+    bomb_count: 1,
+    rocket_count: 1,
     multiplier: 8,
     player_hands: players.map((player) => ({
       player_id: player.id,
@@ -51,7 +56,7 @@ function result(winnerId = 'p3'): IncomingPayloadMap['game_over'] {
       player_id: player.id,
       player_name: player.name,
       is_landlord: player.is_landlord,
-      score: player.is_landlord === winner.is_landlord ? 24 : -12,
+      score: (player.is_landlord ? 16 : 8) * (player.is_landlord === winner.is_landlord ? 1 : -1),
     })),
   };
 }
@@ -171,7 +176,7 @@ describe('terminal table snapshot', () => {
     expect(state.endSnapshot?.players).toHaveLength(3);
     expect(state.endSnapshot?.players[1].online).toBe(true);
     expect(state.endSnapshot?.playerHands[0].cards.some((card) => card.rank === 99)).toBe(false);
-    expect(state.endSnapshot?.scores[0].score).toBe(24);
+    expect(state.endSnapshot?.scores[0].score).toBe(8);
     expect(state.endSnapshot?.lastPlayed).toEqual([]);
   });
 

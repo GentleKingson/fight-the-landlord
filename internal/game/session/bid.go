@@ -170,6 +170,7 @@ func (gs *GameSession) setLandlord(idx int) {
 
 	// 给地主发送更新后的手牌
 	gs.sendToPlayer(landlord.ID, codec.MustNewMessage(protocol.MsgDealCards, protocol.DealCardsPayload{
+		BaseScore: baseScore, Multiplier: gs.multiplier(),
 		Cards:       convert.CardsToInfos(landlord.Hand),
 		BottomCards: convert.CardsToInfos(gs.bottomCards),
 	}))

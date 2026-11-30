@@ -3,8 +3,6 @@ import type {
   IncomingMessage,
   LeaderboardEntry,
   PlayerInfo,
-  PlayerScore,
-  PlayerHand,
   RoomListItem,
   StatsResultPayload
 } from '../protocol/types';
@@ -12,6 +10,7 @@ import type { EndSnapshot, EndView } from './endGame';
 export type Phase =
   'connecting' | 'lobby' | 'matching' | 'waiting' | 'dealing' | 'bidding' | 'playing' | 'game_over';
 export type LobbyPanel = 'home' | 'leaderboard' | 'stats' | 'rules';
+export type LeaderboardPeriod = 'total' | 'daily' | 'weekly';
 export type UtilityDrawer = 'none' | 'counter' | 'history' | 'rules';
 
 interface ConnectionSlice {
@@ -38,8 +37,7 @@ interface LobbySlice {
   lobbyPanel: LobbyPanel;
   roomCodeInput: string;
   stats: StatsResultPayload | null;
-  leaderboard: LeaderboardEntry[];
-  leaderboardType: string;
+  leaderboard: Record<LeaderboardPeriod, LeaderboardEntry[]>;
   roomList: RoomListItem[];
 }
 
@@ -68,18 +66,13 @@ export interface TableSlice {
   lastHandType: string;
   mustPlay: boolean;
   canBeat: boolean;
+  baseScore: number;
   multiplier: number;
   isGrabTurn: boolean;
   timeout: number;
   timerStart: number;
   serverDeadline: number;
   serverTimestamp: number;
-  winnerId: string;
-  winnerName: string;
-  winnerIsLandlord: boolean;
-  finalMultiplier: number;
-  scores: PlayerScore[];
-  playerHands: PlayerHand[];
   cardCounter: Record<number, number>;
   recentActions: TableAction[];
   seatActions: Record<string, SeatAction>;

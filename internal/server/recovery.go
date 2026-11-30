@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"sort"
@@ -102,15 +103,18 @@ func (s *Server) settlementLoop(ctx context.Context) {
 	for {
 		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 		err := s.redisStore.DrainSettlements(attempt, s.leaderboard)
-		if err == nil && (lastClean.IsZero() || time.Since(lastClean) >= persistedGameCleanInterval) {
-			err = s.cleanPersistedGames(attempt)
-			if err == nil {
+		if lastClean.IsZero() || time.Since(lastClean) >= persistedGameCleanInterval {
+			// An invalid pending record is retained by DeleteExpiredGame;
+			// it must not disable expiry for all the other snapshots.
+			if cleanErr := s.cleanPersistedGames(attempt); cleanErr != nil {
+				err = errors.Join(err, cleanErr)
+			} else {
 				lastClean = time.Now()
 			}
 		}
 		cancel()
 		if err != nil && ctx.Err() == nil {
-			log.Printf("持久战绩队列等待 Redis: %v", err)
+			log.Printf("持久战绩或快照清理失败: %v", err)
 		}
 		select {
 		case <-ctx.Done():

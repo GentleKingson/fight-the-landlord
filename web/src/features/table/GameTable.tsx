@@ -123,6 +123,7 @@ export function GameTable({ socket }: GameTableProps) {
   const seatActions = useAppStore((state) => state.seatActions);
   const targetPlayerId = useAppStore(selectTargetPlayerId);
   const lastPlayedBy = useAppStore((state) => state.lastPlayedBy);
+  const baseScore = useAppStore((state) => state.baseScore);
   const multiplier = useAppStore((state) => state.multiplier);
   const roomCode = useAppStore((state) => state.roomCode);
   const connected = useAppStore((state) => state.connected);
@@ -183,12 +184,12 @@ export function GameTable({ socket }: GameTableProps) {
     <main className="table-screen">
       <header className="table-topbar" aria-label="牌桌状态">
         <div className="table-brand">
-          <span className="table-brand__logo">斗地主</span>
-          <span>房间号 {roomCode || '练习桌'}</span>
+          <span className="table-brand__logo">{players.some((p) => p.is_bot) ? '练习局' : '斗地主'}</span>
+          {roomCode && <span>房间号 {roomCode}</span>}
         </div>
         <div className="table-score-strip">
-          <span>底分 3</span>
-          <strong>倍数 x{multiplier || 1}</strong>
+          <span>底分 {baseScore || '—'}</span>
+          <strong>倍数 {multiplier ? `x${multiplier}` : '—'}</strong>
         </div>
         <div className={`table-network ${connected ? '' : 'is-offline'}`} role="status">
           <span className="network-dot" />
@@ -416,7 +417,7 @@ function TurnBanner() {
   const phase = useAppStore((state) => state.phase);
   const isGrabTurn = useAppStore((state) => state.isGrabTurn);
   const recentActions = useAppStore((state) => state.recentActions);
-  const winnerName = useAppStore((state) => state.winnerName);
+  const winnerName = useAppStore((state) => state.endSnapshot?.winnerName);
   const targetPlayerId = useAppStore(selectTargetPlayerId);
   const lastPlayedName = useAppStore((state) => state.lastPlayedName);
   const mustPlay = useAppStore((state) => state.mustPlay);

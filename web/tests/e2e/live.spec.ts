@@ -30,7 +30,8 @@ test('closing the last tab and reopening restores a retained practice game using
   await reopened.close();
 });
 
-test('three browser identities can join a room, start a game, and refresh in place', async ({ browser }) => {
+test('three browser identities can refresh, settle a spring and read their signed balances', async ({ browser }) => {
+  test.setTimeout(90_000);
   const liveUrl = process.env.DDZ_LIVE_URL;
   test.skip(!liveUrl, 'Set DDZ_LIVE_URL to the running game server');
   if (!liveUrl) return;
@@ -61,6 +62,44 @@ test('three browser identities can join a room, start a game, and refresh in pla
     await pages[1].reload();
     await expect(pages[1].getByLabel('斗地主牌桌')).toBeVisible();
     await expect(pages[1].getByText(`房间号 ${roomCode}`, { exact: true })).toBeVisible();
+
+    const action = (seat: number, name: string) => pages[seat % 3].getByRole('button', { name, exact: true });
+    const caller = await Promise.any(pages.map(async (_, seat) => {
+      await action(seat, '叫地主').waitFor();
+      return seat;
+    }));
+    const landlord = (caller + 1) % 3;
+    await action(caller, '叫地主').click();
+    await action(landlord, '抢地主').click();
+    await action(landlord + 1, '不抢').click();
+    await action(caller, '不抢').click();
+    await expect(pages[landlord].getByText('倍数 x2', { exact: true })).toBeVisible();
+
+    // Lead only singles and have both farmers pass: no shuffle can change the expected scores.
+    for (let left = 20; left > 0; left--) {
+      await expect(action(landlord, '提示')).toBeEnabled();
+      const hand = pages[landlord].getByLabel('手牌', { exact: true }).getByRole('option');
+      await expect(hand).toHaveCount(left);
+      await hand.last().press('Enter');
+      await action(landlord, '出牌').click();
+      if (left > 1) {
+        await action(landlord + 1, '不出').click();
+        await action(landlord + 2, '不出').click();
+      }
+    }
+    await Promise.all(pages.map(async (page, seat) => {
+      await action(seat, '查看结算').click();
+      await expect(page.getByLabel('计分明细')).toContainText('春天');
+      await expect(page.getByLabel('计分明细')).toContainText('最终倍数 x4');
+      const delta = seat === landlord ? '+8' : '-4';
+      await expect(page.locator('.score-row.is-me strong')).toHaveText(delta);
+      await action(seat, '返回大厅').click();
+      await action(seat, '我的战绩').click();
+      await expect(async () => {
+        await action(seat, '重新加载').click();
+        await expect(page.locator('.stats-kpi').filter({ hasText: '累计净积分' }).locator('strong')).toHaveText(delta, { timeout: 1000 });
+      }).toPass({ timeout: 8000 });
+    }));
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }

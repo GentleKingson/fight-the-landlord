@@ -1,16 +1,10 @@
 package session
 
 import (
-	"context"
 	"testing"
-	"time"
-
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
-	"github.com/palemoky/fight-the-landlord/internal/storage"
 
 	"github.com/stretchr/testify/require"
 
@@ -189,38 +183,13 @@ func TestReturningAfterAutoPlayAndAllOfflineSettlement(t *testing.T) {
 		gs.handlePlayTimeout()
 	}
 	require.Equal(t, GameStateEnded, gs.state)
-	result := gs.lastResult
+	result := codec.MustNewMessage(protocol.MsgGameOver, *gs.lastResult)
 	returning.SetRoom(gs.room.Code)
 	require.NoError(t, gs.ReconnectClient(manager, returning, sessions, &protocol.ReconnectedPayload{}))
 	messages := returning.SentMessages()
 	require.Equal(t, protocol.MsgGameOver, messages[len(messages)-1].Type)
 	require.Equal(t, result, messages[len(messages)-1])
 	require.Empty(t, returning.GetRoom())
-}
-
-func TestSettlementRetriesStatisticsAfterRedisRecovers(t *testing.T) {
-	redisServer := miniredis.RunT(t)
-	redisClient := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
-	defer redisClient.Close()
-	gs := recordingGame(t)
-	gs.leaderboard = storage.NewLeaderboardManager(redisClient)
-	redisServer.SetError("ERR unavailable")
-	gs.mu.Lock()
-	gs.stopTimer()
-	gs.setLandlord(0)
-	gs.endGame(gs.players[0])
-	gs.mu.Unlock()
-	require.NotNil(t, gs.lastResult, "settlement must still be available while Redis is down")
-	redisServer.SetError("")
-	require.Eventually(t, func() bool {
-		for _, p := range gs.players {
-			stats, err := gs.leaderboard.GetPlayerStats(context.Background(), p.ID)
-			if err != nil || stats == nil || stats.TotalGames != 1 {
-				return false
-			}
-		}
-		return true
-	}, 5*time.Second, 20*time.Millisecond)
 }
 
 func TestPausedTurnReconnectResendsZeroDeadlineToOtherSeat(t *testing.T) {

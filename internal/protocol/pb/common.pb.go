@@ -476,6 +476,7 @@ func (x *PublicBid) GetMultiplier() int64 {
 
 type GameStateDTO struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
+	BaseScore       int64                  `protobuf:"varint,24,opt,name=base_score,json=baseScore,proto3" json:"base_score,omitempty"`
 	BidHistory      []*PublicBid           `protobuf:"bytes,23,rep,name=bid_history,json=bidHistory,proto3" json:"bid_history,omitempty"`
 	LastActionToken string                 `protobuf:"bytes,22,opt,name=last_action_token,json=lastActionToken,proto3" json:"last_action_token,omitempty"`
 	GameId          string                 `protobuf:"bytes,19,opt,name=game_id,json=gameId,proto3" json:"game_id,omitempty"`
@@ -531,6 +532,13 @@ func (x *GameStateDTO) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GameStateDTO.ProtoReflect.Descriptor instead.
 func (*GameStateDTO) Descriptor() ([]byte, []int) {
 	return file_internal_protocol_proto_common_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GameStateDTO) GetBaseScore() int64 {
+	if x != nil {
+		return x.BaseScore
+	}
+	return 0
 }
 
 func (x *GameStateDTO) GetBidHistory() []*PublicBid {
@@ -891,8 +899,10 @@ const file_internal_protocol_proto_common_proto_rawDesc = "" +
 	"\ais_grab\x18\x04 \x01(\bR\x06isGrab\x12\x1e\n" +
 	"\n" +
 	"multiplier\x18\x05 \x01(\x03R\n" +
-	"multiplier\"\xeb\x06\n" +
-	"\fGameStateDTO\x124\n" +
+	"multiplier\"\x8a\a\n" +
+	"\fGameStateDTO\x12\x1d\n" +
+	"\n" +
+	"base_score\x18\x18 \x01(\x03R\tbaseScore\x124\n" +
 	"\vbid_history\x18\x17 \x03(\v2\x13.protocol.PublicBidR\n" +
 	"bidHistory\x12*\n" +
 	"\x11last_action_token\x18\x16 \x01(\tR\x0flastActionToken\x12\x17\n" +

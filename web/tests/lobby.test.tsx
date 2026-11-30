@@ -289,7 +289,7 @@ it('prompts secondary confirmation for full 3-human game as well and transfers h
 });
 
 it('renders leaderboard scores and win stats with zero axe violations', async () => {
-  let listener: ((msg: { type: string }) => void) | undefined;
+  let listener: ((msg: { type: string; payload: { type: string } }) => void) | undefined;
   const send = vi.fn().mockReturnValue(true);
   const socket = {
     send,
@@ -305,16 +305,16 @@ it('renders leaderboard scores and win stats with zero axe violations', async ()
     connected: true,
     playerId: 'me',
     playerName: '青竹',
-    leaderboard: [
+    leaderboard: { daily: [], weekly: [], total: [
       { rank: 1, player_id: 'p1', player_name: '云鹤', score: 268, wins: 42, win_rate: 67.74 },
       { rank: 2, player_id: 'me', player_name: '青竹', score: 186, wins: 29, win_rate: 60.41 },
       { rank: 4, player_id: 'p4', player_name: '山月', score: 152, wins: 24, win_rate: 55.8 },
-    ],
+    ] },
   });
 
   const { container } = render(<Lobby socket={socket} />);
   act(() => {
-    listener?.({ type: MsgType.LeaderboardResult });
+    listener?.({ type: MsgType.LeaderboardResult, payload: { type: 'total' } });
   });
 
   expect(screen.getByText('42 胜 · 胜率 67.7%')).toBeInTheDocument();

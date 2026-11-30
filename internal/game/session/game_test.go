@@ -12,6 +12,7 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
 	"github.com/palemoky/fight-the-landlord/internal/game/rule"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
+	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
 	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
@@ -254,6 +255,78 @@ func TestValidateCardsInHand(t *testing.T) {
 	}
 }
 
+func TestGrabBombRocketAndAntiSpringInPractice(t *testing.T) {
+	gs, _, rdb := persistentGame(t)
+	gs.finishDeal(gs.dealID)
+	for _, bid := range []bool{true, true, false, false} {
+		require.NoError(t, gs.HandleBid(gs.players[gs.currentBidder].ID, bid))
+	}
+	landlord := gs.players[gs.currentPlayer]
+	farmer := gs.players[(landlord.Seat+1)%3]
+	other := gs.players[(landlord.Seat+2)%3]
+	// Deal all 54 cards with one bomb in the landlord's hand and both jokers in the farmer's.
+	gs.room.Players[other.ID].Client = &identityBotClient{testutil.NewSimpleClient(other.ID, other.Name)}
+	landlord.Hand, farmer.Hand = nil, nil
+	var rest []card.Card
+	for _, c := range card.NewDeck() {
+		switch {
+		case c.Rank == card.Rank3:
+			landlord.Hand = append(landlord.Hand, c)
+		case c.Suit == card.Joker:
+			farmer.Hand = append(farmer.Hand, c)
+		default:
+			rest = append(rest, c)
+		}
+	}
+	landlord.Hand = append(landlord.Hand, rest[:16]...)
+	farmer.Hand = append(farmer.Hand, rest[16:31]...)
+	other.Hand, gs.bottomCards = rest[31:], rest[:3]
+	bomb, token := convert.CardsToInfos(landlord.Hand[:4]), gs.playToken
+	require.NoError(t, gs.HandlePlayCardsTurn(landlord.ID, bomb, token))
+	require.Error(t, gs.HandlePlayCardsTurn(landlord.ID, bomb, token))
+	dto := gs.BuildGameStateDTO(farmer.ID, NewSessionManager())
+	require.Equal(t, 4, dto.Multiplier)
+	require.NoError(t, gs.HandlePlayCardsTurn(farmer.ID, convert.CardsToInfos(farmer.Hand[:2]), gs.playToken))
+	for len(farmer.Hand) > 0 {
+		require.NoError(t, gs.HandlePass(other.ID))
+		require.NoError(t, gs.HandlePass(landlord.ID))
+		require.NoError(t, gs.HandlePlayCards(farmer.ID, convert.CardsToInfos(farmer.Hand[:1])))
+	}
+	var played []int
+	var result *protocol.GameOverPayload
+	for _, m := range gs.room.GetClient(farmer.ID).(*testutil.SimpleClient).SentMessages() {
+		switch m.Type {
+		case protocol.MsgCardPlayed:
+			p, err := codec.ParsePayload[protocol.CardPlayedPayload](m)
+			require.NoError(t, err)
+			played = append(played, p.Multiplier)
+		case protocol.MsgGameOver:
+			var err error
+			result, err = codec.ParsePayload[protocol.GameOverPayload](m)
+			require.NoError(t, err)
+		}
+	}
+	require.Len(t, played, 17)
+	require.Equal(t, []int{4, 8}, played[:2])
+	require.NotNil(t, result)
+	require.False(t, result.Ranked)
+	require.Equal(t, 2, result.BidMultiplier)
+	require.Equal(t, 1, result.BombCount)
+	require.Equal(t, 1, result.RocketCount)
+	require.Equal(t, "anti_spring", result.SpringType)
+	require.Equal(t, 16, result.Multiplier)
+	require.Equal(t, -32, result.Scores[landlord.Seat].Score)
+	require.Equal(t, 16, result.Scores[farmer.Seat].Score)
+	require.Equal(t, 16, result.Scores[other.Seat].Score)
+	lb := storage.NewLeaderboardManager(rdb)
+	require.NoError(t, gs.store.DrainSettlements(t.Context(), lb))
+	for _, p := range gs.players {
+		stats, err := lb.GetPlayerStats(t.Context(), p.ID)
+		require.NoError(t, err)
+		require.Nil(t, stats)
+	}
+}
+
 func TestFinalMultiplierAndScores(t *testing.T) {
 	t.Parallel()
 
@@ -265,7 +338,7 @@ func TestFinalMultiplierAndScores(t *testing.T) {
 		gs.bombCount = 2     // 两个炸弹/王炸
 		gs.landlordPlays = 5
 		gs.farmerPlays = 3
-		mult := gs.finalMultiplier(gs.players[0])
+		mult := gs.settlement(gs.players[0]).Multiplier
 		assert.Equal(t, 8, mult) // 2 × 2 × 2
 	})
 
@@ -276,7 +349,7 @@ func TestFinalMultiplierAndScores(t *testing.T) {
 		gs.bidMultiplier = 1
 		gs.landlordPlays = 9
 		gs.farmerPlays = 0 // 农民一张未出
-		mult := gs.finalMultiplier(gs.players[0])
+		mult := gs.settlement(gs.players[0]).Multiplier
 		assert.Equal(t, 2, mult) // 春天 ×2
 	})
 
@@ -287,8 +360,8 @@ func TestFinalMultiplierAndScores(t *testing.T) {
 		gs.bidMultiplier = 1
 		gs.landlordPlays = 1 // 地主仅首攻出过一手
 		gs.farmerPlays = 8
-		mult := gs.finalMultiplier(gs.players[1]) // 农民获胜
-		assert.Equal(t, 2, mult)                  // 反春天 ×2
+		mult := gs.settlement(gs.players[1]).Multiplier // 农民获胜
+		assert.Equal(t, 2, mult)                        // 反春天 ×2
 	})
 
 	t.Run("地主获胜得分", func(t *testing.T) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MsgType, type PlayerInfo } from '../../protocol/types';
-import type { LobbyPanel } from '../../stores/types';
+import type { LeaderboardPeriod, LobbyPanel } from '../../stores/types';
 import type { GameSocket } from '../../transport/wsClient';
 import { useAppStore } from '../../stores/appStore';
 import { SoundToggle } from '../../audio/SoundToggle';
@@ -215,7 +215,7 @@ function LobbyHome({ socket }: LobbyProps) {
         >
           <Icon name="bot" />
           <strong>人机练习</strong>
-          <span>随时练手</span>
+          <span>不计战绩与积分</span>
         </button>
       </div>
 
@@ -674,7 +674,7 @@ function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
             aria-labelledby="start-confirm-title"
             aria-describedby="start-confirm-desc"
           >
-            <span className="room-confirm-badge">{botFillCount > 0 ? '人机补位局' : '三人真人局'}</span>
+            <span className="room-confirm-badge">{botFillCount > 0 ? '人机补位局 · 练习不计分' : '三人真人局 · 正式计分'}</span>
             <h2 id="start-confirm-title">确认开始游戏？</h2>
             <p id="start-confirm-desc">
               {botFillCount > 0
@@ -721,9 +721,17 @@ function LobbySubPanel({ socket, panel }: LobbySubPanelProps) {
   );
 }
 
+const BOARD_PERIODS = {
+  total: { title: '总榜', scope: '累计', basis: '所有已结算的正式局' },
+  daily: { title: '日榜', scope: '今日', basis: '香港时间今日 00:00 起结算的正式局' },
+  weekly: { title: '周榜', scope: '本周', basis: '香港时间本周一 00:00 起结算的正式局' }
+};
+
 function LeaderboardPanel({ socket }: LobbyProps) {
-  const { status, retry } = useLobbyRequest(socket, MsgType.GetLeaderboard, MsgType.LeaderboardResult);
-  const entries = useAppStore((state) => state.leaderboard);
+  const [period, setPeriod] = useState<LeaderboardPeriod>('total');
+  const { title, scope, basis } = BOARD_PERIODS[period];
+  const { status, retry } = useLobbyRequest(socket, MsgType.GetLeaderboard, MsgType.LeaderboardResult, true, period);
+  const entries = useAppStore((state) => state.leaderboard[period]);
   const playerId = useAppStore((state) => state.playerId);
   const isLoading = status === '正在加载…';
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -761,8 +769,8 @@ function LeaderboardPanel({ socket }: LobbyProps) {
     <section className="sub-panel sub-panel--leaderboard">
       <header className="sub-panel__head">
         <div className="sub-panel__title">
-          <h2>战绩榜</h2>
-          <p>按累计积分展示前 30 名牌友</p>
+          <h2>正式局{title}</h2>
+          <p>{basis} · 按净积分列出前 30 名</p>
         </div>
         <button
           type="button"
@@ -774,6 +782,13 @@ function LeaderboardPanel({ socket }: LobbyProps) {
         </button>
       </header>
 
+      <div className="ranking-periods" role="group" aria-label="榜单周期">
+        {(['total', 'daily', 'weekly'] as const).map((key) => (
+          <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)}>
+            {BOARD_PERIODS[key].title}
+          </button>
+        ))}
+      </div>
       {status ? (
         <div className={`sub-panel__state${isLoading ? '' : ' is-error'}`} role="status">
           {isLoading ? <span className="spinner spinner--large" aria-hidden="true" /> : null}
@@ -784,8 +799,8 @@ function LeaderboardPanel({ socket }: LobbyProps) {
           <div className="ranking-head" aria-hidden="true">
             <span>排名</span>
             <span>玩家</span>
-            <span>胜场 / 胜率</span>
-            <span>总积分</span>
+            <span>{scope}胜场 / 胜率</span>
+            <span>{scope}净积分</span>
           </div>
           <div className="ranking-list" ref={listRef}>
             {entries.map((entry, index) => {
@@ -818,7 +833,7 @@ function LeaderboardPanel({ socket }: LobbyProps) {
             <Icon name="rank" />
           </span>
           <strong>榜单虚位以待</strong>
-          <p className="empty-text">尚无玩家积分记录，完成对局后再来查看</p>
+          <p className="empty-text">尚无玩家积分记录，完成正式局后再来查看</p>
         </div>
       )}
     </section>
@@ -885,7 +900,7 @@ function StatsPanel({ socket }: LobbyProps) {
       <header className="sub-panel__head">
         <div className="sub-panel__title">
           <h2>我的战绩</h2>
-          <p>个人对局总览、连胜走势与阵营胜率</p>
+          <p>仅统计正式局的积分、胜负与阵营胜率</p>
         </div>
         <button
           type="button"
@@ -926,7 +941,7 @@ function StatsPanel({ socket }: LobbyProps) {
 
             <div className="stats-kpis">
               <div className="stats-kpi">
-                <span>当前积分</span>
+                <span>累计净积分</span>
                 <strong className={score < 0 ? 'is-negative' : ''}>{score > 0 ? `+${score}` : score}</strong>
               </div>
               <div className="stats-kpi">
@@ -987,7 +1002,7 @@ function StatsPanel({ socket }: LobbyProps) {
               <Icon name="stats" />
             </span>
             <strong>{displayName ? `${displayName}，尚未开启战绩档案` : '尚未开启战绩档案'}</strong>
-            <p className="empty-text">你还没有对局记录，完成一局后再来查看</p>
+            <p className="empty-text">你还没有对局记录，完成正式局后再来查看</p>
             <button
               type="button"
               className="primary-action"
@@ -1000,7 +1015,7 @@ function StatsPanel({ socket }: LobbyProps) {
           </div>
           <div className="stats-preview-strip" aria-hidden="true">
             <div>
-              <span>当前积分</span>
+              <span>累计净积分</span>
               <strong>0</strong>
             </div>
             <div>

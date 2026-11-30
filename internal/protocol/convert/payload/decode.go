@@ -359,6 +359,8 @@ func decodeBiddingMessages(msgType protocol.MessageType, data []byte, target any
 			return true, err
 		}
 		*target.(*protocol.DealCardsPayload) = protocol.DealCardsPayload{
+			BaseScore:   int(pbMsg.BaseScore),
+			Multiplier:  int(pbMsg.Multiplier),
 			DealID:      pbMsg.DealId,
 			DealStartAt: pbMsg.DealStartAt,
 			DealEndAt:   pbMsg.DealEndAt,
@@ -442,6 +444,7 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 			Cards:       convert.ProtoToCards(pbMsg.Cards),
 			CardsLeft:   int(pbMsg.CardsLeft),
 			HandType:    pbMsg.HandType,
+			Multiplier:  int(pbMsg.Multiplier),
 		}
 		return true, nil
 	case protocol.MsgPlayerPass:
@@ -461,13 +464,18 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 			return true, err
 		}
 		*target.(*protocol.GameOverPayload) = protocol.GameOverPayload{
-			WinnerID:    pbMsg.WinnerId,
-			WinnerName:  pbMsg.WinnerName,
-			IsLandlord:  pbMsg.IsLandlord,
-			PlayerHands: convert.ProtoToPlayerHands(pbMsg.PlayerHands),
-			Multiplier:  int(pbMsg.Multiplier),
-			Scores:      convert.ProtoToPlayerScores(pbMsg.Scores),
-			SpringType:  pbMsg.SpringType,
+			WinnerID:      pbMsg.WinnerId,
+			WinnerName:    pbMsg.WinnerName,
+			IsLandlord:    pbMsg.IsLandlord,
+			PlayerHands:   convert.ProtoToPlayerHands(pbMsg.PlayerHands),
+			Multiplier:    int(pbMsg.Multiplier),
+			Scores:        convert.ProtoToPlayerScores(pbMsg.Scores),
+			SpringType:    pbMsg.SpringType,
+			BaseScore:     int(pbMsg.BaseScore),
+			BidMultiplier: int(pbMsg.BidMultiplier),
+			BombCount:     int(pbMsg.BombCount),
+			RocketCount:   int(pbMsg.RocketCount),
+			Ranked:        pbMsg.Ranked,
 		}
 		return true, nil
 	}

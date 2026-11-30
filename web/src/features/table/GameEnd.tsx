@@ -87,7 +87,9 @@ export function GameEnd() {
     <main className="table-screen end-table">
       <header className="end-table__heading">
         <div>
-          <span className="end-table__eyebrow">斗地主 · 房间 {snapshot.roomCode || '练习桌'}</span>
+          <span className="end-table__eyebrow">
+            {snapshot.ranked ? '正式局' : '练习局'}{snapshot.roomCode && ` · 房间 ${snapshot.roomCode}`}
+          </span>
           <h1 ref={heading} tabIndex={-1}>
             {review ? '本局牌面' : '本局已结束'}
             {spring && ` · ${spring.label}`}

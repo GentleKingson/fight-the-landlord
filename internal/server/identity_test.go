@@ -18,6 +18,7 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
+	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/palemoky/fight-the-landlord/internal/types"
 )
 
@@ -127,7 +128,7 @@ func TestCookieIdentityRefreshReopenReplacementAndRestart(t *testing.T) {
 	third, _ := dialIdentity(t, web.URL, cookie)
 	got := receivePayload[protocol.ReconnectedPayload](t, third, protocol.MsgReconnected)
 	require.Equal(t, created.RoomCode, got.RoomCode)
-	require.NoError(t, s.leaderboard.RecordGameResult(context.Background(), connected.PlayerID, connected.PlayerName, true, true))
+	require.NoError(t, s.leaderboard.RecordGameResultOnce(context.Background(), storage.GameResult{GameID: "seed", PlayerID: connected.PlayerID, PlayerName: connected.PlayerName, IsWinner: true, Score: 2, EndedAt: time.Now()}))
 	_ = third.Close()
 	web.Close()
 	// Another server instance represents a restart: Redis identity/stats survive; rooms do not.
@@ -269,10 +270,34 @@ func TestCookieRecoversGameAndOfflineSettlementWithoutSecondGame(t *testing.T) {
 	require.Equal(t, "ended", resultState.GameState.Phase)
 	result := receivePayload[protocol.GameOverPayload](t, returned, protocol.MsgGameOver)
 	require.Len(t, result.Scores, 3)
+	require.True(t, result.Ranked, "offline auto-play keeps all three human seats ranked")
+	require.Equal(t, state.GameState.BaseScore, result.BaseScore)
+	require.Equal(t, 1, result.BaseScore)
+	require.Equal(t, result.Multiplier, resultState.GameState.Multiplier)
+	deltas := make(map[string]int, 3)
+	net := 0
+	for _, row := range result.Scores {
+		deltas[row.PlayerID] = row.Score
+		net += row.Score
+	}
+	require.Zero(t, net)
 	require.Eventually(t, func() bool {
-		stats, err := s.leaderboard.GetPlayerStats(context.Background(), ids[0])
-		return err == nil && stats != nil && stats.TotalGames == 1
-	}, time.Second, time.Millisecond)
+		entries, err := s.leaderboard.GetLeaderboard(t.Context(), "total", 0, 3)
+		return err == nil && len(entries) == 3
+	}, 3*time.Second, 10*time.Millisecond)
+	sendIdentityMessage(t, returned, protocol.MsgGetStats, nil)
+	stats := receivePayload[protocol.StatsResultPayload](t, returned, protocol.MsgStatsResult)
+	require.Equal(t, 1, stats.TotalGames)
+	require.Equal(t, deltas[ids[0]], stats.Score)
+	for _, period := range []string{"total", "daily", "weekly"} {
+		sendIdentityMessage(t, returned, protocol.MsgGetLeaderboard, protocol.GetLeaderboardPayload{Type: period, Limit: 3})
+		board := receivePayload[protocol.LeaderboardResultPayload](t, returned, protocol.MsgLeaderboardResult)
+		balances := make(map[string]int, len(board.Entries))
+		for _, row := range board.Entries {
+			balances[row.PlayerID] = row.Score
+		}
+		require.Equal(t, deltas, balances, period)
+	}
 	sendIdentityMessage(t, returned, protocol.MsgCreateRoom, nil)
 	next := receivePayload[protocol.RoomCreatedPayload](t, returned, protocol.MsgRoomCreated)
 	another, _ := dialIdentity(t, web.URL, cookies[0])

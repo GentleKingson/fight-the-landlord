@@ -71,6 +71,7 @@ type GameStateDTO struct {
 	GameID          string       `json:"game_id"`
 	StateVersion    int64        `json:"state_version"`
 	TurnToken       string       `json:"turn_token"`
+	BaseScore       int          `json:"base_score"`
 	Multiplier      int          `json:"multiplier"`
 	PublicPlays     []PublicPlay `json:"public_plays"`
 	TurnDeadline    int64        `json:"turn_deadline"`
@@ -156,6 +157,8 @@ type GameStartPayload struct {
 
 // DealCardsPayload 发牌通知
 type DealCardsPayload struct {
+	BaseScore   int    `json:"base_score"`
+	Multiplier  int    `json:"multiplier"`
 	DealID      string `json:"deal_id"`
 	DealStartAt int64  `json:"deal_start_at"`
 	DealEndAt   int64  `json:"deal_end_at"`
@@ -213,6 +216,7 @@ type CardPlayedPayload struct {
 	Cards       []CardInfo `json:"cards"`
 	CardsLeft   int        `json:"cards_left"` // 剩余手牌数
 	HandType    string     `json:"hand_type"`  // 牌型名称
+	Multiplier  int        `json:"multiplier"`
 }
 
 // PlayerPassPayload 不出通知
@@ -224,13 +228,18 @@ type PlayerPassPayload struct {
 
 // GameOverPayload 游戏结束通知
 type GameOverPayload struct {
-	WinnerID    string        `json:"winner_id"`
-	WinnerName  string        `json:"winner_name"`
-	IsLandlord  bool          `json:"is_landlord"`  // 获胜者是否是地主
-	PlayerHands []PlayerHand  `json:"player_hands"` // 所有玩家剩余手牌
-	Multiplier  int           `json:"multiplier"`   // 最终倍数
-	Scores      []PlayerScore `json:"scores"`       // 每位玩家本局得分
-	SpringType  string        `json:"spring_type,omitempty"`
+	WinnerID      string        `json:"winner_id"`
+	WinnerName    string        `json:"winner_name"`
+	IsLandlord    bool          `json:"is_landlord"`  // 获胜者是否是地主
+	PlayerHands   []PlayerHand  `json:"player_hands"` // 所有玩家剩余手牌
+	Multiplier    int           `json:"multiplier"`   // 最终倍数
+	Scores        []PlayerScore `json:"scores"`       // 每位玩家本局得分
+	SpringType    string        `json:"spring_type,omitempty"`
+	BaseScore     int           `json:"base_score"`
+	BidMultiplier int           `json:"bid_multiplier"`
+	BombCount     int           `json:"bomb_count"`
+	RocketCount   int           `json:"rocket_count"`
+	Ranked        bool          `json:"ranked"`
 }
 
 // PlayerHand 玩家手牌信息（用于游戏结束展示）

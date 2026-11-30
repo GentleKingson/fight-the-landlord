@@ -52,6 +52,8 @@ message DealCardsPayload {
   int64 deal_start_at = 4;
   int64 deal_end_at = 5;
   int64 server_time = 6;
+  int64 base_score = 7;
+  int64 multiplier = 8;
 
   repeated CardInfo cards = 1;
   repeated CardInfo bottom_cards = 2;
@@ -105,6 +107,7 @@ message CardPlayedPayload {
   repeated CardInfo cards = 3;
   int64 cards_left = 4;
   string hand_type = 5;
+  int64 multiplier = 6;
 }
 
 // PlayerPassPayload 不出通知
@@ -123,4 +126,9 @@ message GameOverPayload {
   int64 multiplier = 5;             // 最终倍数
   repeated PlayerScore scores = 6;  // 每位玩家本局得分
   string spring_type = 7;           // spring / anti_spring；普通结算为空
+  int64 base_score = 8;
+  int64 bid_multiplier = 9;         // 叫抢结束后的倍数
+  int64 bomb_count = 10;            // 普通炸弹次数，不含火箭
+  int64 rocket_count = 11;
+  bool ranked = 12;                 // 正式计分对局
 }

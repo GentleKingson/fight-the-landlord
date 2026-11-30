@@ -7,19 +7,28 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
 
 const (
-	// Redis key
-	playerStatsKey    = "player:stats:"
-	leaderboardKey    = "leaderboard:score"
-	dailyLeaderboard  = "leaderboard:daily:"
-	weeklyLeaderboard = "leaderboard:weekly:"
+	// Old keys include bot games, clamped role bonuses and lifetime scores on
+	// period boards. None can be converted into net all-human settlement scores.
+	playerStatsKey    = "player:stats:v2:"
+	leaderboardKey    = "leaderboard:v2:score"
+	dailyLeaderboard  = "leaderboard:v2:daily:"
+	weeklyLeaderboard = "leaderboard:v2:weekly:"
 )
+
+// Modern Hong Kong standard time is UTC+8; no container tzdata dependency.
+var hongKong = time.FixedZone("Hong Kong", 8*60*60)
+
+func periodKeys(at time.Time) (day, week string) {
+	at = at.In(hongKong)
+	year, w := at.ISOWeek()
+	return dailyLeaderboard + at.Format(time.DateOnly), fmt.Sprintf("%s%d-W%02d", weeklyLeaderboard, year, w)
+}
 
 // PlayerStats 玩家统计数据
 type PlayerStats struct {
@@ -49,19 +58,6 @@ type PlayerStats struct {
 	CreatedAt    int64 `json:"created_at"`     // 首次游戏时间
 }
 
-// 积分规则
-const (
-	WinAsLandlord  = 30  // 地主获胜
-	WinAsFarmer    = 15  // 农民获胜
-	LoseAsLandlord = -20 // 地主失败
-	LoseAsFarmer   = -10 // 农民失败
-
-	// 连胜加成
-	StreakBonus3  = 5  // 3 连胜加成
-	StreakBonus5  = 10 // 5 连胜加成
-	StreakBonus10 = 20 // 10 连胜加成
-)
-
 // LeaderboardEntry 排行榜条目
 type LeaderboardEntry struct {
 	Rank       int     `json:"rank"`
@@ -74,9 +70,7 @@ type LeaderboardEntry struct {
 
 // LeaderboardManager 排行榜管理器
 type LeaderboardManager struct {
-	redis     *redis.Client
-	resultsMu sync.Mutex
-	results   map[string][]queuedResult
+	redis *redis.Client
 }
 
 // NewLeaderboardManager 创建排行榜管理器
@@ -107,147 +101,6 @@ func (lm *LeaderboardManager) GetPlayerStats(ctx context.Context, playerID strin
 	return &stats, nil
 }
 
-// SavePlayerStats 保存玩家统计
-func (lm *LeaderboardManager) SavePlayerStats(ctx context.Context, stats *PlayerStats) error {
-	key := playerStatsKey + stats.PlayerID
-	data, err := json.Marshal(stats)
-	if err != nil {
-		return err
-	}
-	return lm.redis.Set(ctx, key, data, 0).Err()
-}
-
-// getOrCreateStats 获取或创建玩家统计
-func (lm *LeaderboardManager) getOrCreateStats(ctx context.Context, playerID, playerName string) (*PlayerStats, error) {
-	stats, err := lm.GetPlayerStats(ctx, playerID)
-	if err != nil {
-		return nil, err
-	}
-
-	if stats == nil {
-		return &PlayerStats{
-			PlayerID:   playerID,
-			PlayerName: playerName,
-			CreatedAt:  time.Now().Unix(),
-		}, nil
-	}
-
-	return stats, nil
-}
-
-// updateRoleStats 更新角色相关统计并返回基础积分变化
-func updateRoleStats(stats *PlayerStats, isLandlord, isWinner bool) int {
-	switch {
-	case isLandlord && isWinner:
-		stats.LandlordGames++
-		stats.LandlordWins++
-		return WinAsLandlord
-	case isLandlord && !isWinner:
-		stats.LandlordGames++
-		return LoseAsLandlord
-	case !isLandlord && isWinner:
-		stats.FarmerGames++
-		stats.FarmerWins++
-		return WinAsFarmer
-	default: // !isLandlord && !isWinner
-		stats.FarmerGames++
-		return LoseAsFarmer
-	}
-}
-
-// updateWinLossStats 更新胜负统计和连胜/连败
-func updateWinLossStats(stats *PlayerStats, isWinner bool) {
-	if isWinner {
-		stats.Wins++
-		stats.CurrentStreak = max(1, stats.CurrentStreak+1)
-	} else {
-		stats.Losses++
-		stats.CurrentStreak = min(-1, stats.CurrentStreak-1)
-	}
-
-	if stats.CurrentStreak > stats.MaxWinStreak {
-		stats.MaxWinStreak = stats.CurrentStreak
-	}
-}
-
-// calculateStreakBonus 计算连胜加成
-func calculateStreakBonus(streak int) int {
-	switch {
-	case streak >= 10:
-		return StreakBonus10
-	case streak >= 5:
-		return StreakBonus5
-	case streak >= 3:
-		return StreakBonus3
-	default:
-		return 0
-	}
-}
-
-// RecordGameResult 记录游戏结果
-func (lm *LeaderboardManager) RecordGameResult(ctx context.Context, playerID, playerName string, isLandlord, isWinner bool) error {
-	stats, err := lm.getOrCreateStats(ctx, playerID, playerName)
-	if err != nil {
-		return err
-	}
-
-	// 更新基本信息
-	stats.PlayerName = playerName
-	stats.TotalGames++
-	stats.LastPlayedAt = time.Now().Unix()
-
-	// 更新角色和胜负统计
-	scoreChange := updateRoleStats(stats, isLandlord, isWinner)
-	updateWinLossStats(stats, isWinner)
-
-	// 计算连胜加成并更新积分
-	scoreChange += calculateStreakBonus(stats.CurrentStreak)
-	stats.Score = max(0, stats.Score+scoreChange)
-
-	// 保存并更新排行榜
-	if err := lm.SavePlayerStats(ctx, stats); err != nil {
-		return err
-	}
-	return lm.UpdateLeaderboard(ctx, stats)
-}
-
-// UpdateLeaderboard 更新排行榜
-func (lm *LeaderboardManager) UpdateLeaderboard(ctx context.Context, stats *PlayerStats) error {
-	// 更新总排行榜
-	if err := lm.redis.ZAdd(ctx, leaderboardKey, redis.Z{
-		Score:  float64(stats.Score),
-		Member: stats.PlayerID,
-	}).Err(); err != nil {
-		return err
-	}
-
-	// 更新每日排行榜
-	today := time.Now().Format("2006-01-02")
-	dailyKey := dailyLeaderboard + today
-	if err := lm.redis.ZAdd(ctx, dailyKey, redis.Z{
-		Score:  float64(stats.Score),
-		Member: stats.PlayerID,
-	}).Err(); err != nil {
-		return err
-	}
-	// 设置过期时间（2天）
-	lm.redis.Expire(ctx, dailyKey, 48*time.Hour)
-
-	// 更新每周排行榜
-	year, week := time.Now().ISOWeek()
-	weeklyKey := fmt.Sprintf("%s%d-W%02d", weeklyLeaderboard, year, week)
-	if err := lm.redis.ZAdd(ctx, weeklyKey, redis.Z{
-		Score:  float64(stats.Score),
-		Member: stats.PlayerID,
-	}).Err(); err != nil {
-		return err
-	}
-	// 设置过期时间（8天）
-	lm.redis.Expire(ctx, weeklyKey, 8*24*time.Hour)
-
-	return nil
-}
-
 // NormalizeLeaderboardType 归一化排行榜周期类型，未知或空值回退为 total。
 func NormalizeLeaderboardType(leaderboardType string) string {
 	switch leaderboardType {
@@ -272,11 +125,9 @@ func (lm *LeaderboardManager) GetLeaderboard(ctx context.Context, leaderboardTyp
 	key := leaderboardKey
 	switch leaderboardType {
 	case "daily":
-		today := time.Now().Format("2006-01-02")
-		key = dailyLeaderboard + today
+		key, _ = periodKeys(time.Now())
 	case "weekly":
-		year, week := time.Now().ISOWeek()
-		key = fmt.Sprintf("%s%d-W%02d", weeklyLeaderboard, year, week)
+		_, key = periodKeys(time.Now())
 	}
 
 	// 获取排行榜（从高到低）
@@ -289,23 +140,39 @@ func (lm *LeaderboardManager) GetLeaderboard(ctx context.Context, leaderboardTyp
 	for i, result := range results {
 		playerID := result.Member.(string)
 
-		// 获取玩家详细统计
-		stats, err := lm.GetPlayerStats(ctx, playerID)
-		if err != nil || stats == nil {
-			continue
+		var counts struct {
+			Name        string
+			Wins, Games int
 		}
-
+		if key == leaderboardKey {
+			stats, err := lm.GetPlayerStats(ctx, playerID)
+			if err != nil {
+				return nil, err
+			}
+			if stats == nil {
+				continue
+			}
+			counts.Name, counts.Wins, counts.Games = stats.PlayerName, stats.Wins, stats.TotalGames
+		} else {
+			data, err := lm.redis.HGet(ctx, key+":counts", playerID).Bytes()
+			if err != nil {
+				return nil, err
+			}
+			if err := json.Unmarshal(data, &counts); err != nil {
+				return nil, err
+			}
+		}
 		winRate := 0.0
-		if stats.TotalGames > 0 {
-			winRate = float64(stats.Wins) / float64(stats.TotalGames) * 100
+		if counts.Games > 0 {
+			winRate = float64(counts.Wins) / float64(counts.Games) * 100
 		}
 
 		entries = append(entries, &LeaderboardEntry{
 			Rank:       offset + i + 1,
 			PlayerID:   playerID,
-			PlayerName: stats.PlayerName,
+			PlayerName: counts.Name,
 			Score:      int(result.Score),
-			Wins:       stats.Wins,
+			Wins:       counts.Wins,
 			WinRate:    winRate,
 		})
 	}

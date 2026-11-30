@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/palemoky/fight-the-landlord/internal/game/card"
+	"github.com/palemoky/fight-the-landlord/internal/protocol"
 )
 
 type gameRecording struct {
@@ -72,27 +73,26 @@ func (gs *GameSession) recordEvent(kind string, data map[string]any) {
 	r.sequence++
 }
 
-func (gs *GameSession) finishRecording(status string, winner *GamePlayer) {
+func (gs *GameSession) finishRecording(status string, result *protocol.GameOverPayload) {
 	if gs.recording == nil {
 		return
 	}
 	data := map[string]any{"status": status}
-	if winner != nil {
-		landlordSeat := gs.landlordSeat()
+	if result != nil {
 		rewards, scores := make([]int, 3), make([]int, 3)
-		for i, p := range gs.players {
+		for i, p := range result.Scores {
+			scores[i] = p.Score
 			rewards[i] = -1
-			if p.IsLandlord == winner.IsLandlord {
+			if p.Score > 0 {
 				rewards[i] = 1
 			}
-			scores[i] = rewards[i] * gs.finalMultiplier(winner)
-			if p.IsLandlord {
-				scores[i] *= 2
+			if p.PlayerID == result.WinnerID {
+				data["winner_seat"] = i
 			}
 		}
-		data["winner_seat"], data["landlord_seat"] = winner.Seat, landlordSeat
+		data["landlord_seat"] = gs.landlordSeat()
 		data["rewards"], data["scores"] = rewards, scores
-		data["multiplier"] = gs.finalMultiplier(winner)
+		data["multiplier"] = result.Multiplier
 	}
 	gs.recordEvent("end", data)
 	r := gs.recording

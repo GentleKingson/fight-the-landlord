@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
@@ -26,14 +27,13 @@ func TestHandleGetLeaderboard_ForwardsTypeOffsetAndNormalizesUnknownType(t *test
 	ctx := context.Background()
 
 	// Historical player only in total leaderboard
-	require.NoError(t, ldb.SavePlayerStats(ctx, &storage.PlayerStats{
-		PlayerID: "legacy", PlayerName: "Legacy", TotalGames: 5, Wins: 5, Score: 200,
+	require.NoError(t, ldb.RecordGameResultOnce(ctx, storage.GameResult{
+		GameID: "old", PlayerID: "legacy", PlayerName: "Legacy", IsWinner: true, Score: 200, EndedAt: time.Now().AddDate(0, 0, -14),
 	}))
-	require.NoError(t, rdb.ZAdd(ctx, "leaderboard:score", redis.Z{Score: 200, Member: "legacy"}).Err())
 
 	// Active today/weekly players
-	require.NoError(t, ldb.RecordGameResult(ctx, "p1", "Alice", true, true)) // 30
-	require.NoError(t, ldb.RecordGameResult(ctx, "p2", "Bob", false, true))  // 15
+	require.NoError(t, ldb.RecordGameResultOnce(ctx, storage.GameResult{GameID: "new", PlayerID: "p1", PlayerName: "Alice", IsLandlord: true, IsWinner: true, Score: 30, EndedAt: time.Now()}))
+	require.NoError(t, ldb.RecordGameResultOnce(ctx, storage.GameResult{GameID: "new", PlayerID: "p2", PlayerName: "Bob", IsWinner: true, Score: 15, EndedAt: time.Now()}))
 
 	h := NewHandler(HandlerDeps{Leaderboard: ldb})
 	client := testutil.NewSimpleClient("p1", "Alice")
