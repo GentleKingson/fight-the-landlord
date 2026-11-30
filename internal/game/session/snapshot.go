@@ -81,9 +81,6 @@ func (gs *GameSession) loadSnapshot(s Snapshot) {
 	gs.currentBidder, gs.landlordCaller, gs.landlordCandidate = s.CurrentBidder, s.LandlordCaller, s.LandlordCandidate
 	gs.bidPasses, gs.declinedCall, gs.grabDecided = s.BidPasses, s.DeclinedCall, s.GrabDecided
 	gs.bidMultiplier, gs.redealCount, gs.bombCount = s.BidMultiplier, s.RedealCount, s.BombCount
-	if gs.lastResult != nil && gs.lastResult.BaseScore == 0 {
-		gs.describeSettlement(gs.lastResult) // Preserve the original scores and final multiplier.
-	}
 	gs.landlordPlays, gs.farmerPlays = s.LandlordPlays, s.FarmerPlays
 	gs.currentPlayer, gs.lastPlayerIdx, gs.consecutivePasses = s.CurrentPlayer, s.LastPlayerIdx, s.ConsecutivePasses
 	gs.lastPlayedHand = s.LastPlayedHand
@@ -103,6 +100,9 @@ func DecodeSnapshot(record *storage.GameRecord) (Snapshot, error) {
 	}
 	if record.Ended != (s.State == GameStateEnded) || (record.Ended && s.LastResult == nil) {
 		return s, fmt.Errorf("invalid settlement state %s", record.ID)
+	}
+	if err := record.ValidateSettlement(); err != nil {
+		return s, fmt.Errorf("invalid settlement %s: %w", record.ID, err)
 	}
 	if err := validateSnapshotSeats(s); err != nil {
 		return s, err

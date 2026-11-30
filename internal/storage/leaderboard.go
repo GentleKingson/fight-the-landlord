@@ -1,12 +1,10 @@
 package storage
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -190,11 +188,4 @@ func (lm *LeaderboardManager) GetPlayerRank(ctx context.Context, playerID string
 		return -1, err
 	}
 	return rank + 1, nil // Redis 排名从 0 开始
-}
-
-// SortByScore 按积分排序
-func SortByScore(entries []LeaderboardEntry) {
-	slices.SortFunc(entries, func(a, b LeaderboardEntry) int {
-		return cmp.Compare(b.Score, a.Score)
-	})
 }

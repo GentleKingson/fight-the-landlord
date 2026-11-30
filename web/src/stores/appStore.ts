@@ -224,6 +224,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
       case MsgType.Error: {
         const payload = message.payload as { message?: string; request_type?: string };
+        if (payload.request_type === MsgType.GetStats || payload.request_type === MsgType.GetLeaderboard) break;
         set({
           error: payload.message || '未知错误',
           roomRequest: payload.request_type === state.roomRequest ? null : state.roomRequest,

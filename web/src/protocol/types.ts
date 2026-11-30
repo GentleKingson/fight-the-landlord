@@ -222,6 +222,7 @@ export interface IncomingPayloadMap {
     bomb_count: number;
     rocket_count: number;
     ranked: boolean;
+    game_id?: string;
     multiplier: number;
     scores: PlayerScore[];
     spring_type?: 'spring' | 'anti_spring' | '';

@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,6 +21,8 @@ import (
 )
 
 const webPageCSP = "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+var settlementGameID = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
 
 func validateWebConfig(cfg *config.Config) error {
 	if cfg.Server.WebDir != "" {
@@ -45,6 +48,7 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", s.handleWebSocket)
 	mux.HandleFunc("/health", s.handleHealth)
+	mux.HandleFunc("GET /api/points/{gameID}", s.handlePointsStatus)
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -55,6 +59,37 @@ func (s *Server) routes() http.Handler {
 		mux.Handle("/", http.HandlerFunc(s.handleWebStatic))
 	}
 	return mux
+}
+
+func (s *Server) handlePointsStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	gameID := r.PathValue("gameID")
+	if !settlementGameID.MatchString(gameID) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	identity, err := s.verifyCookieIdentity(ctx, r)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	if identity == nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	status, err := s.redisStore.PointsStatus(ctx, gameID, identity.ID)
+	switch {
+	case err != nil:
+		w.WriteHeader(http.StatusServiceUnavailable)
+	case status == "credited":
+		w.WriteHeader(http.StatusNoContent)
+	case status == "pending":
+		w.WriteHeader(http.StatusAccepted)
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
 }
 
 func (s *Server) handleWebStatic(w http.ResponseWriter, r *http.Request) {

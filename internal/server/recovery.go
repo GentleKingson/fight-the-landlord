@@ -28,6 +28,10 @@ func (s *Server) restoreGames(ctx context.Context, engine bot.DecisionEngine) er
 	for _, record := range records {
 		snapshot, err := session.DecodeSnapshot(record)
 		if err != nil {
+			if record.Ended {
+				log.Printf("跳过无法回放的终局 %s: %v", record.ID, err)
+				continue // Preserve pending data for repair without blocking active rooms.
+			}
 			return err
 		}
 		expires := record.ExpiresAt
@@ -102,7 +106,7 @@ func (s *Server) settlementLoop(ctx context.Context) {
 	var lastClean time.Time
 	for {
 		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err := s.redisStore.DrainSettlements(attempt, s.leaderboard)
+		err := s.redisStore.DrainSettlements(attempt)
 		if lastClean.IsZero() || time.Since(lastClean) >= persistedGameCleanInterval {
 			// An invalid pending record is retained by DeleteExpiredGame;
 			// it must not disable expiry for all the other snapshots.

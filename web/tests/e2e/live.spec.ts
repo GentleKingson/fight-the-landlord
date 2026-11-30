@@ -93,12 +93,15 @@ test('three browser identities can refresh, settle a spring and read their signe
       await expect(page.getByLabel('计分明细')).toContainText('最终倍数 x4');
       const delta = seat === landlord ? '+8' : '-4';
       await expect(page.locator('.score-row.is-me strong')).toHaveText(delta);
+      await expect(page.getByRole('status').filter({ hasText: '积分已到账' })).toBeVisible();
       await action(seat, '返回大厅').click();
       await action(seat, '我的战绩').click();
-      await expect(async () => {
-        await action(seat, '重新加载').click();
-        await expect(page.locator('.stats-kpi').filter({ hasText: '累计净积分' }).locator('strong')).toHaveText(delta, { timeout: 1000 });
-      }).toPass({ timeout: 8000 });
+      await expect(page.locator('.stats-kpi').filter({ hasText: '累计净积分' }).locator('strong')).toHaveText(delta);
+      await action(seat, '战绩榜').click();
+      for (const period of ['日榜', '周榜']) {
+        await action(seat, period).click();
+        await expect(page.locator('.ranking-row.is-me em')).toHaveText(`${Number(delta)} 分`);
+      }
     }));
   } finally {
     await Promise.all(contexts.map((context) => context.close()));

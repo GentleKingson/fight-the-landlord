@@ -18,7 +18,7 @@ func (h *Handler) handleGetStats(client types.ClientInterface) {
 	defer cancel()
 	playerStats, err := h.leaderboard.GetPlayerStats(ctx, client.GetID())
 	if err != nil {
-		client.SendMessage(codec.NewErrorMessageWithText(protocol.ErrCodeUnknown, "获取统计失败"))
+		client.SendMessage(codec.NewRequestError(protocol.MsgGetStats, protocol.ErrCodeUnknown, "获取统计失败"))
 		return
 	}
 
@@ -83,7 +83,7 @@ func (h *Handler) handleGetLeaderboard(client types.ClientInterface, msg *protoc
 	defer cancel()
 	entries, err := h.leaderboard.GetLeaderboard(ctx, lbType, payload.Offset, payload.Limit)
 	if err != nil {
-		client.SendMessage(codec.NewErrorMessageWithText(protocol.ErrCodeUnknown, "获取排行榜失败"))
+		client.SendMessage(codec.NewRequestError(protocol.MsgGetLeaderboard, protocol.ErrCodeUnknown, "获取排行榜失败"))
 		return
 	}
 
