@@ -32,13 +32,26 @@ func (e *HeuristicEngine) DecidePlay(_ context.Context, botName string, gctx Gam
 		return nil
 	}
 
-	cards := rule.FindSmallestBeatingCards(gctx.Hand, targetHandForDecision(gctx))
+	cards := heuristicPlay(gctx)
 	if cards == nil {
 		log.Printf("🤖 %s 选择 pass", botName)
 	} else {
 		log.Printf("🤖 %s 出牌: %s", botName, cardsToStr(cards))
 	}
 	return cards
+}
+
+// heuristicPlay uses only the bot's own hand and accepted public play history.
+// Finish immediately when possible; otherwise leave a farmer teammate's lead alone.
+func heuristicPlay(gctx GameContext) []card.Card {
+	target := targetHandForDecision(gctx)
+	if hand, err := rule.ParseHand(gctx.Hand); err == nil && (target.IsEmpty() || rule.CanBeat(hand, target)) {
+		return gctx.Hand
+	}
+	if !gctx.MustPlay && !target.IsEmpty() && !gctx.IsLandlord && !gctx.RecentPlays[0].IsLandlord {
+		return nil
+	}
+	return rule.FindSmallestBeatingCards(gctx.Hand, target)
 }
 
 // DecideBid 决定是否叫地主 / 抢地主

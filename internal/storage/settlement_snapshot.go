@@ -100,12 +100,8 @@ func (r *GameRecord) rankedResults() ([]GameResult, error) {
 			rockets++
 		}
 	}
-	bid, doublings, spring := state.BidMultiplier, bombs+rockets, ""
-	if result.IsLandlord && farmerPlays == 0 {
-		spring = "spring"
-	} else if !result.IsLandlord && landlordPlays == 1 {
-		spring = "anti_spring"
-	}
+	bid, doublings := state.BidMultiplier, bombs+rockets
+	spring := rule.SpringType(result.IsLandlord, landlordPlays, farmerPlays)
 	if spring != "" {
 		doublings++
 	}
@@ -137,13 +133,7 @@ func (r *GameRecord) rankedResults() ([]GameResult, error) {
 			return nil, errors.New("invalid settlement score roster")
 		}
 		win := s.IsLandlord == result.IsLandlord
-		want := result.Multiplier
-		if s.IsLandlord {
-			want *= 2
-		}
-		if !win {
-			want = -want
-		}
+		want := rule.SettlementScore(result.Multiplier, s.IsLandlord, result.IsLandlord)
 		if s.Score != want {
 			return nil, fmt.Errorf("inconsistent signed score for player %s", p.ID)
 		}

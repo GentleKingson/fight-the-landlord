@@ -135,30 +135,47 @@ func (lm *LeaderboardManager) GetLeaderboard(ctx context.Context, leaderboardTyp
 	}
 
 	entries := make([]*LeaderboardEntry, 0, len(results))
+	if len(results) == 0 {
+		return entries, nil
+	}
+	// Pipeline GET/HGET so missing keys and wrong Redis types keep their original
+	// semantics, while the page costs one detail round trip instead of one per seat.
+	commands := make([]*redis.StringCmd, len(results))
+	_, err = lm.redis.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		for i, result := range results {
+			playerID := result.Member.(string)
+			if key == leaderboardKey {
+				commands[i] = pipe.Get(ctx, playerStatsKey+playerID)
+			} else {
+				commands[i] = pipe.HGet(ctx, key+":counts", playerID)
+			}
+		}
+		return nil
+	})
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return nil, err
+	}
 	for i, result := range results {
 		playerID := result.Member.(string)
-
+		data, err := commands[i].Bytes()
+		if key == leaderboardKey && errors.Is(err, redis.Nil) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
 		var counts struct {
 			Name        string
 			Wins, Games int
 		}
 		if key == leaderboardKey {
-			stats, err := lm.GetPlayerStats(ctx, playerID)
-			if err != nil {
+			var stats PlayerStats
+			if err := json.Unmarshal(data, &stats); err != nil {
 				return nil, err
-			}
-			if stats == nil {
-				continue
 			}
 			counts.Name, counts.Wins, counts.Games = stats.PlayerName, stats.Wins, stats.TotalGames
-		} else {
-			data, err := lm.redis.HGet(ctx, key+":counts", playerID).Bytes()
-			if err != nil {
-				return nil, err
-			}
-			if err := json.Unmarshal(data, &counts); err != nil {
-				return nil, err
-			}
+		} else if err := json.Unmarshal(data, &counts); err != nil {
+			return nil, err
 		}
 		winRate := 0.0
 		if counts.Games > 0 {

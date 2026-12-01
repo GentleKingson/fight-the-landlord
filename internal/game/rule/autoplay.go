@@ -1,6 +1,9 @@
 package rule
 
-import "github.com/palemoky/fight-the-landlord/internal/game/card"
+import (
+	"github.com/palemoky/fight-the-landlord/internal/game/card"
+	"slices"
+)
 
 // FindSmallestBeatingCards 找到能打过 opponentHand 的最小牌组
 // 如果找不到，返回 nil
@@ -11,7 +14,7 @@ func FindSmallestBeatingCards(playerHand []card.Card, opponentHand ParsedHand) [
 	// 如果是新一轮，出最小的单牌
 	if opponentHand.IsEmpty() {
 		if len(playerHand) > 0 {
-			return []card.Card{playerHand[len(playerHand)-1]}
+			return []card.Card{slices.MinFunc(playerHand, func(a, b card.Card) int { return int(a.Rank) - int(b.Rank) })}
 		}
 		return nil
 	}
@@ -115,35 +118,15 @@ func findSmallestBomb(playerHand []card.Card, analysis HandAnalysis, opponentHan
 // findSmallestKickers 找到最小的带牌
 // kickerType: 1=带单张, 2=带对子
 func findSmallestKickers(playerHand []card.Card, analysis HandAnalysis, excludeRank card.Rank, kickerType int) []card.Card {
-	var kickers []card.Card
-	neededCards := kickerType // 1张单牌或2张(1对)
-
-	// collectFromRanks 从给定的点数列表中收集 kicker 牌
-	collectFromRanks := func(ranks []card.Rank, countPerRank int) bool {
-		for _, r := range ranks {
-			if r != excludeRank {
-				kickers = append(kickers, findCardsWithRank(playerHand, r, countPerRank)...)
-				if len(kickers) >= neededCards {
-					kickers = kickers[:neededCards]
-					return true
-				}
-			}
-		}
-		return false
-	}
-
+	ranks := [][]card.Rank{analysis.pairs, analysis.trios, analysis.fours}
 	if kickerType == 1 {
-		// 带单张：优先单牌、对子，必要时也能拆三张或炸弹。
-		if collectFromRanks(analysis.ones, 1) || collectFromRanks(analysis.pairs, 1) ||
-			collectFromRanks(analysis.trios, 1) || collectFromRanks(analysis.fours, 1) {
-			return kickers
-		}
-	} else {
-		// 带对子：从对子、三张、四张中取
-		if collectFromRanks(analysis.pairs, 2) ||
-			collectFromRanks(analysis.trios, 2) ||
-			collectFromRanks(analysis.fours, 2) {
-			return kickers
+		ranks = append([][]card.Rank{analysis.ones}, ranks...)
+	}
+	for _, group := range ranks {
+		for _, rank := range group {
+			if rank != excludeRank {
+				return findCardsWithRank(playerHand, rank, kickerType)
+			}
 		}
 	}
 	return nil

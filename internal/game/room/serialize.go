@@ -32,7 +32,5 @@ func (r *Room) ToRoomData() *storage.RoomData {
 		})
 	}
 
-	// TODO: 如果需要保存游戏会话数据，在这里添加
-
 	return data
 }

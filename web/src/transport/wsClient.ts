@@ -12,7 +12,6 @@ interface PendingAction {
 }
 
 const PENDING_ACTION_STORAGE_KEY = 'ddz_pending_action';
-const LEGACY_RECONNECT_STORAGE_KEY = 'ddz_next_reconnect';
 const DIAL_TIMEOUT_MS = 15_000;
 const PONG_TIMEOUT_MS = 15_000;
 const PENDING_ACTION_TIMEOUT_MS = 10_000;
@@ -72,8 +71,13 @@ export class GameSocket {
     // submission even when storage was unavailable or its write failed.
     if (!this.pending) {
       try {
-        const stored: PendingAction | null = JSON.parse(sessionStorage.getItem(PENDING_ACTION_STORAGE_KEY) || 'null');
-        this.pending = stored;
+        const stored: unknown = JSON.parse(sessionStorage.getItem(PENDING_ACTION_STORAGE_KEY) || 'null');
+        if (stored && typeof stored === 'object' &&
+          'token' in stored && typeof stored.token === 'string' && stored.token &&
+          'player' in stored && typeof stored.player === 'string' && stored.player &&
+          'at' in stored && typeof stored.at === 'number' && Number.isFinite(stored.at)) {
+          this.pending = { token: stored.token, player: stored.player, at: stored.at };
+        }
       } catch {
         // Optional reload recovery when sessionStorage is unavailable or malformed.
       }
@@ -83,12 +87,7 @@ export class GameSocket {
     }
     useAppStore.setState({ error: '', sessionReplaced: false });
 
-    // Authentication and recovery happen during the cookie-authenticated handshake.
-    try {
-      sessionStorage.removeItem(LEGACY_RECONNECT_STORAGE_KEY);
-    } catch {
-      // Storage may be disabled in private browsing contexts.
-    }
+    // Authentication and recovery use the cookie-authenticated handshake.
     const socket = new WebSocket(this.url);
     this.socket = socket;
     socket.binaryType = 'arraybuffer';
@@ -143,7 +142,10 @@ export class GameSocket {
       }
       // Errors may include a Redis commit whose acknowledgement was lost. Resolve
       // from a fresh authoritative snapshot instead of allowing a second click.
-      if (message.type === MsgType.Error && this.pending) this.recover();
+      if (message.type === MsgType.Error && this.pending) {
+        const { request_type } = message.payload as { request_type?: string };
+        if (!request_type || GAME_ACTIONS.has(request_type)) this.recover();
+      }
       useAppStore.getState().handleMessage(message);
       for (const listener of this.listeners) {
         listener(message);

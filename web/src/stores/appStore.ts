@@ -2,7 +2,6 @@ import type { AppState, DealStage, TableSlice, SeatAction, TableAction } from '.
 import { create } from 'zustand';
 import {
   MsgType,
-  type CardInfo,
   type DealTiming,
   type GameStateDto,
   type IncomingPayloadMap,
@@ -138,7 +137,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const state = get();
     switch (message.type) {
       case MsgType.Connected: {
-        const payload = message.payload as { player_id: string; player_name: string };
+        const payload = message.payload as IncomingPayloadMap['connected'];
         const samePlayer = Boolean(state.playerId) && state.playerId === payload.player_id;
         const keepResult = state.phase === 'game_over' && Boolean(state.endSnapshot) && samePlayer;
         const keepActiveView =
@@ -161,12 +160,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.Reconnected: {
-        const payload = message.payload as {
-          player_id: string;
-          player_name: string;
-          room_code?: string;
-          game_state?: GameStateDto;
-        };
+        const payload = message.payload as IncomingPayloadMap['reconnected'];
         const snapshot = state.endSnapshot;
         const samePlayer = state.playerId === payload.player_id;
         const sameEndedRound =
@@ -212,7 +206,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.Pong: {
-        const payload = message.payload as { client_timestamp: number; server_timestamp: number };
+        const payload = message.payload as IncomingPayloadMap['pong'];
         observeClock(payload.client_timestamp, payload.server_timestamp);
         set({
           latency: Date.now() - (payload.client_timestamp || Date.now()),
@@ -223,7 +217,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.Error: {
-        const payload = message.payload as { message?: string; request_type?: string };
+        const payload = message.payload as IncomingPayloadMap['error'];
         if (payload.request_type === MsgType.GetStats || payload.request_type === MsgType.GetLeaderboard) break;
         set({
           error: payload.message || '未知错误',
@@ -237,7 +231,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ onlineCount: (message.payload as { count: number }).count });
         break;
       case MsgType.RoomCreated: {
-        const payload = message.payload as { room_code: string; player: PlayerInfo; owner_id?: string };
+        const payload = message.payload as IncomingPayloadMap['room_created'];
         set({
           ...INITIAL_TABLE,
           roomRequest: null,
@@ -250,7 +244,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.RoomJoined: {
-        const payload = message.payload as { room_code: string; players: PlayerInfo[]; owner_id?: string };
+        const payload = message.payload as IncomingPayloadMap['room_joined'];
         set({
           ...INITIAL_TABLE,
           roomRequest: null,
@@ -263,12 +257,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.PlayerJoined: {
-        const payload = message.payload as { player: PlayerInfo };
+        const payload = message.payload as IncomingPayloadMap['player_joined'];
         set({ players: mergePlayer(state.players, normalizeLobbyPlayer(payload.player)) });
         break;
       }
       case MsgType.PlayerLeft: {
-        const payload = message.payload as { player_id: string; owner_id?: string };
+        const payload = message.payload as IncomingPayloadMap['player_left'];
         if (state.phase === 'game_over' && state.endSnapshot) break;
         if (payload.player_id === state.playerId) {
           get().leaveLocalRoom();
@@ -294,7 +288,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.PlayerReady: {
-        const payload = message.payload as { player_id: string; ready: boolean };
+        const payload = message.payload as IncomingPayloadMap['player_ready'];
         const confirmed =
           payload.player_id === state.playerId &&
           state.roomRequest === (payload.ready ? MsgType.Ready : MsgType.CancelReady);
@@ -315,7 +309,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ phase: 'waiting', cancellingMatch: false });
         break;
       case MsgType.GameStart: {
-        const payload = message.payload as { players: PlayerInfo[] };
+        const payload = message.payload as IncomingPayloadMap['game_start'];
         set({
           ...INITIAL_TABLE,
           ownerId: '',
@@ -362,13 +356,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.BidTurn: {
-        const payload = message.payload as {
-          bid_token?: string;
-          player_id: string;
-          timeout: number;
-          is_grab: boolean;
-          multiplier: number;
-        };
+        const payload = message.payload as IncomingPayloadMap['bid_turn'];
         set({
           deal: null,
           bidToken: payload.bid_token ?? '',
@@ -382,45 +370,23 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.BidResult: {
-        const payload = message.payload as {
-          player_id: string;
-          player_name: string;
-          bid: boolean;
-          is_grab: boolean;
-          multiplier: number;
-        };
-        const label = payload.bid
-          ? payload.is_grab
-            ? '抢地主'
-            : '叫地主'
-          : payload.is_grab
-            ? '不抢'
-            : '不叫';
+        const payload = message.payload as IncomingPayloadMap['bid_result'];
+        const label = bidLabel(payload.bid, payload.is_grab);
         const seatAction: SeatAction = {
           type: 'bid',
           player_id: payload.player_id,
           player_name: payload.player_name,
           label
         };
-        set({ seatActions: setSeatAction(state.seatActions, seatAction) });
         set({
+          seatActions: setSeatAction(state.seatActions, seatAction),
           multiplier: payload.multiplier,
-          recentActions: pushAction(state.recentActions, {
-            type: 'bid',
-            player_id: payload.player_id,
-            player_name: payload.player_name,
-            label
-          })
+          recentActions: pushAction(state.recentActions, seatAction)
         });
         break;
       }
       case MsgType.Landlord: {
-        const payload = message.payload as {
-          player_id: string;
-          player_name: string;
-          bottom_cards: CardInfo[];
-          multiplier: number;
-        };
+        const payload = message.payload as IncomingPayloadMap['landlord'];
         const isMe = payload.player_id === state.playerId;
         const nextHand = isMe ? sortCards([...state.hand, ...(payload.bottom_cards ?? [])]) : state.hand;
         set({
@@ -438,13 +404,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.PlayTurn: {
-        const payload = message.payload as {
-          turn_token?: string;
-          player_id: string;
-          timeout: number;
-          must_play: boolean;
-          can_beat: boolean;
-        };
+        const payload = message.payload as IncomingPayloadMap['play_turn'];
         set({
           deal: null,
           bidToken: '',
@@ -497,7 +457,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         break;
       }
       case MsgType.PlayerPass: {
-        const payload = message.payload as { player_id: string; player_name: string };
+        const payload = message.payload as IncomingPayloadMap['player_pass'];
         const action: SeatAction = {
           type: 'pass',
           player_id: payload.player_id,

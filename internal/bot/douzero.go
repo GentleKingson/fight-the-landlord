@@ -30,20 +30,6 @@ func NewDouZeroEngine(serviceURL string) *DouZeroEngine {
 	}
 }
 
-// rankToDouZero 将项目 Rank 转为 DouZero card int
-func rankToDouZero(r card.Rank) int {
-	switch r {
-	case card.Rank2:
-		return 17
-	case card.RankBlackJoker:
-		return 20
-	case card.RankRedJoker:
-		return 30
-	default:
-		return int(r)
-	}
-}
-
 // douzeroToRank 将 DouZero card int 转为项目 Rank
 func douzeroToRank(v int) card.Rank {
 	switch v {
@@ -58,28 +44,12 @@ func douzeroToRank(v int) card.Rank {
 	}
 }
 
-func cardsToDouZeroInts(cards []card.Card) []int {
-	result := make([]int, len(cards))
-	for i, c := range cards {
-		result[i] = rankToDouZero(c.Rank)
-	}
-	return result
-}
-
 func ranksToDouZeroInts(ranks []card.Rank) []int {
 	result := make([]int, len(ranks))
 	for i, r := range ranks {
-		result[i] = rankToDouZero(r)
+		result[i] = card.DouZeroRank(r)
 	}
 	return result
-}
-
-func parsedHandRanks(h rule.ParsedHand) []card.Rank {
-	ranks := make([]card.Rank, len(h.Cards))
-	for i, c := range h.Cards {
-		ranks[i] = c.Rank
-	}
-	return ranks
 }
 
 type douzeroRequest struct {
@@ -116,7 +86,7 @@ func (e *DouZeroEngine) DecidePlay(ctx context.Context, botName string, gctx Gam
 	target := targetHandForDecision(gctx)
 	if gctx.DouZeroPos == "" {
 		log.Printf("🎮 [DouZero] %s: 位置未知，回退规则出牌", botName)
-		return rule.FindSmallestBeatingCards(gctx.Hand, target)
+		return heuristicPlay(gctx)
 	}
 
 	req := e.buildRequest(gctx)
@@ -126,13 +96,13 @@ func (e *DouZeroEngine) DecidePlay(ctx context.Context, botName string, gctx Gam
 	}
 	if err != nil {
 		log.Printf("🎮 [DouZero] %s: 服务错误: %v，回退规则出牌", botName, err)
-		return rule.FindSmallestBeatingCards(gctx.Hand, target)
+		return heuristicPlay(gctx)
 	}
 
 	if len(action) == 0 {
 		if gctx.MustPlay {
 			log.Printf("🎮 [DouZero] %s: 返回 pass 但必须出牌，回退规则出牌", botName)
-			return rule.FindSmallestBeatingCards(gctx.Hand, target)
+			return heuristicPlay(gctx)
 		}
 		log.Printf("🎮 [DouZero] %s: pass", botName)
 		return nil
@@ -141,12 +111,12 @@ func (e *DouZeroEngine) DecidePlay(ctx context.Context, botName string, gctx Gam
 	cards := e.douzeroToCards(action, gctx.Hand)
 	if cards == nil {
 		log.Printf("🎮 [DouZero] %s: 牌面转换失败，回退规则出牌", botName)
-		return rule.FindSmallestBeatingCards(gctx.Hand, target)
+		return heuristicPlay(gctx)
 	}
 	parsed, parseErr := rule.ParseHand(cards)
 	if parseErr != nil || (!target.IsEmpty() && !rule.CanBeat(parsed, target)) {
 		log.Printf("🎮 [DouZero] %s: 返回非法牌型或无法压过上家，回退规则出牌", botName)
-		return rule.FindSmallestBeatingCards(gctx.Hand, target)
+		return heuristicPlay(gctx)
 	}
 
 	log.Printf("🎮 [DouZero] %s 出牌: %s", botName, cardsToStr(cards))
@@ -156,16 +126,12 @@ func (e *DouZeroEngine) DecidePlay(ctx context.Context, botName string, gctx Gam
 func (e *DouZeroEngine) buildRequest(gctx GameContext) douzeroRequest {
 	actionSeq := make([][]int, len(gctx.ActionSeq))
 	for i, move := range gctx.ActionSeq {
-		if move == nil {
-			actionSeq[i] = []int{}
-		} else {
-			actionSeq[i] = ranksToDouZeroInts(move)
-		}
+		actionSeq[i] = ranksToDouZeroInts(move)
 	}
 
 	var lastMove []int
 	if !gctx.RecentPlays[0].Played.IsEmpty() && !gctx.MustPlay {
-		lastMove = ranksToDouZeroInts(parsedHandRanks(gctx.RecentPlays[0].Played))
+		lastMove = card.DouZeroCards(gctx.RecentPlays[0].Played.Cards)
 	}
 
 	numCardsLeft := gctx.NumCardsLeft
@@ -175,8 +141,8 @@ func (e *DouZeroEngine) buildRequest(gctx GameContext) douzeroRequest {
 
 	return douzeroRequest{
 		Position:              gctx.DouZeroPos,
-		Hand:                  cardsToDouZeroInts(gctx.Hand),
-		BottomCards:           cardsToDouZeroInts(gctx.BottomCards),
+		Hand:                  card.DouZeroCards(gctx.Hand),
+		BottomCards:           card.DouZeroCards(gctx.BottomCards),
 		PlayedCardsLandlord:   ranksToDouZeroInts(gctx.PlayedByPos[0]),
 		PlayedCardsLandlordDn: ranksToDouZeroInts(gctx.PlayedByPos[1]),
 		PlayedCardsLandlordUp: ranksToDouZeroInts(gctx.PlayedByPos[2]),
@@ -207,6 +173,10 @@ func (e *DouZeroEngine) callService(ctx context.Context, req douzeroRequest) ([]
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("service HTTP status: %d", resp.StatusCode)
+	}
+
 	var result douzeroResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
@@ -226,14 +196,12 @@ func (e *DouZeroEngine) douzeroToCards(action []int, hand []card.Card) []card.Ca
 	}
 
 	result := make([]card.Card, 0, len(action))
-	used := make(map[int]bool)
 
 	for rank, needed := range rankNeeded {
 		found := 0
-		for i, c := range hand {
-			if c.Rank == rank && !used[i] {
+		for _, c := range hand {
+			if c.Rank == rank {
 				result = append(result, c)
-				used[i] = true
 				found++
 				if found == needed {
 					break
