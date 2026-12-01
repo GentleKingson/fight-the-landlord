@@ -88,6 +88,12 @@ export class GameSocket {
     useAppStore.setState({ error: '', sessionReplaced: false });
 
     // Authentication and recovery use the cookie-authenticated handshake.
+    // Remove credentials left by older clients; never reuse JS-stored identity.
+    try {
+      sessionStorage.removeItem('ddz_next_reconnect');
+    } catch {
+      // Storage may be disabled; cookie authentication still works.
+    }
     const socket = new WebSocket(this.url);
     this.socket = socket;
     socket.binaryType = 'arraybuffer';
