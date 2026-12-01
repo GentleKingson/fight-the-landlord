@@ -21,13 +21,12 @@ const (
 
 // game.RoomData 房间数据（用于 Redis 序列化）
 type RoomData struct {
-	Code        string           `json:"code"`
-	OwnerID     string           `json:"owner_id,omitempty"`
-	State       int              `json:"state"`
-	Players     []PlayerData     `json:"players"`
-	PlayerOrder []string         `json:"player_order"`
-	CreatedAt   int64            `json:"created_at"`
-	GameData    *GameSessionData `json:"game_data,omitempty"`
+	Code        string       `json:"code"`
+	OwnerID     string       `json:"owner_id,omitempty"`
+	State       int          `json:"state"`
+	Players     []PlayerData `json:"players"`
+	PlayerOrder []string     `json:"player_order"`
+	CreatedAt   int64        `json:"created_at"`
 }
 
 // PlayerData 玩家数据
@@ -37,15 +36,6 @@ type PlayerData struct {
 	Seat       int    `json:"seat"`
 	Ready      bool   `json:"ready"`
 	IsLandlord bool   `json:"is_landlord"`
-}
-
-// game.GameSessionData 游戏会话数据（简化版，用于恢复基本信息）
-type GameSessionData struct {
-	State         int     `json:"state"`
-	CurrentPlayer int     `json:"current_player"`
-	LandlordIdx   int     `json:"landlord_idx"`
-	PlayerHands   [][]int `json:"player_hands"` // 简化为点数列表
-	BottomCards   []int   `json:"bottom_cards"`
 }
 
 // RedisStore Redis 存储

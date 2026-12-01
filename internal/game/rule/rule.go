@@ -72,9 +72,6 @@ type HandAnalysis struct {
 	ones  []card.Rank
 }
 
-// handChecker 牌型检查函数类型
-type handChecker func(HandAnalysis, ParsedHand) bool
-
 // analyzeCards 分析手牌，返回一个包含所有统计信息的结构
 func analyzeCards(cards []card.Card) HandAnalysis {
 	analysis := HandAnalysis{
@@ -132,20 +129,6 @@ func (h HandType) String() string {
 		return name
 	}
 	return "无效"
-}
-
-// handCheckers 牌型检查函数映射表
-var handCheckers = map[HandType]handChecker{
-	Single:           func(a HandAnalysis, h ParsedHand) bool { return findWinningSingle(a, h) },
-	Pair:             func(a HandAnalysis, h ParsedHand) bool { return findWinningPair(a, h) },
-	Trio:             func(a HandAnalysis, h ParsedHand) bool { return findWinningTrio(a, h, 0) },
-	TrioWithSingle:   func(a HandAnalysis, h ParsedHand) bool { return findWinningTrio(a, h, 1) },
-	TrioWithPair:     func(a HandAnalysis, h ParsedHand) bool { return findWinningTrio(a, h, 2) },
-	Straight:         func(a HandAnalysis, h ParsedHand) bool { return findWinningStraight(a, h) },
-	PairStraight:     func(a HandAnalysis, h ParsedHand) bool { return findWinningPairStraight(a, h) },
-	Plane:            func(a HandAnalysis, h ParsedHand) bool { return findWinningPlane(a, h, 0) },
-	PlaneWithSingles: func(a HandAnalysis, h ParsedHand) bool { return findWinningPlane(a, h, 1) },
-	PlaneWithPairs:   func(a HandAnalysis, h ParsedHand) bool { return findWinningPlane(a, h, 2) },
 }
 
 // ParseHand 解析牌型
@@ -221,20 +204,5 @@ func CanBeatWithHand(playerHand []card.Card, opponentHand ParsedHand) bool {
 		return true
 	}
 
-	analysis := analyzeCards(playerHand)
-
-	// 2. 检查是否有炸弹或王炸 (它们几乎可以打任何牌)
-	if hasWinningBombOrRocket(analysis, opponentHand) {
-		return true
-	}
-
-	if opponentHand.Type == Bomb || opponentHand.Type == Rocket {
-		return false
-	}
-
-	// 3. 检查是否有同类型的、更大的牌
-	if checker, ok := handCheckers[opponentHand.Type]; ok {
-		return checker(analysis, opponentHand)
-	}
-	return false
+	return len(FindSmallestBeatingCards(playerHand, opponentHand)) > 0
 }

@@ -209,6 +209,7 @@ export function suggestPlays(hand: CardInfo[], lastPlayed: CardInfo[], mustPlay:
     if (!wanted(type) && !(repeat === 3 && (wanted('飞机带单') || wanted('飞机带对')))) continue;
     const minLength = repeat === 1 ? 5 : repeat === 2 ? 3 : 2;
     for (const start of groups.keys()) {
+      if (target && start <= target.keyRank) continue;
       const body: CardInfo[] = [];
       for (let rank = start; rank < 15; rank++) {
         const cards = groups.get(rank);

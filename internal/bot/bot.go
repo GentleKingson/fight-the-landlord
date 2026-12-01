@@ -49,11 +49,9 @@ type botState struct {
 	isLandlord    bool
 	landlordID    string         // 地主的 playerID
 	cardCounts    map[string]int // playerID → 剩余牌数
-	orderedOthers [2]string      // [0]=上家 playerID, [1]=下家 playerID
 	bottomCards   []card.Card
 	recentPlays   [2]PlayRecord // [0]=最近一次出牌, [1]=上上次出牌
 	prevBid       *bool         // 叫地主阶段上一个玩家的决策（nil=尚无）
-	cardCounter   *CardCounter
 
 	// DouZero 专用
 	douzeroPos  string         // "landlord"|"landlord_down"|"landlord_up"
@@ -70,8 +68,7 @@ func NewBotClient(engine DecisionEngine) *BotClient {
 		name:   name,
 		engine: engine,
 		state: botState{
-			cardCounts:  make(map[string]int),
-			cardCounter: NewCardCounter(),
+			cardCounts: make(map[string]int),
 		},
 	}
 }
@@ -165,10 +162,6 @@ func (b *BotClient) handleGameStart(msg *protocol.Message) {
 			b.state.seat = p.Seat
 		}
 	}
-	// 上家 = 前一座位（循环），下家 = 后一座位
-	b.state.orderedOthers[0] = b.state.seatPlayerIDs[(b.state.seat+2)%3]
-	b.state.orderedOthers[1] = b.state.seatPlayerIDs[(b.state.seat+1)%3]
-	b.state.cardCounter.Reset()
 	b.state.recentPlays = [2]PlayRecord{}
 	b.state.prevBid = nil
 	b.state.isLandlord = false
@@ -306,8 +299,6 @@ func (b *BotClient) handleCardPlayed(msg *protocol.Message) {
 	if payload.PlayerID == b.id {
 		b.state.hand = removeCards(b.state.hand, played)
 	}
-
-	b.state.cardCounter.DeductCards(played)
 
 	// 更新最近两次出牌（shift：旧的[0]→[1]，新的→[0]）
 	parsed, parseErr := rule.ParseHand(played)
@@ -458,14 +449,6 @@ func (b *BotClient) buildGameContext(mustPlay, canBeat bool) GameContext {
 	hand := make([]card.Card, len(b.state.hand))
 	copy(hand, b.state.hand)
 
-	var counts [2]int
-	var roles [2]bool
-	pid0, pid1 := b.state.orderedOthers[0], b.state.orderedOthers[1]
-	if pid0 != "" && pid1 != "" {
-		counts[0], counts[1] = b.state.cardCounts[pid0], b.state.cardCounts[pid1]
-		roles[0], roles[1] = pid0 == b.state.landlordID, pid1 == b.state.landlordID
-	}
-
 	// 复制 DouZero 出牌历史
 	actionSeq := make([][]card.Rank, len(b.state.actionSeq))
 	copy(actionSeq, b.state.actionSeq)
@@ -482,20 +465,17 @@ func (b *BotClient) buildGameContext(mustPlay, canBeat bool) GameContext {
 	}
 
 	return GameContext{
-		IsLandlord:     b.state.isLandlord,
-		Hand:           hand,
-		BottomCards:    b.state.bottomCards,
-		RecentPlays:    recentPlays,
-		MustPlay:       mustPlay,
-		CanBeat:        canBeat,
-		PlayerCounts:   counts,
-		PlayerRoles:    roles,
-		RemainingCards: b.state.cardCounter.GetRemaining(),
-		DouZeroPos:     b.state.douzeroPos,
-		ActionSeq:      actionSeq,
-		PlayedByPos:    playedByPos,
-		LastMovePos:    b.state.lastMovePos,
-		NumCardsLeft:   b.buildNumCardsLeft(),
+		IsLandlord:   b.state.isLandlord,
+		Hand:         hand,
+		BottomCards:  b.state.bottomCards,
+		RecentPlays:  recentPlays,
+		MustPlay:     mustPlay,
+		CanBeat:      canBeat,
+		DouZeroPos:   b.state.douzeroPos,
+		ActionSeq:    actionSeq,
+		PlayedByPos:  playedByPos,
+		LastMovePos:  b.state.lastMovePos,
+		NumCardsLeft: b.buildNumCardsLeft(),
 	}
 }
 

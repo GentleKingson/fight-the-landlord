@@ -99,25 +99,29 @@ export function GameResult({ socket }: GameResultProps) {
 function PointsStatus({ gameId }: { gameId: string }) {
   const [status, setStatus] = useState('正在确认到账');
   useEffect(() => {
-    const controller = new AbortController();
+    let controller: AbortController | undefined;
+    let disposed = false;
     let timer: number | undefined;
     let checking = false;
     let finished = false;
 
     async function check() {
-      if (checking || finished || document.hidden) return;
+      if (checking || finished || disposed || document.hidden) return;
       window.clearTimeout(timer);
       checking = true;
+      controller = new AbortController();
+      const timeout = window.setTimeout(() => controller?.abort(), 10_000);
       try {
         const response = await fetch(`/api/points/${encodeURIComponent(gameId)}`, { signal: controller.signal });
-        if (controller.signal.aborted) return;
+        if (disposed) return;
         finished = response.status === 204 || response.status === 404 || response.status === 401;
         setStatus(response.status === 204 ? '积分已到账' : response.status === 202 ? '积分待到账' : '暂无法确认到账');
       } catch {
-        if (!controller.signal.aborted) setStatus('暂无法确认到账');
+        if (!disposed) setStatus('暂无法确认到账');
       } finally {
+        window.clearTimeout(timeout);
         checking = false;
-        if (!finished && !controller.signal.aborted) timer = window.setTimeout(check, 3000);
+        if (!finished && !disposed) timer = window.setTimeout(check, 3000);
       }
     }
 
@@ -125,7 +129,8 @@ function PointsStatus({ gameId }: { gameId: string }) {
     document.addEventListener('visibilitychange', check);
     window.addEventListener('online', check);
     return () => {
-      controller.abort();
+      disposed = true;
+      controller?.abort();
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', check);
       window.removeEventListener('online', check);

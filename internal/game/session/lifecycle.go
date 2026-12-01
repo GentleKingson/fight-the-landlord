@@ -105,13 +105,13 @@ func (gs *GameSession) dealNewRound() {
 
 	// 发牌
 	gs.deal()
-	gs.startRecording()
+	gs.effect(gs.startRecording)
 }
 
 // redeal 流局（无人叫地主）重新发牌（调用方需持有 gs.mu）
 // 经典三人场（无明牌）：无论连续流局多少次，都重新叫地主。
 func (gs *GameSession) redeal() {
-	gs.finishRecording("redeal", nil)
+	gs.effect(func() { gs.finishRecording("redeal", nil) })
 	gs.redealCount++
 
 	log.Printf("🔄 房间 %s 无人叫地主，第 %d 次流局，重新发牌", gs.room.Code, gs.redealCount)
@@ -205,7 +205,7 @@ func (gs *GameSession) multiplier() int {
 func (gs *GameSession) settlement(winner *GamePlayer) *protocol.GameOverPayload {
 	result := &protocol.GameOverPayload{
 		WinnerID: winner.ID, WinnerName: winner.Name, IsLandlord: winner.IsLandlord,
-		Multiplier: gs.multiplier(), SpringType: gs.springType(winner),
+		Multiplier: gs.multiplier(), SpringType: rule.SpringType(winner.IsLandlord, gs.landlordPlays, gs.farmerPlays),
 	}
 	gs.describeSettlement(result)
 	if result.SpringType != "" {
@@ -223,6 +223,7 @@ func (gs *GameSession) settlement(winner *GamePlayer) *protocol.GameOverPayload 
 // The accepted public history also identifies rockets in pre-breakdown snapshots.
 func (gs *GameSession) describeSettlement(result *protocol.GameOverPayload) {
 	result.BaseScore, result.BidMultiplier = baseScore, gs.bidMultiplier
+	result.RocketCount = 0
 	for _, play := range gs.publicPlays {
 		if play.HandType == rule.Rocket.String() {
 			result.RocketCount++
@@ -232,33 +233,15 @@ func (gs *GameSession) describeSettlement(result *protocol.GameOverPayload) {
 	result.Ranked = !slices.ContainsFunc(gs.players, func(p *GamePlayer) bool { return gs.room.IsPlayerBot(p.ID) })
 }
 
-func (gs *GameSession) springType(winner *GamePlayer) string {
-	switch {
-	case winner.IsLandlord && gs.farmerPlays == 0:
-		return "spring"
-	case !winner.IsLandlord && gs.landlordPlays == 1:
-		return "anti_spring"
-	default:
-		return ""
-	}
-}
-
 // computeScores 按最终倍数计算各玩家得分（地主独自对抗两名农民）
 func (gs *GameSession) computeScores(winner *GamePlayer, mult int) []protocol.PlayerScore {
 	scores := make([]protocol.PlayerScore, len(gs.players))
 	for i, p := range gs.players {
-		score := baseScore * mult
-		if p.IsLandlord {
-			score *= 2
-		}
-		if p.IsLandlord != winner.IsLandlord {
-			score = -score
-		}
 		scores[i] = protocol.PlayerScore{
 			PlayerID:   p.ID,
 			PlayerName: p.Name,
 			IsLandlord: p.IsLandlord,
-			Score:      score,
+			Score:      rule.SettlementScore(mult, p.IsLandlord, winner.IsLandlord),
 		}
 	}
 	return scores

@@ -28,7 +28,6 @@
 }
 
 .hand {
-  --hand-step: 52px;
   position: relative;
   height: 136px;
   min-width: 0;

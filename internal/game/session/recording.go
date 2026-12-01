@@ -87,18 +87,25 @@ func (gs *GameSession) recordEvent(kind string, data map[string]any) {
 	if r == nil {
 		return
 	}
-	data["schema_version"] = 1
-	data["game_id"] = r.id
-	data["seq"] = r.sequence
-	data["type"] = kind
+	// Capture observation time now, but publish only after the state transition
+	// commits, just like client notifications. Failed commits cannot enter training.
 	data["timestamp"] = time.Now().UTC().Format(time.RFC3339Nano)
-	if err := json.NewEncoder(r.file).Encode(data); err != nil {
-		log.Printf("training data write failed (%s): %v", r.id, err)
-		_ = r.file.Close()
-		gs.recording = nil
-		return
-	}
-	r.sequence++
+	gs.effect(func() {
+		if gs.recording != r {
+			return
+		}
+		data["schema_version"] = 1
+		data["game_id"] = r.id
+		data["seq"] = r.sequence
+		data["type"] = kind
+		if err := json.NewEncoder(r.file).Encode(data); err != nil {
+			log.Printf("training data write failed (%s): %v", r.id, err)
+			_ = r.file.Close()
+			gs.recording = nil
+			return
+		}
+		r.sequence++
+	})
 }
 
 func (gs *GameSession) finishRecording(status string, result *protocol.GameOverPayload) {
@@ -176,18 +183,5 @@ func (gs *GameSession) recordDecision(kind string, p *GamePlayer, cards []card.C
 }
 
 func trainingCards(cards []card.Card) []int {
-	out := make([]int, len(cards))
-	for i, c := range cards {
-		switch c.Rank {
-		case card.Rank2:
-			out[i] = 17
-		case card.RankBlackJoker:
-			out[i] = 20
-		case card.RankRedJoker:
-			out[i] = 30
-		default:
-			out[i] = int(c.Rank)
-		}
-	}
-	return out
+	return card.DouZeroCards(cards)
 }
