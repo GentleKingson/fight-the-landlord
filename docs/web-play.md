@@ -183,7 +183,7 @@ docker compose exec ai python -c \
 
 记录结构（`schema_version=1`）：
 
-- `deal`：三个座位的初始手牌、机器人标记、底牌、流局次数。
+- `deal`：三个座位的初始手牌、机器人标记、底牌、流局次数；真人座位附 `anonymous_player_id`（64 位小写十六进制）。
 - `bid`：动作前手牌、是否叫/抢、决策来源、用时。
 - `landlord`：最终地主座位与叫抢倍数。
 - `play` / `pass`：动作前手牌、上手牌、剩余数量、地主座位、必须出牌标记、倍数、动作与用时。
@@ -193,7 +193,9 @@ docker compose exec ai python -c \
 仅在服务端校验通过后记录动作。纯机器人对局不采集。
 牌采用 DouZero 点数：3–14 表示 3–A，17 表示 2，20/30 为小王/大王，空数组为 PASS。
 
-记录没有玩家 ID、昵称、IP、聊天或重连令牌，座位号只在本局有意义。
+记录不含原始玩家 ID、昵称、IP、聊天或重连令牌。匿名 ID 只用于训练数据，不发给客户端；同一游客身份换房、换座或重连后仍用同一个 ID。
+清除 Cookie 或身份过期后，新身份不与旧记录关联。匿名 ID 依赖同一 Redis 持久化密钥；迁移时保留 Redis 数据，勿把密钥随训练文件导出。
+密钥暂不可用时，本局仍采集但不附匿名 ID。
 完整初始发牌属于训练用私有信息，只保存在服务端目录；网页没有数据下载接口。
 文件权限为 0600，目录 0700。管理员负责备份、保留期限和清理。
 
@@ -212,10 +214,22 @@ python3 scripts/export-training.py data/games --output data/human-decisions.json
 历史中仍保留所有人的合法动作，确保上下文可重建。叫地主决策保留在原始日志，当前导出专用于出牌训练。
 
 每行包含 `game_id`、`seq`、`observation`、`action`、`reward`、`score`、`elapsed_ms`。
+若发牌记录有匿名 ID，导出行会在顶层附对应动作玩家的 `anonymous_player_id`，可据此跨局汇总；旧记录仍能导出，缺字段的样本视为身份未知，不归到同一玩家。
 `observation` 与 AI `/decide_play` 请求格式一致，包含自己的牌和公开信息，不含对手私有手牌。
 可以用 `douzero/src/marvel_backend.py` 的 `build_infoset_string` 转为训练仓库的语义 infoset。
 训练/验证集应按 `game_id` 分组切分，防止同一局的相邻决策进入不同集合。
 这是一套采集与导出流程，不会自动修改或重新训练上传权重。
+
+## 汇总玩家完局数和胜率
+
+输入原始牌局目录，不是动作导出文件。输出每个匿名玩家一行 JSONL：`anonymous_player_id`、`completed_games`、`wins`、`win_rate`（0–1）。
+
+```bash
+python3 scripts/summarize-players.py data/games > data/player-stats.jsonl
+```
+
+只统计正常完局，同一 `game_id` 只计一次。胜负按终局团队结果，农民方获胜时两位农民都记胜。
+有匿名 ID 的真人座位即使全程代打也计入；机器人和没有匿名 ID 的座位不计。可用匿名 ID 将汇总结果与动作样本关联。
 
 ## 检查
 

@@ -71,3 +71,30 @@ func (rs *RedisStore) DeleteIdentity(ctx context.Context, id string) error {
 	}
 	return rs.client.Del(ctx, "identity:"+id).Err()
 }
+
+// TrainingPlayerKey persists independently of guest expiry and training exports.
+func (rs *RedisStore) TrainingPlayerKey(ctx context.Context) ([]byte, error) {
+	const name = "training:player-key:v1"
+	key, err := rs.client.Get(ctx, name).Bytes()
+	if errors.Is(err, redis.Nil) {
+		candidate := make([]byte, 32)
+		if _, err := rand.Read(candidate); err != nil {
+			return nil, err
+		}
+		created, setErr := rs.client.SetNX(ctx, name, candidate, 0).Result()
+		if setErr != nil {
+			return nil, setErr
+		}
+		if created {
+			return candidate, nil
+		}
+		key, err = rs.client.Get(ctx, name).Bytes()
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(key) != 32 {
+		return nil, errors.New("invalid training player key length")
+	}
+	return key, nil
+}

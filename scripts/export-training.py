@@ -8,6 +8,7 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import re
 import sys
 
 POSITIONS = ("landlord", "landlord_down", "landlord_up")
@@ -23,6 +24,13 @@ def samples(path):
     for seq, record in enumerate(records):
         if record["schema_version"] != 1 or record["seq"] != seq or record["game_id"] != deal["game_id"]:
             raise ValueError("record version, sequence or game ID mismatch")
+    player_ids = {}
+    for seat, player in enumerate(deal["players"]):
+        if "anonymous_player_id" in player:
+            player_id = player["anonymous_player_id"]
+            if player["seat"] != seat or player["is_bot"] or not re.fullmatch(r"[0-9a-f]{64}", player_id):
+                raise ValueError("invalid anonymous player ID")
+            player_ids[seat] = player_id
     hands = [Counter(p["hand"]) for p in deal["players"]]
     bottom = deal["bottom_cards"]
     full_deck = sum(hands, Counter()) + Counter(bottom)
@@ -58,10 +66,13 @@ def samples(path):
                 "last_move_position": POSITIONS[(record["last_seat"]-landlord)%3],
             }
             for i, p in enumerate(POSITIONS): observation[f"played_cards_{p}"] = list(played[i])
-            output.append({"schema_version": 1, "game_id": deal["game_id"], "seq": record["seq"],
-                           "observation": observation, "action": sorted(action),
-                           "reward": end["rewards"][seat], "score": end["scores"][seat],
-                           "source": "human", "elapsed_ms": record["elapsed_ms"]})
+            sample = {"schema_version": 1, "game_id": deal["game_id"], "seq": record["seq"],
+                      "observation": observation, "action": sorted(action),
+                      "reward": end["rewards"][seat], "score": end["scores"][seat],
+                      "source": "human", "elapsed_ms": record["elapsed_ms"]}
+            if seat in player_ids:
+                sample["anonymous_player_id"] = player_ids[seat]
+            output.append(sample)
         hands[seat].subtract(action)
         played[relative].extend(action)
         history.append(action)

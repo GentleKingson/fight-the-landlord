@@ -4,6 +4,10 @@ package session
 // Each deal has its own file; only a successfully synced terminal record publishes
 // the .jsonl file. A crash or I/O error leaves a .partial file for inspection.
 import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"log"
 	"os"
@@ -22,22 +26,46 @@ type gameRecording struct {
 	sequence int
 }
 
+type trainingSeat struct {
+	Seat              int    `json:"seat"`
+	IsBot             bool   `json:"is_bot"`
+	Hand              []int  `json:"hand"`
+	AnonymousPlayerID string `json:"anonymous_player_id,omitempty"`
+}
+
 func (gs *GameSession) startRecording() {
 	if !gs.gameConfig.CollectTrainingData {
 		return
 	}
 	// Pure bot games provide no human demonstrations.
 	humans := 0
-	players := make([]map[string]any, len(gs.players))
+	players := make([]trainingSeat, len(gs.players))
 	for i, p := range gs.players {
 		isBot := gs.room.IsPlayerBot(p.ID)
 		if !isBot {
 			humans++
 		}
-		players[i] = map[string]any{"seat": i, "is_bot": isBot, "hand": trainingCards(p.Hand)}
+		players[i] = trainingSeat{Seat: i, IsBot: isBot, Hand: trainingCards(p.Hand)}
 	}
 	if humans == 0 {
 		return
+	}
+	if gs.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		key, err := gs.store.TrainingPlayerKey(ctx)
+		cancel()
+		if err != nil {
+			log.Printf("training data: anonymous player IDs unavailable: %v", err)
+		} else {
+			for i, p := range gs.players {
+				if players[i].IsBot {
+					continue
+				}
+				mac := hmac.New(sha256.New, key)
+				mac.Write([]byte(p.ID))
+				players[i].AnonymousPlayerID = hex.EncodeToString(mac.Sum(nil))
+			}
+		}
 	}
 	id := uuid.NewString()
 	dir := filepath.Join(gs.gameConfig.TrainingDataDir, time.Now().UTC().Format("2006-01-02"))
