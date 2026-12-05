@@ -1,4 +1,4 @@
-"""Adapter for GentleKingson/doudizhu MARVEL v1.3 role checkpoints.
+"""Adapter for GentleKingson/doudizhu MARVEL v1.3 policies and optional Yomi 2.0 endgame search.
 
 Uses the original model, nanopokerlib encoder and direct-policy decoder. No
 observation tensors are guessed from weight shapes. MARVEL_ROOT must point to
@@ -9,6 +9,9 @@ import hashlib
 import os
 from pathlib import Path
 import sys
+from zlib import crc32
+
+from .inference import legal_actions_for_request
 
 POSITIONS = ("landlord", "landlord_down", "landlord_up")
 CODES = ("L", "P1", "P2")
@@ -55,29 +58,105 @@ class MarvelBackend:
 
         torch.set_num_threads(max(1, int(os.environ.get("TORCH_NUM_THREADS", "2"))))
         self.engines = {}
+        self.search_engines = {}
+        policies = {}
+        role_models = {}
         self.metadata = {}
         for role in ("landlord", "farmers"):
             path = Path(model_dir) / f"{role}.pt"
-            checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-            cfg = deserialize_train_config(checkpoint["train_config"])
-            if cfg is None or cfg.game_name != "doudizhu" or cfg.model.architecture != "v1.3":
-                raise ValueError(f"Unsupported checkpoint configuration: {path.name}")
-            agent = Agent(cfg)
-            agent.load_state_dict(checkpoint["agent_state_dict"], strict=True)
-            agent.eval().requires_grad_(False)
-            model = MarvelModel(_agent=agent, _game=cfg.game, _device=torch.device("cpu"))
-            self.engines[role] = DoudizhuInferenceEngine(
-                policy_model=model, game=cfg.game,
-                cfg=DoudizhuInferenceEngineConfig(action_temp=0.0))
-            with path.open("rb") as weight_file:
-                digest = hashlib.file_digest(weight_file, "sha256").hexdigest()
+            digest = file_sha256(path)
+            if digest not in policies:
+                checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+                cfg = deserialize_train_config(checkpoint["train_config"])
+                if cfg is None or cfg.game_name != "doudizhu" or cfg.model.architecture != "v1.3":
+                    raise ValueError(f"Unsupported checkpoint configuration: {path.name}")
+                agent = Agent(cfg)
+                agent.load_state_dict(checkpoint["agent_state_dict"], strict=True)
+                agent.eval().requires_grad_(False)
+                model = MarvelModel(_agent=agent, _game=cfg.game, _device=torch.device("cpu"))
+                engine = DoudizhuInferenceEngine(
+                    policy_model=model, game=cfg.game,
+                    cfg=DoudizhuInferenceEngineConfig(action_temp=0.0))
+                policies[digest] = (engine, model, cfg.game, checkpoint.get("iteration"))
+            engine, model, game, iteration = policies[digest]
+            self.engines[role] = engine
+            role_models[role] = (model, game)
             self.metadata[role] = {"file": path.name, "sha256": digest,
-                                   "architecture": "v1.3", "iteration": checkpoint.get("iteration")}
+                                   "architecture": "v1.3", "iteration": iteration}
+
+        yomi_path = Path(model_dir) / "yomi.pt"
+        self.metadata["yomi"] = {"file": yomi_path.name, "loaded": False}
+        if yomi_path.is_file():
+            from kagami.connectors.yomi import YomiBeliefModel
+            belief = YomiBeliefModel.load_from_checkpoint(
+                checkpoint=yomi_path, device="cpu", game=game, use_static_cache=False)
+            self.metadata["yomi"].update(
+                loaded=True, sha256=file_sha256(yomi_path), architecture=belief.train_config.model.architecture)
+            searches = {}
+            for role, engine in self.engines.items():
+                key = id(engine)
+                if key not in searches:
+                    searches[key] = EndgameDecision(
+                        game=role_models[role][1], policy_model=role_models[role][0], belief_model=belief)
+                self.search_engines[role] = searches[key]
 
     def act(self, data):
+        legal_actions = legal_actions_for_request(data)
+        if len(legal_actions) == 1:
+            return legal_actions[0]
         role = "landlord" if data["position"] == "landlord" else "farmers"
-        action = self.engines[role].act_batch(infoset_strs=[build_infoset_string(data)])[0]
+        infoset = build_infoset_string(data)
+        search = self.search_engines.get(role)
+        if search is not None and search.should_trigger(infoset):
+            action = search.act(infoset)
+        else:
+            action = self.engines[role].act_batch(infoset_strs=[infoset])[0]
         if action == "PASS":
             return []
         reverse = {symbol: rank for rank, symbol in RANKS.items()}
         return sorted(reverse[symbol] for symbol in action)
+
+
+def file_sha256(path):
+    with path.open("rb") as weight_file:
+        return hashlib.file_digest(weight_file, "sha256").hexdigest()
+
+
+class EndgameDecision:
+    """Resolve a committed move using one belief sample across pending stages."""
+
+    def __init__(self, *, game, policy_model, belief_model):
+        from kagami.search.endgame_solver import EndgameExactSearchEngine
+        from kagami.search.pending_policy import PendingPolicyQueryService
+
+        self.belief = belief_model
+        self.query = PendingPolicyQueryService(game=game, policy_model=policy_model)
+        self.solver = EndgameExactSearchEngine(
+            game=game, policy_model=policy_model, belief_model=belief_model,
+            policy_query_service=self.query, critic_model=None, device="cpu",
+            aggregation="kl_anchored", search_beta=2.0, win_reward_weight=0.5,
+            num_particles=8, max_nodes=150000, num_threads=4,
+            endgame_total_cards=24, action_temp=0.0)
+
+    def should_trigger(self, infoset):
+        return self.solver.should_trigger(infoset)
+
+    def act(self, infoset):
+        seed = crc32(infoset.encode()) & 0x7FFFFFFF
+        histories = [sample.history_str for sample in self.belief.sample_determinized_histories(
+            infoset_strs=[infoset], num_samples=8, temperature=1.0, seed=seed)[0]]
+        # The root player does not change while choosing the wings of a move.
+        root_player = CODES.index(infoset.split("+", 1)[0])
+        pending = ""
+        for _ in range(2):
+            result = self.solver.solve_with_particles(
+                infoset_str=infoset, pending_action=pending,
+                pending_eval=self.query.evaluate_pending_policy(
+                    infoset_str=infoset, pending_action=pending),
+                root_player_id=root_player, belief_histories=histories, seed=seed)
+            row = result.policy_prob
+            chosen = int(row.probs.argmax().item())
+            pending = str(row.action_strs[chosen])
+            if bool(row.is_commit[chosen].item()):
+                return pending
+        raise RuntimeError("Endgame search did not produce a committed move")

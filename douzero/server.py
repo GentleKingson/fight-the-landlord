@@ -50,6 +50,8 @@ class Handler(BaseHTTPRequestHandler):
 
             if not legal_actions:
                 action = []
+            elif len(legal_actions) == 1:
+                action = legal_actions[0]
             else:
                 action = backend.act(body)
                 action = list(action) if action is not None else []

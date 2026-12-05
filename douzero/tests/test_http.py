@@ -15,7 +15,7 @@ import server
 
 class HTTPTests(unittest.TestCase):
     def setUp(self):
-        self.backend = mock.Mock(metadata={"landlord": {"architecture": "v1.3"}})
+        self.backend = mock.Mock(metadata={"landlord": {"architecture": "v1.3"}, "yomi": {"loaded": False}})
         patch = mock.patch.object(server, "backend", self.backend)
         patch.start()
         self.addCleanup(patch.stop)
@@ -72,7 +72,7 @@ class HTTPTests(unittest.TestCase):
                     self.request("POST", "/decide_play", json.dumps(payload)),
                     (200, {"action": action}),
                 )
-                self.backend.act.assert_called_once_with(payload)
+                self.backend.act.assert_not_called()
         with mock.patch.object(server.traceback, "print_exc"):
             self.backend.reset_mock()
             self.assertEqual(
@@ -92,7 +92,7 @@ class HTTPTests(unittest.TestCase):
             self.backend.act.assert_not_called()
 
     def test_illegal_action_and_backend_error(self):
-        payload = json.dumps({"position": "landlord", "hand": [3]})
+        payload = json.dumps({"position": "landlord", "hand": [3, 5]})
         self.backend.act.return_value = [4]
         with mock.patch.object(server.traceback, "print_exc"):
             self.assertEqual(

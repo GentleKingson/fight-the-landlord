@@ -2,11 +2,14 @@ import os
 from pathlib import Path
 import random
 import sys
+import tempfile
 import unittest
+from unittest import mock
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.inference import get_legal_card_play_actions
-from src.marvel_backend import build_infoset_string, MarvelBackend, POSITIONS
+from src.marvel_backend import build_infoset_string, EndgameDecision, MarvelBackend, POSITIONS
 
 
 def opening():
@@ -57,6 +60,7 @@ class ObservationTests(unittest.TestCase):
 
         model = MarvelBackend.__new__(MarvelBackend)
         model.engines = {"farmers": Engine()}
+        model.search_engines = {}
         cards, data = opening()
         data.update(
             position="landlord_down",
@@ -72,13 +76,131 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(model.act(data), [])
 
 
+class EndgameTests(unittest.TestCase):
+    def test_single_action_skips_all_models_and_history(self):
+        model = MarvelBackend.__new__(MarvelBackend)
+        self.assertEqual(model.act({"position": "landlord", "hand": [3]}), [3])
+        self.assertEqual(model.act({"position": "landlord", "hand": [3],
+                                   "must_play": False, "last_move": [4]}), [])
+
+    def test_search_threshold_and_missing_yomi_fallback(self):
+        _, data = opening()
+        model = MarvelBackend.__new__(MarvelBackend)
+        engine = mock.Mock()
+        engine.act_batch.return_value = ["3"]
+        model.engines = {"landlord": engine}
+        model.search_engines = {}
+        self.assertEqual(model.act(data), [3])
+        search = mock.Mock()
+        search.act.return_value = "4"
+        model.search_engines["landlord"] = search
+        search.should_trigger.return_value = False
+        self.assertEqual(model.act(data), [3])
+        search.act.assert_not_called()
+        search.should_trigger.return_value = True
+        self.assertEqual(model.act(data), [4])
+        search.act.assert_called_once_with(build_infoset_string(data))
+
+    def test_pending_move_reuses_particles(self):
+        decision = EndgameDecision.__new__(EndgameDecision)
+        decision.belief = mock.Mock()
+        decision.belief.sample_determinized_histories.return_value = [
+            [SimpleNamespace(history_str=f"particle-{i}") for i in range(8)]]
+        decision.query = mock.Mock()
+        decision.solver = mock.Mock()
+
+        def row(action, commit):
+            probs = mock.Mock()
+            probs.argmax.return_value.item.return_value = 0
+            flag = mock.Mock()
+            flag.item.return_value = commit
+            return SimpleNamespace(policy_prob=SimpleNamespace(
+                probs=probs, action_strs=[action], is_commit=[flag]))
+
+        decision.solver.solve_with_particles.side_effect = [row("333+", False), row("3334", True)]
+        self.assertEqual(decision.act("P1+333456"), "3334")
+        decision.belief.sample_determinized_histories.assert_called_once()
+        calls = decision.solver.solve_with_particles.call_args_list
+        self.assertEqual([c.kwargs["pending_action"] for c in calls], ["", "333+"])
+        self.assertIs(calls[0].kwargs["belief_histories"], calls[1].kwargs["belief_histories"])
+        self.assertEqual(calls[1].kwargs["root_player_id"], 1)
+
+
 @unittest.skipUnless(
     os.environ.get("MARVEL_INTEGRATION") == "1",
     "requires pinned source and role weights",
 )
 class RealCheckpointTests(unittest.TestCase):
+    def test_missing_yomi_loads_only_policy(self):
+        weights = Path(__file__).resolve().parents[1] / "models"
+        with tempfile.TemporaryDirectory() as directory:
+            for role in ("landlord", "farmers"):
+                (Path(directory) / f"{role}.pt").symlink_to(weights / f"{role}.pt")
+            model = MarvelBackend(directory)
+            self.assertFalse(model.metadata["yomi"]["loaded"])
+            self.assertEqual(model.search_engines, {})
+            self.assertIs(model.engines["landlord"], model.engines["farmers"])
+            _, data = opening()
+            self.assertIn(model.act(data), get_legal_card_play_actions(data["hand"], []))
+
+    def test_real_endgame_and_node_budget_fallback(self):
+        model = MarvelBackend(Path(__file__).resolve().parents[1] / "models")
+        cards, data = opening()
+        hands = [sorted(cards[:20]), sorted(cards[20:37]), sorted(cards[37:])]
+        history, last, last_seat = [], [], 0
+        rng = random.Random(7)
+        for turn in range(180):
+            seat = turn % 3
+            must_play = not last or last_seat == seat or history[-2:] == [[], []]
+            legal = get_legal_card_play_actions(hands[seat], [] if must_play else last)
+            if sum(map(len, hands)) <= 24 and len(legal) > 1:
+                data.update(position=POSITIONS[seat], hand=hands[seat],
+                            card_play_action_seq=history, last_move=last,
+                            must_play=must_play,
+                            num_cards_left={p: len(hands[i]) for i, p in enumerate(POSITIONS)})
+                role = "landlord" if seat == 0 else "farmers"
+                search = model.search_engines[role]
+                self.assertTrue(search.should_trigger(build_infoset_string(data)))
+                with mock.patch.object(search.solver, "solve_with_particles",
+                                       wraps=search.solver.solve_with_particles) as solve:
+                    self.assertIn(model.act(data), legal)
+                    self.assertGreater(solve.call_count, 0)
+                # Force the upstream solver's no-critic prior fallback.
+                search.solver._max_nodes = 1
+                results = []
+                original_solve = search.solver.solve_with_particles
+
+                def capture(original_solve=original_solve, results=results, **kwargs):
+                    result = original_solve(**kwargs)
+                    results.append(result)
+                    return result
+
+                with mock.patch.object(search.solver, "solve_with_particles", side_effect=capture):
+                    self.assertIn(model.act(data), legal)
+                self.assertTrue(any(result.used_fallback for result in results))
+                return
+            # Keep every player alive until a useful endgame fixture is reached.
+            choices = [action for action in legal if len(action) < len(hands[seat])]
+            action = rng.choice(choices or legal)
+            for card in action:
+                hands[seat].remove(card)
+            history.append(action)
+            if action:
+                last, last_seat = action, seat
+            if not hands[seat]:
+                break
+        self.fail("could not reach a nontrivial endgame")
+
     def test_complete_game_with_both_uploaded_policies(self):
         model = MarvelBackend(Path(__file__).resolve().parents[1] / "models")
+        self.assertIs(model.engines["landlord"], model.engines["farmers"])
+        self.assertTrue(model.metadata["yomi"]["loaded"])
+        search = model.search_engines["landlord"]
+        infoset = "L+3456789TJQKA23456|L+789"
+        self.assertFalse(search.should_trigger(infoset))
+        # Public history, rather than untrusted request counts, determines the boundary.
+        self.assertFalse(search.should_trigger(infoset + "|L-3456789TJQKA2|P1-3456789TJQKA2|P2-345"))
+        self.assertTrue(search.should_trigger(infoset + "|L-3456789TJQKA2|P1-3456789TJQKA2|P2-3456"))
         cards, data = opening()
         hands = [sorted(cards[:20]), sorted(cards[20:37]), sorted(cards[37:])]
         history, played, last, last_seat = [], [[], [], []], [], 0

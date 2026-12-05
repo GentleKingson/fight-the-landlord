@@ -5,7 +5,7 @@ export UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-$PWD/douzero/.venv}"
 uv sync --project douzero --locked --no-dev --group build --python "${PYTHON:-3.12}"
 python_bin="$UV_PROJECT_ENVIRONMENT/bin/python"
 marvel_dir="${MARVEL_ROOT:-$PWD/douzero/vendor/doudizhu}"
-marvel_revision=acdcf199cf422e2b683cb22142b8e7cb33b14460
+marvel_revision=762535bf16cebc7872482980853c9e58bee55ef4
 if [ ! -d "$marvel_dir/.git" ]; then
   git clone https://github.com/GentleKingson/doudizhu.git "$marvel_dir"
 fi
