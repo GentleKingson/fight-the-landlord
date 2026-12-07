@@ -57,9 +57,14 @@ CLI 已退役，旧客户端停止连接，历史源码保留在 Git 标签中�
 ### Amp orb 开发环境
 
 新 orb 通过 `.agents/setup` 预装 Go（跟随 `go.mod`）、Node 22、Python 3.12、uv 0.13.5、
-Go lint/格式化与协议生成工具，并安装锁定的 Web/Python 依赖、Playwright Chromium 和
-MARVEL 原生编码器。Amp 将安装结果与缓存保存到项目快照；重复 setup 会复用已安装的工具。
+Go lint/格式化与协议生成工具，并安装锁定的 Web 依赖、Python dev 组（Ruff/pytest）和
+Playwright Chromium。默认跳过 PyTorch、推理构建依赖与 MARVEL 源码/原生编码器。
+Amp 将安装结果与缓存保存到项目快照；重复 setup 会复用已安装的工具，并保留已有推理依赖。
 setup 不执行测试，也不安装 Git hooks，不复制 Docker 专用的 `.env.example`。
+
+需要推理时，在仓库根目录运行 `bash scripts/setup-marvel.sh`，无需重跑整个 setup。
+也可设置项目环境变量 `ORB_SETUP_INFERENCE=1`，让新 orb 在 setup 时安装完整推理环境；
+该变量默认 `0`，仅接受 `0` 或 `1`，不控制游戏运行时是否启用 AI。
 
 `.agents/resume` 在启动和唤醒时确保受监管的本地 Redis 可用；Redis 仅监听回环地址，
 关闭磁盘持久化，仅供开发使用。可用 `amp orb services ensure` 手动恢复服务。

@@ -5,6 +5,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 started=$SECONDS
 trap 'echo "[orb setup] Failed at line $LINENO after ${SECONDS}s" >&2' ERR
 
+case "${ORB_SETUP_INFERENCE:-0}" in
+  0|1) ;;
+  *) echo 'ORB_SETUP_INFERENCE must be 0 or 1.' >&2; exit 2 ;;
+esac
+
 # Match go.mod, CI, and the versions recorded in generated protobuf files.
 go_version=$(awk '$1 == "go" { print $2; exit }' go.mod)
 node_version=22.23.5
@@ -44,7 +49,8 @@ step() { echo "[orb setup ${SECONDS}s] $*"; }
 download() {
   local url=$1 file="$downloads/$2" checksum=$3
   if ! echo "$checksum  $file" | sha256sum --check --status 2>/dev/null; then
-    curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "$url" -o "$file.part"
+    curl --compressed --fail --location --retry 3 --retry-max-time 180 \
+      --connect-timeout 20 --max-time 180 "$url" -o "$file.part"
     echo "$checksum  $file.part" | sha256sum --check --status
     mv "$file.part" "$file"
   fi
@@ -62,11 +68,11 @@ if ((${#missing[@]})); then
   sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
 fi
 
-step "Installing Go $go_version, Node $node_version, and protoc $protoc_version if needed"
+step "Installing Go $go_version if needed"
 if [[ ! -x "$tools/go$go_version/bin/go" ]]; then
   # Read the checksum for the exact go.mod version from Go's official manifest.
   go_archive="go$go_version.linux-$go_arch.tar.gz"
-  go_checksum=$(curl -fsSL --retry 3 --max-time 60 'https://go.dev/dl/?mode=json&include=all' |
+  go_checksum=$(curl --compressed -fsSL --retry 3 --retry-max-time 60 --connect-timeout 20 --max-time 60 'https://go.dev/dl/?mode=json&include=all' |
     python3 -c 'import json,sys; name=sys.argv[1]; print(next(f["sha256"] for v in json.load(sys.stdin) for f in v["files"] if f["filename"] == name))' "$go_archive")
   download "https://go.dev/dl/$go_archive" "$go_archive" "$go_checksum"
   mkdir -p "$tools/go$go_version"
@@ -75,6 +81,7 @@ fi
 ln -sfn "$tools/go$go_version/bin/go" "$GOBIN/go"
 ln -sfn "$tools/go$go_version/bin/gofmt" "$GOBIN/gofmt"
 
+step "Installing Node $node_version if needed"
 if [[ ! -x "$tools/node-v$node_version/bin/node" ]]; then
   node_archive="node-v$node_version-linux-$node_arch.tar.xz"
   download "https://nodejs.org/dist/v$node_version/$node_archive" "$node_archive" "$node_checksum"
@@ -85,6 +92,7 @@ for binary in node npm npx; do
   ln -sfn "$tools/node-v$node_version/bin/$binary" "$GOBIN/$binary"
 done
 
+step "Installing protoc $protoc_version if needed"
 if [[ ! -x "$tools/protoc-$protoc_version/bin/protoc" ]]; then
   protoc_archive="protoc-$protoc_version-linux-$protoc_arch.zip"
   download "https://github.com/protocolbuffers/protobuf/releases/download/v$protoc_version/$protoc_archive" \
@@ -100,23 +108,30 @@ if ! grep -Fqx "$profile_line" "$HOME/.bash_profile" 2>/dev/null; then
   printf '\n%s\n' "$profile_line" >> "$HOME/.bash_profile"
 fi
 
-step 'Installing Python tools and locked inference dependencies'
+step 'Installing Python tools'
 if [[ $(uv --version) != "uv $uv_version"* ]]; then
   uv tool install "uv==$uv_version" --force
 fi
 hash -r
 uv python install 3.12
-uv sync --project douzero --locked --group build
+step 'Installing locked Python dev tools (without inference dependencies)'
+# Preserve inference packages if this snapshot already has them.
+uv sync --project douzero --locked --only-group dev --inexact
 
-step 'Installing the pinned MARVEL source and native encoder (no model downloads)'
-bash scripts/setup-marvel.sh
-# setup-marvel installs production/build dependencies; restore the dev group too.
-uv sync --project douzero --locked --group build --inexact
+if [[ ${ORB_SETUP_INFERENCE:-0} == 1 ]]; then
+  step 'Installing the pinned MARVEL source and native encoder (no model downloads)'
+  bash scripts/setup-marvel.sh
+else
+  step 'Skipping inference; install on demand with: bash scripts/setup-marvel.sh'
+fi
+step 'Installing pre-commit'
 uv tool install pre-commit==4.5.1 --python 3.12
 
-step 'Downloading Go modules and installing Go development tools'
+step 'Downloading Go modules'
 go mod download
+step "Installing golangci-lint $lint_version (cold cache compiles from source)"
 bash scripts/install-ci-lint.sh "$lint_version" "$GOBIN"
+step 'Installing Go formatting and protocol tools'
 for spec in \
   google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11 \
   golang.org/x/tools/cmd/goimports@v0.42.0 \
@@ -129,8 +144,9 @@ for spec in \
   fi
 done
 
-step 'Installing locked Web dependencies and Playwright Chromium'
+step 'Installing locked Web dependencies'
 npm --prefix web ci --no-audit --no-fund
+step 'Installing Playwright Chromium and checking browser libraries'
 (
   cd web
   npx playwright install --only-shell chromium
