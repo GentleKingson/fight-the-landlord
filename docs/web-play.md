@@ -135,25 +135,33 @@ Vite 将它们输出为 `dist/assets/` 下带内容哈希的 MP3 文件，由 Go
 尤其需要根据真机音量和听感复核提示音的增益与频率。开发环境和生产 Go 服务均应确认 MP3 返回 200。
 浏览器模拟和自动测试不能替代手机真机听测。
 
-## 两个 .pt 模型的真实适配
+## MARVEL v1.3 权重与角色适配
 
-上传文件不是 DouZero LSTM 权重，而是
-[GentleKingson/doudizhu](https://github.com/GentleKingson/doudizhu)
-的 MARVEL / VRPO `v1.3` checkpoint：history_dim=128、feature_dim=256、4 层 decoder。
+模型使用 [GentleKingson/doudizhu](https://github.com/GentleKingson/doudizhu)
+的 MARVEL `v1.3` checkpoint，架构参数由 checkpoint 配置读取并校验。
 适配器固定使用训练仓库版本 `81218773c12d5de4fd27d14309831c766429c6d4`，
 调用原始 `Agent`、nanopokerlib 观测编码和 Kagami direct-policy 解码。
 两个角色权重直接使用原训练仓库的编码与模型加载。
 
-- 地主加载 `landlord.pt`（iteration 26411）。
-- 下家农民与上家农民共用 `farmers.pt`（iteration 25011）。
+- 地主加载 `landlord.pt`；下家农民与上家农民共用 `farmers.pt`，角色路由保持不变。
+- 统一发行包的 `policy.pt`（L4）可同时放到两个角色路径；相同 SHA-256 只加载一份 Agent。
+  该发行策略为 history_dim=256、feature_dim=384、6 层 decoder、8 头，iteration=1312。
+  原生产角色权重的实际架构与迭代以 `/health.models` 为准，不用 L4 元数据替代。
 - 使用 `torch.load(weights_only=True, map_location="cpu")`，严格校验全部参数。
 - 构造输入时只使用自己的手牌、公开底牌和完整出牌历史，保留 PASS。
 - 地主初始私有 17 张牌通过“当前手牌 + 已出牌 − 三张底牌”恢复。
-- 直接策略使用 `action_temp=0`；不启用需要额外 belief 权重的搜索模式。
+- 直接策略使用 `action_temp=0`。可选 `yomi.pt` 启用现有 Yomi 残局搜索：总剩牌不超过 24，
+  8 粒子、150000 节点、4 线程、无 critic、KL anchored（beta=2.0、win_reward_weight=0.5）；
+  两阶段动作共享粒子。缺少 belief 权重时走纯策略，唯一合法动作直接返回。
 - 启动时缺少权重、架构不符或参数不匹配会明确失败。
 - 运行时模型返回值经过合法动作校验；服务异常时 Go 保留原有规则机器人回退并记录日志。
 
-`GET /health` 返回 backend、三个座位、两个模型的 SHA-256 与训练迭代。
+L1–L4 的发行文件、SHA-256 与有效配置固定于 `douzero/tests/tiers_manifest.json`；
+分级验收和离线黄金参考导出见 [推理服务说明](../douzero/README.md#离线黄金参考导出)。
+导出工具不切换生产权重，不提供难度 UI，不调用 Yomi 搜索。
+
+`GET /health` 返回 backend、三个座位、角色模型的 SHA-256、训练迭代、有效配置与参数量，
+以及 `models.yomi.loaded`（加载时包含摘要与架构）。
 Compose 中可在 AI 容器里读取：
 
 ```bash

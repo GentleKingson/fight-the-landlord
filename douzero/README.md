@@ -1,6 +1,6 @@
 # Marvel 推理服务
 
-使用 MARVEL v1.3 的 CPU 策略，通过现有 DouZero HTTP 协议为 Go 游戏服务提供出牌决策。通用 `policy.pt` 同时部署为 `landlord.pt` 和 `farmers.pt`，相同 SHA-256 的权重只加载一份 Agent。
+使用 MARVEL v1.3 的 CPU 策略，通过现有 DouZero HTTP 协议为 Go 游戏服务提供出牌决策。生产按角色加载 `landlord.pt` 和 `farmers.pt`；统一发行包的通用 `policy.pt` 可用于两个路径，相同 SHA-256 的权重只加载一份 Agent。分级参考导出不替换已部署的角色权重。
 
 ## 本地运行
 
@@ -23,9 +23,9 @@ douzero/.venv/bin/python douzero/server.py
 
 其他 `AI_BACKEND` 值会在启动时明确报错。
 
-可选 `douzero/models/yomi.pt` 启用 Yomi 2.0 残局搜索；缺少该文件时保持纯网络推理。唯一合法动作直接返回。其余决策仅在公共历史计算的总剩牌不超过 24 张时搜索：8 个 Yomi 粒子、150000 节点预算、4 个线程，`critic_model=None`、`aggregation="kl_anchored"`、`search_beta=2.0`、`win_reward_weight=0.5`。两阶段动作复用同一次粒子采样；节点预算不足时由上游求解器回退到策略网络。
+可选 `douzero/models/yomi.pt` 启用现有 Yomi 残局搜索；缺少该文件时保持纯网络推理。唯一合法动作直接返回。其余决策仅在公共历史计算的总剩牌不超过 24 张时搜索：8 个 Yomi 粒子、150000 节点预算、4 个线程，`critic_model=None`、`aggregation="kl_anchored"`、`search_beta=2.0`、`win_reward_weight=0.5`。两阶段动作复用同一次粒子采样；节点预算不足时由上游求解器回退到策略网络。
 
-权重来源：[policy.pt](https://drive.google.com/file/d/1utpmeqJY93zwo10a6dsz95L38BO_X_JV/view) 与 [yomi.pt](https://drive.google.com/file/d/1AQ_OWHu0Z_u8_MEWWkqefCxojRNh5c5O/view)。权重保留在本地忽略目录，不提交到 Git。
+黄金基线权重来源为下述统一发行包，文件与摘要以固定清单为准，不混用旧链接中的同名文件。权重保留在本地忽略目录，不提交到 Git。
 
 ## Docker
 
@@ -81,3 +81,75 @@ PYTHONPATH=douzero/vendor/doudizhu OMP_NUM_THREADS=2 douzero/.venv/bin/pytest -q
 生产仍使用 `landlord.pt` / `farmers.pt` 和原角色路由、`action_temp=0.0`，无难度 UI 或搜索参数变更。
 `/health.models` 增补 `model_config` 和 `parameters`，配置被忽略或 Agent 未采用配置时启动失败。
 旧权重缺少新增控制字段时沿用上游默认值 `attention_window=0`、`discard_channel_mask_mode=none`。
+
+| 档位 | 文件 | history / feature | decoder 层 / 头 | attention_window | discard_channel_mask_mode | iteration |
+| --- | --- | --- | --- | --- | --- | --- |
+| L1 | beginner.pt | 64 / 96 | 2 / 4 | 8 | below_2 | 50 |
+| L2 | casual.pt | 96 / 160 | 3 / 4 | 20 | below_j | 70 |
+| L3 | intermediate.pt | 128 / 256 | 4 / 4 | 0 | none | 120 |
+| L4 | policy.pt | 256 / 384 | 6 / 8 | 0 | none | 1312 |
+
+### 离线黄金参考导出
+
+此工具为 C++ / GGML 移植准备参考数据，仅使用现有 NumPy、PyTorch、nanopokerlib 和标准库，
+不依赖 pytest，不实现 C++ 引擎或量化。
+在仓库根目录、固定上游与发行权重已安装后执行（输出目录必须不存在）：
+
+```bash
+douzero/.venv/bin/python douzero/tools/export_marvel_reference.py \
+  /tmp/marvel-reference --models douzero/models --tiers L1 L2 L3 L4 --seed 20269999
+# 只校验已生成的一档 JSON/NPZ，不加载权重或上游：
+douzero/.venv/bin/python douzero/tools/export_marvel_reference.py \
+  /tmp/marvel-reference/L1 --verify
+```
+
+`--models` 默认取 `MARVEL_BUNDLE`，未设置时取 `douzero/models`；源码取 `MARVEL_ROOT`，
+默认 `douzero/vendor/doudizhu`，要求固定提交且无受追踪文件改动，nanopokerlib 构建版本也须匹配。
+发行清单与 `test_marvel_tiers.py` 共用摘要、`weights_only=True`、严格加载、有效配置、参数量和迭代校验；
+权重缺失、SHA-256 不符、配置不兼容、权重或参考张量出现 NaN/Inf 均失败退出。
+不覆盖旧基线；多档导出中途失败时，前面已经成功生成的档位目录保留，剩余档位另选新输出目录重跑。
+
+每档生成 `metadata.json` 和 `tensors.npz`，样本格式版本为 `marvel-reference-v1`：
+
+- JSON 记录上游提交、清单及模型 SHA-256、完整有效模型配置、运行库版本、CPU FP32 / 两线程 /
+  `matmul_precision=highest` / 无 AMP、编码模式、PAD token、缓存容量、种子、覆盖项、
+  每个样本的 infoset 和初始 pending action。
+  轨迹沿用上游 `_collect_real_rollout` 的 EnvBatch / 随机合法动作 / seed+17 方案，
+  通过 nanopokerlib live history 生成语义 infoset；不导入或重写上游测试。
+- 最多尝试连续 8 个发牌种子，每条最多 160 步，仅保留首次满足覆盖项的状态。
+  必须包含三个座位、PASS 候选、主牌非提交候选、带牌 pending 状态，以及支持缓存前缀
+  16/17/32 的合法 infoset；局部注意力另含 W−1/W/W+1（L1 为 7/8/9，L2 为 19/20/21）。
+  长度指从 INIT 开始计数的模型时间步，包括发牌及非提交阶段；正常决策 infoset 最短为 22 步，
+  短边界在其观测前缀内截取，不要求存在同长度的出牌决策。`coverage` 使用 `prefix_N` 标记，
+  要求样本长度严格大于 N，以便继续计算。忽略 reset 初始边界的 terminal 标志，后续终局仍停止采样。
+  覆盖不足明确报错。
+- `samples[].stages[]` 按实际决策先后保存 `actions`（上游有效候选原始顺序）、`chosen_index`、
+  `chosen_action`、`chosen_is_commit`、`player_id`、`num_steps`、`cache_prefix_lengths` 和 `tensor_prefix`。
+  主牌/带牌可包含多次 token 决策（三带一为三次，四带二/飞机可更多），沿用上游
+  `MAX_GAME_HORIZON` 深度上限，直到 `is_commit=True`；每样本保存最终 `committed_action`，
+  并与上游 direct-policy decoder 核对。
+  带牌样本从真实轨迹已选的主牌 pending 开始，不要求主牌也是当前模型的贪心选择。
+- NPZ 键为 `sample_i.stage_j.*`。`input.*` 是上游 `history_batch_to_rollout(prefix_mode="ignore")`
+  生成的完整输入：`num_steps [1]`、`player_ids [1,T]`、`obs_tokens [1,T,3,O]`、
+  `obs_channels [1,T,3,C]`、`avail_tokens [1,T,A,K]`、`avail_weights [1,T,A]`。
+  只在最后时间步填候选，前缀用于重建注意力；保留 PAD 和零权重槽，禁止排序候选。
+- `valid_indices [V]` 取最后步 `avail_weights > 0` 的原始索引；以下输出均按这个顺序排列：
+  `is_commit [V]`、`pre_softmax_logits [V]`（Agent 加入 log prior 后、softmax 前的 FP32 值）、
+  `probabilities [V]`（Agent 概率）、`policy_logits [V]`（Kagami 的 `log(clamp(prob, min=1e-9))`）、
+  `decision_probabilities [V]`（上游 temperature=0 的 FP64 one-hot，平局选首项）。
+  原始 logits 由离线调用期间观察 Agent 的三维 `torch.softmax` 输入获得，不重实现策略头。
+- `step_probabilities [V]` 记录逐步 KVCache 的末步概率，`step_cache` 保存逐步末态。
+  每个 N ∈ `cache_prefix_lengths` 导出 `checkpoint_N.step_cache`（逐步计算 N 步的状态）、
+  `checkpoint_N.prefill_cache`（`cache_only=True` 计算前缀 `[0,N)` 的状态），以及从时间索引 N
+  开始续算的 `checkpoint_N.probabilities [V]` 和 `checkpoint_N.continued_cache`。
+  逐步与各前缀续算的末步概率相对完整前向差值必须 `<1e-5`。
+  KVCache 固定容量为 `max_game_horizon`、`sliding_window=False`，局部注意力由 Agent 的 W 控制。
+  各缓存的 `.keys/.values` 为 `[layers,3,heads,S,head_dim]`，
+  `.seq_lens [3]` 指定每位玩家的有效长度；S 只保留已用部分，恢复缓存时其余容量补零。
+- 全局 `channel_keep_mask [288]` 保存实际弃牌通道保留遮罩（none 时全 1）；观测为未位打包格式。
+  所有张量在 JSON `tensors` 中列出 NumPy `dtype.str`（含字节序）和 shape。
+  `npz_sha256` 绑定张量文件；读取使用 `allow_pickle=False` 并核对键、dtype、shape、有限数值。
+
+本轮只做修改文件的 Ruff、语法、微型人工张量读写及无发行权重的定向轻量探针。
+真实权重导出、完整牌局回归和双架构容器
+由人工或 CI 执行；移植准入及历史验收结果见 [黄金基线验收记录](../docs/marvel-v1.3-acceptance.md)。

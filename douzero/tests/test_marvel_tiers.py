@@ -1,6 +1,5 @@
 """Golden release acceptance. Run with MARVEL_INTEGRATION=1; never trains."""
 import hashlib
-import json
 import os
 from pathlib import Path
 import sys
@@ -11,6 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.marvel_backend import MarvelBackend, validate_model_config  # noqa: E402
+from tools.marvel_release import load_release_manifest, load_release_policy  # noqa: E402
 import test_inference  # noqa: E402
 
 
@@ -21,10 +21,7 @@ class TierTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "vendor/doudizhu"))
         import torch
         torch.set_num_threads(2)
-        manifest = (ROOT / "tests/tiers_manifest.json").read_bytes()
-        if hashlib.sha256(manifest).hexdigest() != "4c77f7894f03e0ea7adac6978af4c0dee4a1d7b0692c6467709a1df9d8a45ba0":
-            raise ValueError("release tiers_manifest.json SHA-256 mismatch")
-        cls.manifest = json.loads(manifest)
+        cls.manifest = load_release_manifest()
         cls.models = Path(os.environ.get("MARVEL_BUNDLE", ROOT / "models"))
 
     def test_release_weights_configs_and_games(self):
@@ -35,15 +32,7 @@ class TierTests(unittest.TestCase):
             spec = self.manifest["tiers"][tier]
             path = self.models / spec["artifact"]["relative_path"]
             with self.subTest(tier=tier):
-                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), spec["artifact"]["sha256"])
-                checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-                cfg = deserialize_train_config(checkpoint["train_config"])
-                agent = Agent(cfg)
-                effective = validate_model_config(checkpoint, cfg, agent)
-                agent.load_state_dict(checkpoint["agent_state_dict"], strict=True)
-                actual = dict(effective, iteration=checkpoint["iteration"],
-                              agent_params=sum(p.numel() for p in agent.parameters()))
-                self.assertEqual(actual, spec["model"])
+                checkpoint, cfg, agent, effective = load_release_policy(self.models, spec)
                 # Exercise the production backend and existing full-game legality check
                 # with each release policy, without changing role routing in production.
                 with tempfile.TemporaryDirectory() as directory:
