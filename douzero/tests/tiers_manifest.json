@@ -1,0 +1,589 @@
+{
+  "schema_version": "1.0",
+  "release_id": "release_6tier_all_in_one",
+  "generated_at_utc": "2026-12-06T12:16:46Z",
+  "teacher_checkpoint": {
+    "name": "P2B_EI_CHAMP_SWA3_SOUP",
+    "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_phase2b_ei/final_ckpts/p2b_ei_champ_swa3_soup.pt",
+    "sha256": "004405f9a2d5a7a21f094b81a719126bcc77fc1466d606367e4578ab7c3e4f77"
+  },
+  "drive_folders": {
+    "difficulty_tiers_release_folder_id": "1TWkezVrMiQ0OvFcBbKaqSQKwnnFzVUAE",
+    "difficulty_tiers_export_folder_id": "1TRjn9QbmbUWBDsVi6M1cjcwTZFzWTTiG",
+    "legacy_l4_l6_release_folder_id": "1yUdSEbfGsHiBc3PwUmR1wvpKZsDnh5-B",
+    "legacy_l4_l6_export_folder_id": "1CR7Vr-SqMQ24qyjCJoMBncW-um0SMtcR",
+    "legacy_l4_l6_export_manifest_file_id": "1VZ8LSYsVxznY2P48brTrA7O7E-5jsz5P",
+    "unified_all_in_one_folder_id": "1I0wrHljbX1U6HZDN955Hl19FgfDCd5Hc",
+    "unified_all_in_one_docs_folder_id": "1-Yu49E3aN5cK7YcPAZrBXuc7HB8PxuHE"
+  },
+  "global_verification": {
+    "legacy_l4_policy_bit_exact_diff": 0.0,
+    "all_weights_only_true": true,
+    "all_zero_nan_inf": true,
+    "all_prune_bit_exact": true,
+    "all_kv_cache_lt_1e5": true,
+    "random_vs_base26411_2048g": {
+      "num_games": 2048,
+      "seed": 20269999,
+      "role_avg_wp": 0.0048828125,
+      "role_avg_wp_ci95": 0.0030130565289712844,
+      "role_avg_adp": -3.4013671875,
+      "role_avg_adp_ci95": 0.1378271426214072,
+      "landlord_wp": 0.0009765625,
+      "landlord_adp": -3.341796875,
+      "peasants_wp": 0.0087890625,
+      "peasants_adp": -3.4609375,
+      "bomb_game_rate": 0.46044921875,
+      "mean_bombs_per_game": 0.57373046875,
+      "one_move_win_rate": 0.3333333333333333,
+      "one_move_win_hits": 2,
+      "one_move_win_opps": 6,
+      "one_move_win_rate_all": 0.7142857142857143
+    },
+    "adjacent_matchups_4096g": {
+      "L2_vs_L1": {
+        "num_games": 4096,
+        "seed": 20269999,
+        "role_avg_wp": 0.584228515625,
+        "role_avg_wp_ci95": 0.011233926990308849,
+        "role_avg_adp": 0.45703125,
+        "role_avg_adp_ci95": 0.07054087401648419,
+        "landlord_wp": 0.50537109375,
+        "landlord_adp": 0.16015625,
+        "peasants_wp": 0.6630859375,
+        "peasants_adp": 0.75390625,
+        "bomb_game_rate": 0.29541015625,
+        "mean_bombs_per_game": 0.329833984375,
+        "one_move_win_rate": 0.9935956084172004,
+        "one_move_win_hits": 1086,
+        "one_move_win_opps": 1093,
+        "one_move_win_rate_all": 0.9970833333333333
+      },
+      "L3_vs_L2": {
+        "num_games": 4096,
+        "seed": 20269999,
+        "role_avg_wp": 0.593994140625,
+        "role_avg_wp_ci95": 0.010942008948456143,
+        "role_avg_adp": 0.56689453125,
+        "role_avg_adp_ci95": 0.07746654964633691,
+        "landlord_wp": 0.49169921875,
+        "landlord_adp": 0.037109375,
+        "peasants_wp": 0.6962890625,
+        "peasants_adp": 1.0966796875,
+        "bomb_game_rate": 0.372314453125,
+        "mean_bombs_per_game": 0.43115234375,
+        "one_move_win_rate": 1.0,
+        "one_move_win_hits": 1091,
+        "one_move_win_opps": 1091,
+        "one_move_win_rate_all": 1.0
+      },
+      "L4_vs_L3": {
+        "num_games": 4096,
+        "seed": 20269999,
+        "role_avg_wp": 0.543701171875,
+        "role_avg_wp_ci95": 0.00914870647874177,
+        "role_avg_adp": 0.3212890625,
+        "role_avg_adp_ci95": 0.0717284204580575,
+        "landlord_wp": 0.41943359375,
+        "landlord_adp": -0.4130859375,
+        "peasants_wp": 0.66796875,
+        "peasants_adp": 1.0556640625,
+        "bomb_game_rate": 0.41650390625,
+        "mean_bombs_per_game": 0.48583984375,
+        "one_move_win_rate": 0.9248197734294542,
+        "one_move_win_hits": 898,
+        "one_move_win_opps": 971,
+        "one_move_win_rate_all": 0.9682608695652174
+      }
+    }
+  },
+  "tiers": {
+    "L1": {
+      "tier_id": "L1",
+      "name_en": "Beginner",
+      "name_zh": "入门",
+      "mode": "pure_policy",
+      "inference": {
+        "device_recommended": "cpu",
+        "action_temp": 0.0,
+        "matmul_precision": "high",
+        "amp_dtype": "none"
+      },
+      "artifact": {
+        "filename": "beginner.pt",
+        "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_difficulty_tiers/export/beginner.pt",
+        "drive_file_id": "1v-k0C_5t-IbAhLNEZ0MwgXmlVk-PbACs",
+        "size_bytes": 1059757,
+        "sha256": "c372cc3c5e431c41df71259ec49f45eafb2695ebba6cb652123e6a993a1e925b",
+        "md5": "8b8e39863bf43e2c13d03c11744dda1a",
+        "kept_keys": [
+          "agent_state_dict",
+          "train_config",
+          "iteration",
+          "total_env_steps",
+          "total_game_steps"
+        ],
+        "relative_path": "beginner.pt",
+        "canonical_drive_file_id": "1ZeWptPI_Jrj2p5wNwswUXk3VPAJXLN92"
+      },
+      "model": {
+        "architecture": "v1.3",
+        "history_dim": 64,
+        "feature_dim": 96,
+        "decoder_layers": 2,
+        "decoder_heads": 4,
+        "state_layers": 2,
+        "action_layers": 2,
+        "fuse_layers": 1,
+        "attention_window": 8,
+        "discard_channel_mask_mode": "below_2",
+        "agent_params": 259841,
+        "iteration": 50
+      },
+      "benchmarks": {
+        "vs_base26411_4096g": {
+          "num_games": 4096,
+          "seed": 20269999,
+          "role_avg_wp": 0.2861328125,
+          "role_avg_wp_ci95": 0.01117691102462877,
+          "role_avg_adp": -1.291015625,
+          "role_avg_adp_ci95": 0.07840552299959683,
+          "landlord_wp": 0.18896484375,
+          "landlord_adp": -1.8115234375,
+          "peasants_wp": 0.38330078125,
+          "peasants_adp": -0.7705078125,
+          "bomb_game_rate": 0.33740234375,
+          "mean_bombs_per_game": 0.388671875,
+          "one_move_win_rate": 0.9981515711645101,
+          "one_move_win_hits": 540,
+          "one_move_win_opps": 541,
+          "one_move_win_rate_all": 0.9991474850809889
+        },
+        "vs_random_2048g": {
+          "num_games": 2048,
+          "seed": 20269999,
+          "role_avg_wp": 0.9833984375,
+          "role_avg_wp_ci95": 0.005489658869906081,
+          "role_avg_adp": 3.1279296875,
+          "role_avg_adp_ci95": 0.12348753322929969,
+          "landlord_wp": 0.978515625,
+          "landlord_adp": 3.326171875,
+          "peasants_wp": 0.98828125,
+          "peasants_adp": 2.9296875,
+          "bomb_game_rate": 0.40478515625,
+          "mean_bombs_per_game": 0.49609375,
+          "one_move_win_rate": 1.0,
+          "one_move_win_hits": 860,
+          "one_move_win_opps": 860,
+          "one_move_win_rate_all": 1.0
+        }
+      },
+      "verification": {
+        "weights_only_true": true,
+        "nan_tensors": 0,
+        "inf_tensors": 0,
+        "prune_logit_max_abs_diff": 0.0,
+        "kv_cache_ieee_fp32_max_abs_diff": 1.7881393432617188e-07,
+        "kv_cache_ieee_fp32_mean_abs_diff": 3.0891140069673704e-09,
+        "discard_channel_mask_invariance_diff": 0.0,
+        "cpu_smoke": {
+          "num_games": 8,
+          "total_moves": 310,
+          "mean_moves_per_game": 38.75,
+          "mean_ms_per_move": 4.268752034723518,
+          "p50_ms_per_move": 4.106337088160217,
+          "p95_ms_per_move": 4.934436432085931,
+          "one_move_win_smoke_hits": 6,
+          "one_move_win_smoke_opps": 6,
+          "one_move_win_smoke_rate": 1.0
+        }
+      }
+    },
+    "L2": {
+      "tier_id": "L2",
+      "name_en": "Casual",
+      "name_zh": "休闲",
+      "mode": "pure_policy",
+      "inference": {
+        "device_recommended": "cpu",
+        "action_temp": 0.0,
+        "matmul_precision": "high",
+        "amp_dtype": "none"
+      },
+      "artifact": {
+        "filename": "casual.pt",
+        "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_difficulty_tiers/export/casual.pt",
+        "drive_file_id": "1L27f8LKRa2qvJUYbilXeGfBk0xKN1Efe",
+        "size_bytes": 2921522,
+        "sha256": "32e7813a195f744074e2cc24de0d42955175e337434896bc639eb47e0f02f252",
+        "md5": "f1aea66f7ea9f6dfe58f7936d69cd365",
+        "kept_keys": [
+          "agent_state_dict",
+          "train_config",
+          "iteration",
+          "total_env_steps",
+          "total_game_steps"
+        ],
+        "relative_path": "casual.pt",
+        "canonical_drive_file_id": "1Gn5rTIZ7sio0X2ymIVhUd3Gr_Z9HAvmj"
+      },
+      "model": {
+        "architecture": "v1.3",
+        "history_dim": 96,
+        "feature_dim": 160,
+        "decoder_layers": 3,
+        "decoder_heads": 4,
+        "state_layers": 2,
+        "action_layers": 2,
+        "fuse_layers": 2,
+        "attention_window": 20,
+        "discard_channel_mask_mode": "below_j",
+        "agent_params": 724449,
+        "iteration": 70
+      },
+      "benchmarks": {
+        "vs_base26411_4096g": {
+          "num_games": 4096,
+          "seed": 20269999,
+          "role_avg_wp": 0.365966796875,
+          "role_avg_wp_ci95": 0.010440680171801421,
+          "role_avg_adp": -0.828125,
+          "role_avg_adp_ci95": 0.08300928167882132,
+          "landlord_wp": 0.25537109375,
+          "landlord_adp": -1.3896484375,
+          "peasants_wp": 0.4765625,
+          "peasants_adp": -0.2666015625,
+          "bomb_game_rate": 0.3740234375,
+          "mean_bombs_per_game": 0.433349609375,
+          "one_move_win_rate": 0.9969183359013868,
+          "one_move_win_hits": 647,
+          "one_move_win_opps": 649,
+          "one_move_win_rate_all": 0.9986675549633578
+        },
+        "vs_random_2048g": {
+          "num_games": 2048,
+          "seed": 20269999,
+          "role_avg_wp": 0.990234375,
+          "role_avg_wp_ci95": 0.00424004197938068,
+          "role_avg_adp": 3.2294921875,
+          "role_avg_adp_ci95": 0.12810561344871038,
+          "landlord_wp": 0.9873046875,
+          "landlord_adp": 3.4140625,
+          "peasants_wp": 0.9931640625,
+          "peasants_adp": 3.044921875,
+          "bomb_game_rate": 0.41357421875,
+          "mean_bombs_per_game": 0.51171875,
+          "one_move_win_rate": 0.9976076555023924,
+          "one_move_win_hits": 834,
+          "one_move_win_opps": 836,
+          "one_move_win_rate_all": 0.9990147783251232
+        }
+      },
+      "verification": {
+        "weights_only_true": true,
+        "nan_tensors": 0,
+        "inf_tensors": 0,
+        "prune_logit_max_abs_diff": 0.0,
+        "kv_cache_ieee_fp32_max_abs_diff": 4.172325134277344e-07,
+        "kv_cache_ieee_fp32_mean_abs_diff": 4.700326803827265e-09,
+        "discard_channel_mask_invariance_diff": 0.0,
+        "cpu_smoke": {
+          "num_games": 8,
+          "total_moves": 296,
+          "mean_moves_per_game": 37.0,
+          "mean_ms_per_move": 5.8119734316573455,
+          "p50_ms_per_move": 5.628442857414484,
+          "p95_ms_per_move": 6.662087223958224,
+          "one_move_win_smoke_hits": 3,
+          "one_move_win_smoke_opps": 3,
+          "one_move_win_smoke_rate": 1.0
+        }
+      }
+    },
+    "L3": {
+      "tier_id": "L3",
+      "name_en": "Intermediate",
+      "name_zh": "进阶",
+      "mode": "pure_policy",
+      "inference": {
+        "device_recommended": "cpu",
+        "action_temp": 0.0,
+        "matmul_precision": "high",
+        "amp_dtype": "none"
+      },
+      "artifact": {
+        "filename": "intermediate.pt",
+        "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_difficulty_tiers/export/intermediate.pt",
+        "drive_file_id": "1mjYjOMdxC2v42NO3BdZ4Xtjp0tA3-Uzn",
+        "size_bytes": 7691791,
+        "sha256": "41e87dcb3baf6032bc16e74c744a325be172c0140240edf98c66a2a0241ad407",
+        "md5": "85f2b6df4e15c618f8b27780de5340c4",
+        "kept_keys": [
+          "agent_state_dict",
+          "train_config",
+          "iteration",
+          "total_env_steps",
+          "total_game_steps"
+        ],
+        "relative_path": "intermediate.pt",
+        "canonical_drive_file_id": "1thdVj3_IPnIkGm0i-T_-tEAoqufLdCdb"
+      },
+      "model": {
+        "architecture": "v1.3",
+        "history_dim": 128,
+        "feature_dim": 256,
+        "decoder_layers": 4,
+        "decoder_heads": 4,
+        "state_layers": 3,
+        "action_layers": 2,
+        "fuse_layers": 2,
+        "attention_window": 0,
+        "discard_channel_mask_mode": "none",
+        "agent_params": 1915649,
+        "iteration": 120
+      },
+      "benchmarks": {
+        "vs_base26411_4096g": {
+          "num_games": 4096,
+          "seed": 20269999,
+          "role_avg_wp": 0.46240234375,
+          "role_avg_wp_ci95": 0.009310846654441233,
+          "role_avg_adp": -0.2626953125,
+          "role_avg_adp_ci95": 0.06610446657871995,
+          "landlord_wp": 0.341796875,
+          "landlord_adp": -0.9873046875,
+          "peasants_wp": 0.5830078125,
+          "peasants_adp": 0.4619140625,
+          "bomb_game_rate": 0.419921875,
+          "mean_bombs_per_game": 0.489990234375,
+          "one_move_win_rate": 1.0,
+          "one_move_win_hits": 815,
+          "one_move_win_opps": 815,
+          "one_move_win_rate_all": 1.0
+        },
+        "vs_random_2048g": {
+          "num_games": 2048,
+          "seed": 20269999,
+          "role_avg_wp": 0.990234375,
+          "role_avg_wp_ci95": 0.00424004197938068,
+          "role_avg_adp": 3.30859375,
+          "role_avg_adp_ci95": 0.13209993380145174,
+          "landlord_wp": 0.9833984375,
+          "landlord_adp": 3.37890625,
+          "peasants_wp": 0.9970703125,
+          "peasants_adp": 3.23828125,
+          "bomb_game_rate": 0.4384765625,
+          "mean_bombs_per_game": 0.54736328125,
+          "one_move_win_rate": 0.9987745098039216,
+          "one_move_win_hits": 815,
+          "one_move_win_opps": 816,
+          "one_move_win_rate_all": 0.9995071463775259
+        }
+      },
+      "verification": {
+        "weights_only_true": true,
+        "nan_tensors": 0,
+        "inf_tensors": 0,
+        "prune_logit_max_abs_diff": 0.0,
+        "kv_cache_ieee_fp32_max_abs_diff": 9.5367431640625e-07,
+        "kv_cache_ieee_fp32_mean_abs_diff": 7.009830425988003e-09,
+        "discard_channel_mask_invariance_diff": null,
+        "cpu_smoke": {
+          "num_games": 8,
+          "total_moves": 239,
+          "mean_moves_per_game": 29.875,
+          "mean_ms_per_move": 7.46273535311565,
+          "p50_ms_per_move": 7.348471088334918,
+          "p95_ms_per_move": 8.277397998608649,
+          "one_move_win_smoke_hits": 3,
+          "one_move_win_smoke_opps": 3,
+          "one_move_win_smoke_rate": 1.0
+        }
+      }
+    },
+    "L4": {
+      "tier_id": "L4",
+      "name_en": "Expert (T0)",
+      "name_zh": "高手 (T0)",
+      "mode": "pure_policy",
+      "readonly_reference": true,
+      "inference": {
+        "device_recommended": "cpu",
+        "action_temp": 0.0,
+        "matmul_precision": "high",
+        "amp_dtype": "none"
+      },
+      "artifact": {
+        "filename": "policy.pt",
+        "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_yomi21_release/export/policy.pt",
+        "drive_file_id": "1VF5UhGfWKcfLN2MnWtd7srg7R4QEF3o6",
+        "size_bytes": 29653643,
+        "sha256": "a69d6b1af6c0ff4db87403317b02d6513e701823ea38c41033492b3b24119713",
+        "md5": "eb1d59fa8c9d87c2a9a850c265a64bf3",
+        "kept_keys": [
+          "agent_state_dict",
+          "train_config",
+          "iteration",
+          "total_env_steps",
+          "total_game_steps"
+        ],
+        "relative_path": "policy.pt",
+        "canonical_drive_file_id": "1sCck2Uk_tajf7oS9E5j9GcgTyynzOBna"
+      },
+      "model": {
+        "architecture": "v1.3",
+        "history_dim": 256,
+        "feature_dim": 384,
+        "decoder_layers": 6,
+        "decoder_heads": 8,
+        "state_layers": 4,
+        "action_layers": 2,
+        "fuse_layers": 2,
+        "attention_window": 0,
+        "discard_channel_mask_mode": "none",
+        "agent_params": 7404289,
+        "iteration": 1312
+      },
+      "benchmarks": {
+        "vs_base26411_10240g": {
+          "num_games": 10240,
+          "seed": 20269999,
+          "role_avg_wp": 0.5123,
+          "role_avg_wp_ci95": 0.005,
+          "role_avg_adp": 0.0711,
+          "role_avg_adp_ci95": 0.0435,
+          "landlord_wp": 0.3836,
+          "peasants_wp": 0.641,
+          "bomb_game_rate": 0.422,
+          "cpu_mean_ms_per_move": 14.32
+        }
+      }
+    },
+    "L5": {
+      "tier_id": "L5",
+      "name_en": "Master (T1 Endgame-Exact)",
+      "name_zh": "大师 (T1 残局精确求解)",
+      "mode": "kagami_endgame_exact",
+      "readonly_reference": true,
+      "inference": {
+        "device_recommended": "cpu",
+        "routine": "endgame-exact",
+        "endgame_cards_thresh": 24,
+        "endgame_budget": 16,
+        "endgame_beta": 2.0,
+        "endgame_aggregation": "kl_anchored",
+        "win_reward_weight": 0.5,
+        "endgame_use_critic_fallback": false,
+        "endgame_threads": 4
+      },
+      "artifacts": {
+        "policy": {
+          "filename": "policy.pt",
+          "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_yomi21_release/export/policy.pt",
+          "drive_file_id": "1VF5UhGfWKcfLN2MnWtd7srg7R4QEF3o6",
+          "size_bytes": 29653643,
+          "sha256": "a69d6b1af6c0ff4db87403317b02d6513e701823ea38c41033492b3b24119713",
+          "md5": "eb1d59fa8c9d87c2a9a850c265a64bf3",
+          "relative_path": "policy.pt",
+          "canonical_drive_file_id": "1sCck2Uk_tajf7oS9E5j9GcgTyynzOBna"
+        },
+        "belief": {
+          "filename": "yomi.pt",
+          "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_yomi21_release/export/yomi.pt",
+          "drive_file_id": "1o96W_4LB1MihdOp8zp5PEjiM0myPEgD2",
+          "size_bytes": 19771608,
+          "sha256": "99bc90e7bf928772f0a3a6cfcc2dabb663e3d0e1937a28b41b76c2fd9863bb43",
+          "md5": "f25dad4f093087fa8b3c12444f47dbfa",
+          "relative_path": "yomi.pt",
+          "canonical_drive_file_id": "1m_rRJR1uSc8_2Sg9QmkoZP7JGKJQEXlw"
+        }
+      },
+      "benchmarks": {
+        "vs_base26411_4096g": {
+          "num_games": 4096,
+          "seed": 20269999,
+          "role_avg_wp": 0.5142,
+          "role_avg_wp_ci95": 0.0079,
+          "role_avg_adp": 0.0698,
+          "role_avg_adp_ci95": 0.0575,
+          "landlord_wp": 0.3867,
+          "peasants_wp": 0.6416,
+          "bomb_game_rate": 0.411,
+          "cpu_amortized_ms_per_move": 14.18
+        }
+      }
+    },
+    "L6": {
+      "tier_id": "L6",
+      "name_en": "Grandmaster (T3 Hybrid Search)",
+      "name_zh": "宗师 (T3 旗舰混合搜索)",
+      "mode": "kagami_hybrid",
+      "readonly_reference": true,
+      "inference": {
+        "device_recommended": "cuda:0",
+        "routine": "hybrid",
+        "hybrid_midgame_routine": "rollout-crn",
+        "search_budget": 16,
+        "max_actions": 4,
+        "trigger_top1_thresh": 0.65,
+        "greedy_q": true,
+        "endgame_cards_thresh": 22,
+        "endgame_budget": 16,
+        "endgame_beta": 2.0,
+        "endgame_aggregation": "kl_anchored",
+        "win_reward_weight": 0.5,
+        "endgame_use_critic_fallback": false,
+        "endgame_threads": 8
+      },
+      "artifacts": {
+        "policy": {
+          "filename": "policy.pt",
+          "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_yomi21_release/export/policy.pt",
+          "drive_file_id": "1VF5UhGfWKcfLN2MnWtd7srg7R4QEF3o6",
+          "size_bytes": 29653643,
+          "sha256": "a69d6b1af6c0ff4db87403317b02d6513e701823ea38c41033492b3b24119713",
+          "md5": "eb1d59fa8c9d87c2a9a850c265a64bf3",
+          "relative_path": "policy.pt",
+          "canonical_drive_file_id": "1sCck2Uk_tajf7oS9E5j9GcgTyynzOBna"
+        },
+        "belief": {
+          "filename": "yomi.pt",
+          "local_path": "/home/ubuntu/doudizhu/runs/compshare_4x4090_p2b_yomi21_release/export/yomi.pt",
+          "drive_file_id": "1o96W_4LB1MihdOp8zp5PEjiM0myPEgD2",
+          "size_bytes": 19771608,
+          "sha256": "99bc90e7bf928772f0a3a6cfcc2dabb663e3d0e1937a28b41b76c2fd9863bb43",
+          "md5": "f25dad4f093087fa8b3c12444f47dbfa",
+          "relative_path": "yomi.pt",
+          "canonical_drive_file_id": "1m_rRJR1uSc8_2Sg9QmkoZP7JGKJQEXlw"
+        }
+      },
+      "benchmarks": {
+        "vs_base26411_4096g": {
+          "num_games": 4096,
+          "seed": 20269999,
+          "role_avg_wp": 0.5139,
+          "role_avg_wp_ci95": 0.0083,
+          "role_avg_adp": 0.1182,
+          "role_avg_adp_ci95": 0.063,
+          "landlord_wp": 0.3765,
+          "peasants_wp": 0.6514,
+          "bomb_game_rate": 0.419,
+          "gpu_amortized_ms_per_move": 71.7
+        }
+      }
+    }
+  },
+  "layout": "all_in_one_single_folder",
+  "docs": {
+    "compshare_4x4090_p2b_difficulty_tiers_report.md": {
+      "relative_path": "docs/compshare_4x4090_p2b_difficulty_tiers_report.md",
+      "drive_file_id": "1RHqY71Dtj0QdYP5mF36Ow6R7vq0YLMYc",
+      "canonical_source_drive_file_id": "1KPnY6PIwhjaGm1J9KfBqbl6RODrtnXsT"
+    },
+    "compshare_4x4090_p2b_release_yomi21_report.md": {
+      "relative_path": "docs/compshare_4x4090_p2b_release_yomi21_report.md",
+      "drive_file_id": "1AxhDpbI8xBLDFCmRL4701zH89nfHrNgh",
+      "canonical_source_drive_file_id": "13TO-0zYJfUGo1DjUIzJxK4EdI_wfbF7W"
+    }
+  }
+}

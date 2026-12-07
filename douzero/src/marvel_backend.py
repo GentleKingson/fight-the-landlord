@@ -5,6 +5,7 @@ observation tensors are guessed from weight shapes. MARVEL_ROOT must point to
 the pinned source installed by scripts/setup-marvel.sh or Dockerfile.marvel.
 """
 from collections import Counter
+from dataclasses import asdict
 import hashlib
 import os
 from pathlib import Path
@@ -44,6 +45,30 @@ def build_infoset_string(data):
     return "|".join(segments)
 
 
+def validate_model_config(checkpoint, cfg, agent):
+    """Reject inference fields dropped by an incompatible upstream checkout.
+
+    The two tier controls were absent in legacy checkpoints; upstream defaults
+    (global attention, no discard mask) remain valid for those checkpoints.
+    """
+    raw = checkpoint["train_config"]["model"]
+    effective = asdict(cfg.model)
+    legacy_optional = {"attention_window", "discard_channel_mask_mode"}
+    missing = effective.keys() - raw.keys() - legacy_optional
+    if missing:
+        raise ValueError(f"Missing required model configuration fields: {sorted(missing)}")
+    for key, value in raw.items():
+        if key not in effective or effective[key] != value:
+            raise ValueError(f"model.{key} missing, ignored or inconsistent: {value!r}")
+    for key, default in (("attention_window", 0), ("discard_channel_mask_mode", "none")):
+        expected = raw.get(key, default)
+        if effective.get(key) != expected or getattr(agent, key, None) != expected:
+            raise ValueError(f"model.{key} not applied by upstream: expected {expected!r}")
+    if asdict(agent.model_cfg) != effective:
+        raise ValueError("Agent model configuration differs from deserialized configuration")
+    return effective
+
+
 class MarvelBackend:
     def __init__(self, model_dir):
         root = Path(os.environ.get("MARVEL_ROOT", Path(__file__).resolve().parents[1] / "vendor" / "doudizhu"))
@@ -71,18 +96,22 @@ class MarvelBackend:
                 if cfg is None or cfg.game_name != "doudizhu" or cfg.model.architecture != "v1.3":
                     raise ValueError(f"Unsupported checkpoint configuration: {path.name}")
                 agent = Agent(cfg)
+                effective = validate_model_config(checkpoint, cfg, agent)
                 agent.load_state_dict(checkpoint["agent_state_dict"], strict=True)
                 agent.eval().requires_grad_(False)
                 model = MarvelModel(_agent=agent, _game=cfg.game, _device=torch.device("cpu"))
                 engine = DoudizhuInferenceEngine(
                     policy_model=model, game=cfg.game,
                     cfg=DoudizhuInferenceEngineConfig(action_temp=0.0))
-                policies[digest] = (engine, model, cfg.game, checkpoint.get("iteration"))
-            engine, model, game, iteration = policies[digest]
+                policies[digest] = (engine, model, cfg.game, checkpoint.get("iteration"),
+                                    effective, sum(p.numel() for p in agent.parameters()))
+            engine, model, game, iteration, effective, parameters = policies[digest]
             self.engines[role] = engine
             role_models[role] = (model, game)
             self.metadata[role] = {"file": path.name, "sha256": digest,
-                                   "architecture": "v1.3", "iteration": iteration}
+                                   "architecture": "v1.3", "iteration": iteration,
+                                   "model_config": effective, "game_name": "doudizhu",
+                                   "action_temp": 0.0, "parameters": parameters}
 
         yomi_path = Path(model_dir) / "yomi.pt"
         self.metadata["yomi"] = {"file": yomi_path.name, "loaded": False}

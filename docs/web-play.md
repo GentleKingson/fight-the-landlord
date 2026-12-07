@@ -140,7 +140,7 @@ Vite 将它们输出为 `dist/assets/` 下带内容哈希的 MP3 文件，由 Go
 上传文件不是 DouZero LSTM 权重，而是
 [GentleKingson/doudizhu](https://github.com/GentleKingson/doudizhu)
 的 MARVEL / VRPO `v1.3` checkpoint：history_dim=128、feature_dim=256、4 层 decoder。
-适配器固定使用训练仓库版本 `acdcf199cf422e2b683cb22142b8e7cb33b14460`，
+适配器固定使用训练仓库版本 `81218773c12d5de4fd27d14309831c766429c6d4`，
 调用原始 `Agent`、nanopokerlib 观测编码和 Kagami direct-policy 解码。
 两个角色权重直接使用原训练仓库的编码与模型加载。
 

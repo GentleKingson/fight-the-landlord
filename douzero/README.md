@@ -11,7 +11,7 @@ bash scripts/setup-marvel.sh
 douzero/.venv/bin/python douzero/server.py
 ```
 
-安装脚本从 `pyproject.toml` 和 `uv.lock` 安装 CPU 依赖，并编译固定提交的 nanopokerlib；需要 Git、C++ 编译器和 make。模型由部署者提供，放入 `douzero/models/landlord.pt` 与 `douzero/models/farmers.pt`。来源为 [GentleKingson/doudizhu](https://github.com/GentleKingson/doudizhu)，固定提交为 `762535bf16cebc7872482980853c9e58bee55ef4`。
+安装脚本从 `pyproject.toml` 和 `uv.lock` 安装 CPU 依赖，并编译固定提交的 nanopokerlib；需要 Git、C++ 编译器和 make。模型由部署者提供，放入 `douzero/models/landlord.pt` 与 `douzero/models/farmers.pt`。来源为 [GentleKingson/doudizhu](https://github.com/GentleKingson/doudizhu)，固定提交为 `81218773c12d5de4fd27d14309831c766429c6d4`。
 
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
@@ -59,3 +59,25 @@ MARVEL_INTEGRATION=1 douzero/.venv/bin/python -m unittest discover -s douzero/te
 ```
 
 规则与 HTTP 测试无需权重；真实完整牌局测试缺省跳过，保留为模型部署验收入口。
+
+### 分级黄金基线验收（不切换生产策略）
+
+统一发行包来自 [release_6tier_all_in_one](https://drive.google.com/drive/folders/1I0wrHljbX1U6HZDN955Hl19FgfDCd5Hc)。
+将原始 `beginner.pt`、`casual.pt`、`intermediate.pt`、`policy.pt`、`yomi.pt` 放在
+`douzero/models/`，或设置 `MARVEL_BUNDLE`。这些 `.pt` 本身是 PyTorch ZIP 文件，不要解压。
+发行清单原件保存在 `tests/tiers_manifest.json`，SHA-256 为
+`4c77f7894f03e0ea7adac6978af4c0dee4a1d7b0692c6467709a1df9d8a45ba0`。
+
+```bash
+bash scripts/setup-marvel.sh
+uv sync --project douzero --locked --inexact --group build
+MARVEL_INTEGRATION=1 douzero/.venv/bin/python -m unittest discover -s douzero/tests -p 'test_marvel_tiers.py' -v
+PYTHONPATH=douzero/vendor/doudizhu OMP_NUM_THREADS=2 douzero/.venv/bin/pytest -q douzero/vendor/doudizhu/marvel/tests/test_difficulty_tiers_route_b_plus.py -k 'not distill_2iter'
+```
+
+回归复用上游模型、编码器、遮罩、局部因果注意力和 KVCache；不执行训练。
+逐档校验 SHA-256、严格权重加载、清单配置及参数量、完整牌局合法动作、真实权重缓存等价性。
+分级回归中的 Yomi 仅验收严格加载；现有生产 Yomi 残局搜索保持不变。上游旧 teacher 原件缺失时对应溯源测试会跳过，不能据此声称通过。
+生产仍使用 `landlord.pt` / `farmers.pt` 和原角色路由、`action_temp=0.0`，无难度 UI 或搜索参数变更。
+`/health.models` 增补 `model_config` 和 `parameters`，配置被忽略或 Agent 未采用配置时启动失败。
+旧权重缺少新增控制字段时沿用上游默认值 `attention_window=0`、`discard_channel_mask_mode=none`。

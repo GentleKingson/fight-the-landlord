@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["ruff>=0.15,<0.16"]
+dev = ["ruff>=0.15,<0.16", "pytest>=8,<10"]
 build = ["setuptools>=64", "wheel", "cmake>=3.26"]
 
 [tool.uv.sources]

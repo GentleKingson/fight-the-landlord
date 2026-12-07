@@ -201,6 +201,9 @@ class RealCheckpointTests(unittest.TestCase):
         # Public history, rather than untrusted request counts, determines the boundary.
         self.assertFalse(search.should_trigger(infoset + "|L-3456789TJQKA2|P1-3456789TJQKA2|P2-345"))
         self.assertTrue(search.should_trigger(infoset + "|L-3456789TJQKA2|P1-3456789TJQKA2|P2-3456"))
+        self.check_complete_game(model)
+
+    def check_complete_game(self, model):
         cards, data = opening()
         hands = [sorted(cards[:20]), sorted(cards[20:37]), sorted(cards[37:])]
         history, played, last, last_seat = [], [[], [], []], [], 0
