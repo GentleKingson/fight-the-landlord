@@ -14,7 +14,7 @@ func TestRoomManager_GetRoomList(t *testing.T) {
 	t.Parallel()
 
 	// Initialize RoomManager with nil server (ok for this test)
-	rm := NewRoomManager(nil, config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 
 	// Manually add a suitable room
 	room := &Room{

@@ -7,7 +7,7 @@
 
 基于 Go 语言实现的斗地主游戏，支持联网对战、断线重连、智能机器人等功能。
 
-单实例服务支持 Redis 权威快照与重启续局。部署条件、故障策略和备份恢复步骤见[重启恢复说明](docs/restart-recovery.md)。
+单实例默认使用 SQLite WAL 保存身份、战绩与牌局快照，支持重启续局。见[部署与备份](docs/web-play.md#默认存储与备份)和[重启恢复说明](docs/restart-recovery.md)。
 
 [![Docker Image Size](https://img.shields.io/docker/image-size/palemoky/fight-the-landlord/latest)](https://hub.docker.com/r/palemoky/fight-the-landlord)
 [![Test](https://github.com/palemoky/fight-the-landlord/actions/workflows/test.yml/badge.svg)](https://github.com/palemoky/fight-the-landlord/actions/workflows/test.yml)
@@ -66,8 +66,7 @@ setup 不执行测试，也不安装 Git hooks，不复制 Docker 专用的 `.en
 也可设置项目环境变量 `ORB_SETUP_INFERENCE=1`，让新 orb 在 setup 时安装完整推理环境；
 该变量默认 `0`，仅接受 `0` 或 `1`，不控制游戏运行时是否启用 AI。
 
-`.agents/resume` 在启动和唤醒时确保受监管的本地 Redis 可用；Redis 仅监听回环地址，
-关闭磁盘持久化，仅供开发使用。可用 `amp orb services ensure` 手动恢复服务。
+开发环境使用本地 SQLite，首次启动游戏服务时自动建库。
 网页和 Go 服务仍按[网页部署指南](docs/web-play.md)按需启动，不在每个 orb 自动运行。
 模型权重不会自动下载，真实推理仍需自行提供 `douzero/models/landlord.pt` 和 `farmers.pt`。
 生命周期脚本合入项目默认分支后，后续新 orb 才会使用这套配置。

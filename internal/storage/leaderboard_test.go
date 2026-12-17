@@ -6,15 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
 	"github.com/stretchr/testify/assert"
 )
-
-func newTestLeaderboardManager(t *testing.T) (*LeaderboardManager, *miniredis.Miniredis) {
-	t.Helper()
-	store, mr := newTestRedisStore(t)
-	return NewLeaderboardManager(store.client), mr
-}
 
 func testResult(game, player string, landlord bool, delta int) GameResult {
 	return GameResult{GameID: game, PlayerID: player, PlayerName: player, IsLandlord: landlord,
@@ -24,8 +17,7 @@ func testResult(game, player string, landlord bool, delta int) GameResult {
 func TestLeaderboard_RecordGameResult_NewPlayer(t *testing.T) {
 	t.Parallel()
 
-	lm, mr := newTestLeaderboardManager(t)
-	defer mr.Close()
+	lm := newTestStore(t)
 	ctx := context.Background()
 
 	// Record result for new player
@@ -48,8 +40,7 @@ func TestLeaderboard_RecordGameResult_NewPlayer(t *testing.T) {
 func TestLeaderboard_RecordGameResult_Update(t *testing.T) {
 	t.Parallel()
 
-	lm, mr := newTestLeaderboardManager(t)
-	defer mr.Close()
+	lm := newTestStore(t)
 	ctx := context.Background()
 
 	// Initial record (Farmer Win) -> Score 15
@@ -73,8 +64,7 @@ func TestLeaderboard_RecordGameResult_Update(t *testing.T) {
 func TestLeaderboard_StreakWithoutScoreBonus(t *testing.T) {
 	t.Parallel()
 
-	lm, mr := newTestLeaderboardManager(t)
-	defer mr.Close()
+	lm := newTestStore(t)
 	ctx := context.Background()
 
 	for i := 0; i < 3; i++ {
@@ -91,8 +81,7 @@ func TestLeaderboard_StreakWithoutScoreBonus(t *testing.T) {
 func TestLeaderboard_GetLeaderboard(t *testing.T) {
 	t.Parallel()
 
-	lm, mr := newTestLeaderboardManager(t)
-	defer mr.Close()
+	lm := newTestStore(t)
 	ctx := context.Background()
 
 	// Create p1: Score 30 (present in total/daily/weekly)
@@ -153,8 +142,7 @@ func TestLeaderboard_GetLeaderboard(t *testing.T) {
 func TestLeaderboard_GetPlayerRank(t *testing.T) {
 	t.Parallel()
 
-	lm, mr := newTestLeaderboardManager(t)
-	defer mr.Close()
+	lm := newTestStore(t)
 	ctx := context.Background()
 
 	err := lm.RecordGameResultOnce(ctx, testResult("first", "p1", true, 30))
@@ -173,5 +161,4 @@ func TestLeaderboard_GetPlayerRank(t *testing.T) {
 	_, err = lm.GetPlayerRank(ctx, "p3")
 	assert.NoError(t, err) // Returns -1, nil if not exists (based on implementation)
 	// Wait, let's verify GetPlayerRank implementation returns -1 or error for nil
-	// Implementation: if err == redis.Nil return -1, nil.
 }

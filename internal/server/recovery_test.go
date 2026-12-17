@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	"github.com/palemoky/fight-the-landlord/internal/config"
@@ -18,16 +16,15 @@ import (
 )
 
 func TestSnapshotCleanupWaitsForSessionAndHandlesMissingOfflineCheckpoint(t *testing.T) {
-	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer rdb.Close()
-	store := storage.NewRedisStore(rdb)
+	store, err := storage.OpenSQLite(t.Context(), testutil.NewSQLite(t).Path)
+	require.NoError(t, err)
+	defer store.Close()
 	r := room.NewMockRoom("123456", nil)
 	for i, id := range []string{"p1", "p2", "p3"} {
 		r.Players[id] = &room.RoomPlayer{Client: testutil.NewSimpleClient(id, id), Seat: i}
 		r.PlayerOrder = append(r.PlayerOrder, id)
 	}
-	gs := session.NewGameSession(r, storage.NewLeaderboardManager(rdb), config.GameConfig{OfflineRoomRetention: 1})
+	gs := session.NewGameSession(r, store, config.GameConfig{OfflineRoomRetention: 1})
 	defer gs.Suspend()
 	gs.Start()
 	gs.Suspend()
@@ -42,7 +39,7 @@ func TestSnapshotCleanupWaitsForSessionAndHandlesMissingOfflineCheckpoint(t *tes
 	record.Revision++
 	require.NoError(t, store.SaveGame(context.Background(), record))
 	h := handler.NewHandler(handler.HandlerDeps{})
-	s := &Server{redisStore: store, handler: h}
+	s := &Server{store: store, handler: h}
 	h.SetGameSession(r.Code, gs)
 	require.NoError(t, s.cleanPersistedGames(context.Background()))
 	got, err := store.LoadGame(context.Background(), record.ID)

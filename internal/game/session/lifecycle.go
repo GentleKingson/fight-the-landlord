@@ -118,6 +118,12 @@ func (gs *GameSession) redeal() {
 	gs.startBiddingRound()
 }
 
+func sortByRankDesc(cards []card.Card) {
+	slices.SortFunc(cards, func(a, b card.Card) int {
+		return cmp.Compare(b.Rank, a.Rank)
+	})
+}
+
 // deal 发牌
 func (gs *GameSession) deal() {
 	// 每人发 17 张
@@ -133,9 +139,7 @@ func (gs *GameSession) deal() {
 
 	// 排序手牌
 	for _, p := range gs.players {
-		slices.SortFunc(p.Hand, func(a, b card.Card) int {
-			return cmp.Compare(b.Rank, a.Rank)
-		})
+		sortByRankDesc(p.Hand)
 	}
 
 	// 发送手牌给各玩家（先不显示底牌）

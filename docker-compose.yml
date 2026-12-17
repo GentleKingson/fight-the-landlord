@@ -1,6 +1,6 @@
 services:
   server:
-    image: ${SERVER_IMAGE:-palemoky/fight-the-landlord:latest}
+    image: ${SERVER_IMAGE:-fight-the-landlord-game:sqlite}
     build:
       context: .
       dockerfile: Dockerfile
@@ -8,13 +8,11 @@ services:
     ports:
       - "${SERVER_PORT:-1780}:1780"
     environment:
-      REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
-      REDIS_DB: "${REDIS_DB:-0}"
+      SQLITE_PATH: /app/data/game.sqlite
       BOT_ENABLED: "${BOT_ENABLED:-true}"
       DOUZERO_ENABLED: "${DOUZERO_ENABLED:-true}"
       DOUZERO_URL: http://ai:2021
-      NO_PROXY: localhost,127.0.0.1,ai,redis
+      NO_PROXY: localhost,127.0.0.1,ai
       COLLECT_TRAINING_DATA: "${COLLECT_TRAINING_DATA:-true}"
       TRAINING_DATA_DIR: /app/data/games
       SECURITY_ALLOWED_ORIGINS: "${SECURITY_ALLOWED_ORIGINS:-}"
@@ -25,10 +23,9 @@ services:
       GAME_OFFLINE_ROOM_RETENTION: "${GAME_OFFLINE_ROOM_RETENTION:-600}"
       GAME_RESULT_RETENTION: "${GAME_RESULT_RETENTION:-120}"
     volumes:
+      - sqlite-data:/app/data
       - training-data:/app/data/games
     depends_on:
-      redis:
-        condition: service_healthy
       ai:
         condition: service_healthy
     stop_grace_period: ${GAME_SHUTDOWN_TIMEOUT:-30}m
@@ -45,19 +42,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-  redis:
-    image: redis:8-alpine
-    restart: unless-stopped
-    environment:
-      REDISCLI_AUTH: "${REDIS_PASSWORD:-}"
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--requirepass", "${REDIS_PASSWORD:-}"]
-    volumes:
-      - redis-web:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
 volumes:
   training-data:
-  redis-web:
+  sqlite-data:

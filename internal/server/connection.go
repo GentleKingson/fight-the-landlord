@@ -107,7 +107,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	upgrade := upgrader
 	upgrade.CheckOrigin = s.originChecker.Check
 
-	// 在创建持久身份前先校验合法 WebSocket 升级请求，防止普通 HTTP 请求污染 Redis
+	// 在创建持久身份前先校验合法 WebSocket 升级请求，防止普通 HTTP 请求污染 SQLite
 	if gorillaHandled, valid := hasValidWebSocketHeaders(w, r); !valid {
 		if gorillaHandled {
 			_, _ = upgrade.Upgrade(w, r, nil)
@@ -138,7 +138,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if created && identity != nil {
 			cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			_ = s.redisStore.DeleteIdentity(cleanupCtx, identity.ID)
+			_ = s.store.DeleteIdentity(cleanupCtx, identity.ID)
 			cancel()
 		}
 		log.Printf("WebSocket 升级失败: %v", err)
@@ -154,7 +154,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	s.sessionManager.EnsureSession(client.ID, client.Name)
 	s.RestoreClient(client.ID, client, func() {
 		client.SendMessage(codec.MustNewMessage(protocol.MsgConnected, protocol.ConnectedPayload{
-			PlayerID: client.ID, PlayerName: client.Name,
+			PlayerID: client.ID, PlayerName: client.Name, DefaultTier: s.matcher.DefaultTier(),
 		}))
 		s.handler.RestoreConnection(client, client.ID)
 	})

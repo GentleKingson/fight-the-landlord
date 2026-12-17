@@ -104,6 +104,12 @@ export function decodeMessage(input: ProtoReader | Uint8Array, length?: number):
   return out;
 }
 
+export interface CardInfo {
+  suit: number;
+  rank: number;
+  color: number;
+}
+
 export function encodeCardInfo(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wI64(w, 8, msg.suit);
   wI64(w, 16, msg.rank);
@@ -129,6 +135,17 @@ export function decodeCardInfo(input: ProtoReader | Uint8Array, length?: number)
     }
   }
   return out;
+}
+
+export interface PlayerInfo {
+  id: string;
+  name: string;
+  seat: number;
+  ready: boolean;
+  is_landlord: boolean;
+  cards_count: number;
+  online: boolean;
+  is_bot?: boolean;
 }
 
 export function encodePlayerInfo(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -173,6 +190,12 @@ export function decodePlayerInfo(input: ProtoReader | Uint8Array, length?: numbe
   return out;
 }
 
+export interface PlayerHand {
+  player_id: string;
+  player_name: string;
+  cards: CardInfo[];
+}
+
 export function encodePlayerHand(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.player_id);
   wStr(w, 18, msg.player_name);
@@ -198,6 +221,13 @@ export function decodePlayerHand(input: ProtoReader | Uint8Array, length?: numbe
     }
   }
   return out;
+}
+
+export interface PlayerScore {
+  player_id: string;
+  player_name: string;
+  is_landlord: boolean;
+  score: number;
 }
 
 export function encodePlayerScore(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -228,6 +258,15 @@ export function decodePlayerScore(input: ProtoReader | Uint8Array, length?: numb
     }
   }
   return out;
+}
+
+export interface PublicPlay {
+  type: 'play' | 'pass';
+  player_id: string;
+  player_name: string;
+  cards: CardInfo[];
+  hand_type: string;
+  new_trick: boolean;
 }
 
 export function encodePublicPlay(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -266,6 +305,14 @@ export function decodePublicPlay(input: ProtoReader | Uint8Array, length?: numbe
   return out;
 }
 
+export interface PublicBid {
+  player_id: string;
+  player_name: string;
+  bid: boolean;
+  is_grab: boolean;
+  multiplier: number;
+}
+
 export function encodePublicBid(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.player_id);
   wStr(w, 18, msg.player_name);
@@ -297,6 +344,33 @@ export function decodePublicBid(input: ProtoReader | Uint8Array, length?: number
     }
   }
   return out;
+}
+
+export interface GameStateDto {
+  base_score: number;
+  bid_history?: PublicBid[];
+  last_action_token?: string;
+  game_id?: string;
+  state_version?: number;
+  turn_token?: string;
+  multiplier?: number;
+  public_plays?: PublicPlay[];
+  turn_deadline?: number;
+  turn_paused?: boolean;
+  last_hand_type?: string;
+  deal_id?: string;
+  deal_start_at?: number;
+  deal_end_at?: number;
+  server_time?: number;
+  phase: string;
+  players: PlayerInfo[];
+  hand: CardInfo[];
+  bottom_cards: CardInfo[];
+  current_turn: string;
+  last_played: CardInfo[];
+  last_player_id: string;
+  must_play: boolean;
+  can_beat: boolean;
 }
 
 export function encodeGameStateDTO(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -389,6 +463,15 @@ export function decodeGameStateDTO(input: ProtoReader | Uint8Array, length?: num
   return out;
 }
 
+export interface LeaderboardEntry {
+  rank: number;
+  player_id: string;
+  player_name: string;
+  score: number;
+  wins: number;
+  win_rate: number;
+}
+
 export function encodeLeaderboardEntry(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wI64(w, 8, msg.rank);
   wStr(w, 18, msg.player_id);
@@ -425,6 +508,12 @@ export function decodeLeaderboardEntry(input: ProtoReader | Uint8Array, length?:
   return out;
 }
 
+export interface RoomListItem {
+  room_code: string;
+  player_count: number;
+  max_players: number;
+}
+
 export function encodeRoomListItem(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.room_code);
   wI64(w, 16, msg.player_count);
@@ -452,6 +541,10 @@ export function decodeRoomListItem(input: ProtoReader | Uint8Array, length?: num
   return out;
 }
 
+export interface PingPayload {
+  timestamp: number;
+}
+
 export function encodePingPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wI64(w, 8, msg.timestamp);
   return w;
@@ -473,6 +566,35 @@ export function decodePingPayload(input: ProtoReader | Uint8Array, length?: numb
   return out;
 }
 
+export interface PracticeMatchPayload {
+  tier: string;
+}
+
+export function encodePracticeMatchPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
+  wStr(w, 10, msg.tier);
+  return w;
+}
+
+export function decodePracticeMatchPayload(input: ProtoReader | Uint8Array, length?: number): MsgRecord {
+  const r = toReader(input);
+  const end = length === undefined ? r.len : r.pos + length;
+  const out: MsgRecord = {
+    tier: '',
+  };
+  while (r.pos < end) {
+    const tag = r.uint32();
+    switch (tag) {
+      case 10: out.tier = r.string(); break;
+      default: r.skipType(tag & 7); break;
+    }
+  }
+  return out;
+}
+
+export interface JoinRoomPayload {
+  room_code: string;
+}
+
 export function encodeJoinRoomPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.room_code);
   return w;
@@ -492,6 +614,11 @@ export function decodeJoinRoomPayload(input: ProtoReader | Uint8Array, length?: 
     }
   }
   return out;
+}
+
+export interface BidPayload {
+  bid_token: string;
+  bid: boolean;
 }
 
 export function encodeBidPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -518,6 +645,11 @@ export function decodeBidPayload(input: ProtoReader | Uint8Array, length?: numbe
   return out;
 }
 
+export interface PlayCardsPayload {
+  turn_token: string;
+  cards: CardInfo[];
+}
+
 export function encodePlayCardsPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 18, msg.turn_token);
   wRepMsg(w, 10, msg.cards, encodeCardInfo);
@@ -540,6 +672,12 @@ export function decodePlayCardsPayload(input: ProtoReader | Uint8Array, length?:
     }
   }
   return out;
+}
+
+export interface GetLeaderboardPayload {
+  type: string;
+  offset: number;
+  limit: number;
 }
 
 export function encodeGetLeaderboardPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -569,9 +707,16 @@ export function decodeGetLeaderboardPayload(input: ProtoReader | Uint8Array, len
   return out;
 }
 
+export interface ConnectedPayload {
+  player_id: string;
+  player_name: string;
+  default_tier?: string;
+}
+
 export function encodeConnectedPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.player_id);
   wStr(w, 18, msg.player_name);
+  wStr(w, 34, msg.default_tier);
   return w;
 }
 
@@ -581,16 +726,26 @@ export function decodeConnectedPayload(input: ProtoReader | Uint8Array, length?:
   const out: MsgRecord = {
     player_id: '',
     player_name: '',
+    default_tier: '',
   };
   while (r.pos < end) {
     const tag = r.uint32();
     switch (tag) {
       case 10: out.player_id = r.string(); break;
       case 18: out.player_name = r.string(); break;
+      case 34: out.default_tier = r.string(); break;
       default: r.skipType(tag & 7); break;
     }
   }
   return out;
+}
+
+export interface ReconnectedPayload {
+  player_id: string;
+  player_name: string;
+  room_code?: string;
+  game_state?: GameStateDto;
+  practice_tier?: string;
 }
 
 export function encodeReconnectedPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -598,6 +753,7 @@ export function encodeReconnectedPayload(msg: MsgRecord, w: ProtoWriter = Writer
   wStr(w, 18, msg.player_name);
   wStr(w, 26, msg.room_code);
   wMsg(w, 34, msg.game_state, encodeGameStateDTO);
+  wStr(w, 42, msg.practice_tier);
   return w;
 }
 
@@ -609,6 +765,7 @@ export function decodeReconnectedPayload(input: ProtoReader | Uint8Array, length
     player_name: '',
     room_code: '',
     game_state: null as Record<string, unknown> | null,
+    practice_tier: '',
   };
   while (r.pos < end) {
     const tag = r.uint32();
@@ -617,10 +774,16 @@ export function decodeReconnectedPayload(input: ProtoReader | Uint8Array, length
       case 18: out.player_name = r.string(); break;
       case 26: out.room_code = r.string(); break;
       case 34: out.game_state = decodeGameStateDTO(r, r.uint32()); break;
+      case 42: out.practice_tier = r.string(); break;
       default: r.skipType(tag & 7); break;
     }
   }
   return out;
+}
+
+export interface PongPayload {
+  client_timestamp: number;
+  server_timestamp: number;
 }
 
 export function encodePongPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -645,6 +808,12 @@ export function decodePongPayload(input: ProtoReader | Uint8Array, length?: numb
     }
   }
   return out;
+}
+
+export interface PlayerOfflinePayload {
+  player_id: string;
+  player_name: string;
+  timeout: number;
 }
 
 export function encodePlayerOfflinePayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -674,6 +843,11 @@ export function decodePlayerOfflinePayload(input: ProtoReader | Uint8Array, leng
   return out;
 }
 
+export interface PlayerOnlinePayload {
+  player_id: string;
+  player_name: string;
+}
+
 export function encodePlayerOnlinePayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.player_id);
   wStr(w, 18, msg.player_name);
@@ -698,6 +872,10 @@ export function decodePlayerOnlinePayload(input: ProtoReader | Uint8Array, lengt
   return out;
 }
 
+export interface OnlineCountPayload {
+  count: number;
+}
+
 export function encodeOnlineCountPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wI64(w, 8, msg.count);
   return w;
@@ -717,6 +895,10 @@ export function decodeOnlineCountPayload(input: ProtoReader | Uint8Array, length
     }
   }
   return out;
+}
+
+export interface MaintenanceStatusPayload {
+  maintenance: boolean;
 }
 
 export function encodeMaintenanceStatusPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -740,6 +922,10 @@ export function decodeMaintenanceStatusPayload(input: ProtoReader | Uint8Array, 
   return out;
 }
 
+export interface MaintenancePayload {
+  maintenance: boolean;
+}
+
 export function encodeMaintenancePayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wBool(w, 8, msg.maintenance);
   return w;
@@ -759,6 +945,12 @@ export function decodeMaintenancePayload(input: ProtoReader | Uint8Array, length
     }
   }
   return out;
+}
+
+export interface ErrorPayload {
+  code: number;
+  message: string;
+  request_type?: import('./types').MessageType;
 }
 
 export function encodeErrorPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -786,6 +978,23 @@ export function decodeErrorPayload(input: ProtoReader | Uint8Array, length?: num
     }
   }
   return out;
+}
+
+export interface StatsResultPayload {
+  player_id: string;
+  player_name: string;
+  total_games: number;
+  wins: number;
+  losses: number;
+  win_rate: number;
+  landlord_games: number;
+  landlord_wins: number;
+  farmer_games: number;
+  farmer_wins: number;
+  score: number;
+  rank: number;
+  current_streak: number;
+  max_win_streak: number;
 }
 
 export function encodeStatsResultPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -848,6 +1057,11 @@ export function decodeStatsResultPayload(input: ProtoReader | Uint8Array, length
   return out;
 }
 
+export interface LeaderboardResultPayload {
+  type: string;
+  entries: LeaderboardEntry[];
+}
+
 export function encodeLeaderboardResultPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.type);
   wRepMsg(w, 18, msg.entries, encodeLeaderboardEntry);
@@ -872,6 +1086,10 @@ export function decodeLeaderboardResultPayload(input: ProtoReader | Uint8Array, 
   return out;
 }
 
+export interface RoomListResultPayload {
+  rooms: RoomListItem[];
+}
+
 export function encodeRoomListResultPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wRepMsg(w, 10, msg.rooms, encodeRoomListItem);
   return w;
@@ -891,6 +1109,12 @@ export function decodeRoomListResultPayload(input: ProtoReader | Uint8Array, len
     }
   }
   return out;
+}
+
+export interface RoomCreatedPayload {
+  room_code: string;
+  player: PlayerInfo;
+  owner_id?: string;
 }
 
 export function encodeRoomCreatedPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -918,6 +1142,13 @@ export function decodeRoomCreatedPayload(input: ProtoReader | Uint8Array, length
     }
   }
   return out;
+}
+
+export interface RoomJoinedPayload {
+  room_code: string;
+  player: PlayerInfo;
+  players: PlayerInfo[];
+  owner_id?: string;
 }
 
 export function encodeRoomJoinedPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -950,6 +1181,10 @@ export function decodeRoomJoinedPayload(input: ProtoReader | Uint8Array, length?
   return out;
 }
 
+export interface PlayerJoinedPayload {
+  player: PlayerInfo;
+}
+
 export function encodePlayerJoinedPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wMsg(w, 10, msg.player, encodePlayerInfo);
   return w;
@@ -969,6 +1204,12 @@ export function decodePlayerJoinedPayload(input: ProtoReader | Uint8Array, lengt
     }
   }
   return out;
+}
+
+export interface PlayerLeftPayload {
+  player_id: string;
+  player_name: string;
+  owner_id?: string;
 }
 
 export function encodePlayerLeftPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -998,6 +1239,11 @@ export function decodePlayerLeftPayload(input: ProtoReader | Uint8Array, length?
   return out;
 }
 
+export interface PlayerReadyPayload {
+  player_id: string;
+  ready: boolean;
+}
+
 export function encodePlayerReadyPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.player_id);
   wBool(w, 16, msg.ready);
@@ -1022,6 +1268,10 @@ export function decodePlayerReadyPayload(input: ProtoReader | Uint8Array, length
   return out;
 }
 
+export interface GameStartPayload {
+  players: PlayerInfo[];
+}
+
 export function encodeGameStartPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wRepMsg(w, 10, msg.players, encodePlayerInfo);
   return w;
@@ -1041,6 +1291,17 @@ export function decodeGameStartPayload(input: ProtoReader | Uint8Array, length?:
     }
   }
   return out;
+}
+
+export interface DealCardsPayload {
+  deal_id?: string;
+  deal_start_at?: number;
+  deal_end_at?: number;
+  server_time?: number;
+  base_score: number;
+  multiplier: number;
+  cards: CardInfo[];
+  bottom_cards: CardInfo[];
 }
 
 export function encodeDealCardsPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -1085,6 +1346,16 @@ export function decodeDealCardsPayload(input: ProtoReader | Uint8Array, length?:
   return out;
 }
 
+export interface BidTurnPayload {
+  turn_deadline?: number;
+  server_time?: number;
+  bid_token?: string;
+  player_id: string;
+  timeout: number;
+  is_grab: boolean;
+  multiplier: number;
+}
+
 export function encodeBidTurnPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wI64(w, 56, msg.turn_deadline);
   wI64(w, 48, msg.server_time);
@@ -1124,6 +1395,15 @@ export function decodeBidTurnPayload(input: ProtoReader | Uint8Array, length?: n
   return out;
 }
 
+export interface BidResultPayload {
+  action_token?: string;
+  player_id: string;
+  player_name: string;
+  bid: boolean;
+  is_grab: boolean;
+  multiplier: number;
+}
+
 export function encodeBidResultPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 82, msg.action_token);
   wStr(w, 10, msg.player_id);
@@ -1160,6 +1440,13 @@ export function decodeBidResultPayload(input: ProtoReader | Uint8Array, length?:
   return out;
 }
 
+export interface LandlordPayload {
+  player_id: string;
+  player_name: string;
+  bottom_cards: CardInfo[];
+  multiplier: number;
+}
+
 export function encodeLandlordPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.player_id);
   wStr(w, 18, msg.player_name);
@@ -1188,6 +1475,16 @@ export function decodeLandlordPayload(input: ProtoReader | Uint8Array, length?: 
     }
   }
   return out;
+}
+
+export interface PlayTurnPayload {
+  turn_deadline?: number;
+  server_time?: number;
+  turn_token?: string;
+  player_id: string;
+  timeout: number;
+  must_play: boolean;
+  can_beat: boolean;
 }
 
 export function encodePlayTurnPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -1229,6 +1526,16 @@ export function decodePlayTurnPayload(input: ProtoReader | Uint8Array, length?: 
   return out;
 }
 
+export interface CardPlayedPayload {
+  action_token?: string;
+  player_id: string;
+  player_name: string;
+  cards: CardInfo[];
+  cards_left: number;
+  hand_type: string;
+  multiplier: number;
+}
+
 export function encodeCardPlayedPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 82, msg.action_token);
   wStr(w, 10, msg.player_id);
@@ -1268,6 +1575,12 @@ export function decodeCardPlayedPayload(input: ProtoReader | Uint8Array, length?
   return out;
 }
 
+export interface PlayerPassPayload {
+  action_token?: string;
+  player_id: string;
+  player_name: string;
+}
+
 export function encodePlayerPassPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 82, msg.action_token);
   wStr(w, 10, msg.player_id);
@@ -1293,6 +1606,22 @@ export function decodePlayerPassPayload(input: ProtoReader | Uint8Array, length?
     }
   }
   return out;
+}
+
+export interface GameOverPayload {
+  winner_id: string;
+  winner_name: string;
+  is_landlord: boolean;
+  player_hands: PlayerHand[];
+  multiplier: number;
+  scores: PlayerScore[];
+  spring_type?: 'spring' | 'anti_spring' | '';
+  base_score: number;
+  bid_multiplier: number;
+  bomb_count: number;
+  rocket_count: number;
+  ranked: boolean;
+  game_id?: string;
 }
 
 export function encodeGameOverPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -1364,6 +1693,7 @@ export const staticMessageCodecs: Record<string, StaticPayloadCodec> = {
   LeaderboardEntry: { encode: (m) => encodeLeaderboardEntry(m).finish(), decode: (b) => decodeLeaderboardEntry(b) },
   RoomListItem: { encode: (m) => encodeRoomListItem(m).finish(), decode: (b) => decodeRoomListItem(b) },
   PingPayload: { encode: (m) => encodePingPayload(m).finish(), decode: (b) => decodePingPayload(b) },
+  PracticeMatchPayload: { encode: (m) => encodePracticeMatchPayload(m).finish(), decode: (b) => decodePracticeMatchPayload(b) },
   JoinRoomPayload: { encode: (m) => encodeJoinRoomPayload(m).finish(), decode: (b) => decodeJoinRoomPayload(b) },
   BidPayload: { encode: (m) => encodeBidPayload(m).finish(), decode: (b) => decodeBidPayload(b) },
   PlayCardsPayload: { encode: (m) => encodePlayCardsPayload(m).finish(), decode: (b) => decodePlayCardsPayload(b) },

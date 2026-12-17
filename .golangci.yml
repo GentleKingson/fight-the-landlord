@@ -46,7 +46,6 @@ linters:
           - errcheck
     paths:
       - internal/protocol/pb
-      - internal/protocol/convert/msgtype/mapping.go
 
 issues:
   max-issues-per-linter: 0

@@ -2,58 +2,55 @@ package server
 
 import (
 	"context"
+	"database/sql/driver"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
+	"github.com/stretchr/testify/require"
+	"modernc.org/sqlite"
+
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/storage"
-	"github.com/redis/go-redis/v9"
-	"github.com/stretchr/testify/require"
+	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
 
-type blockedStatsHook struct {
-	key     string
-	entered chan struct{}
-	release chan struct{}
-	once    sync.Once
+// Block a real standings read while other identities use the same WAL database.
+var slowPlayers sync.Map
+
+type blockedRead struct {
+	entered, release chan struct{}
+	once             sync.Once
 }
 
-func (h *blockedStatsHook) DialHook(next redis.DialHook) redis.DialHook { return next }
-func (h *blockedStatsHook) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
-	return func(ctx context.Context, cmds []redis.Cmder) error {
-		for _, cmd := range cmds {
-			if err := h.ProcessHook(func(context.Context, redis.Cmder) error { return nil })(ctx, cmd); err != nil {
-				return err
-			}
-		}
-		return next(ctx, cmds)
-	}
-}
-func (h *blockedStatsHook) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
-	return func(ctx context.Context, cmd redis.Cmder) error {
-		if cmd.Name() == "get" && cmd.Args()[1] == h.key {
+func init() {
+	sqlite.MustRegisterScalarFunction("wait_for_player", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		if v, ok := slowPlayers.Load(args[0]); ok {
+			h := v.(*blockedRead)
 			h.once.Do(func() { close(h.entered) })
 			<-h.release
 		}
-		return next(ctx, cmd)
-	}
+		return args[0], nil
+	})
 }
 
-func TestSlowRedisQueryDoesNotBlockOtherIdentity(t *testing.T) {
+func TestSlowSQLiteQueryDoesNotBlockOtherIdentity(t *testing.T) {
 	for _, query := range []protocol.MessageType{protocol.MsgGetStats, protocol.MsgGetLeaderboard} {
 		t.Run(string(query), func(t *testing.T) {
-			s, web := identityServer(t, miniredis.RunT(t))
+			file := testutil.NewSQLite(t)
+			s, web := identityServer(t, file)
 			a, aCookies := dialIdentity(t, web.URL, nil)
 			identityA := receivePayload[protocol.ReconnectedPayload](t, a, protocol.MsgReconnected)
 			oldA := s.GetClientByID(identityA.PlayerID).(*Client)
 			b, cookies := dialIdentity(t, web.URL, nil)
 			identityB := receivePayload[protocol.ReconnectedPayload](t, b, protocol.MsgReconnected)
-			require.NoError(t, s.leaderboard.RecordGameResultOnce(context.Background(), storage.GameResult{GameID: "seed", PlayerID: identityA.PlayerID, PlayerName: "A", IsWinner: true, Score: 2, EndedAt: time.Now()}))
-			hook := &blockedStatsHook{key: "player:stats:v2:" + identityA.PlayerID, entered: make(chan struct{}), release: make(chan struct{})}
-			s.redis.AddHook(hook)
+			require.NoError(t, s.store.RecordGameResultOnce(context.Background(), storage.GameResult{GameID: "seed", PlayerID: identityA.PlayerID, PlayerName: "A", IsWinner: true, Score: 2, EndedAt: time.Now()}))
+			hook := &blockedRead{entered: make(chan struct{}), release: make(chan struct{})}
+			slowPlayers.Store(identityA.PlayerID, hook)
+			defer slowPlayers.Delete(identityA.PlayerID)
+			file.Exec(t, "ALTER TABLE standings RENAME TO scores")
+			file.Exec(t, "CREATE VIEW standings AS SELECT * FROM scores WHERE wait_for_player(player)=player")
 			defer close(hook.release)
 			var payload any
 			if query == protocol.MsgGetLeaderboard {
@@ -63,9 +60,9 @@ func TestSlowRedisQueryDoesNotBlockOtherIdentity(t *testing.T) {
 			select {
 			case <-hook.entered:
 			case <-time.After(time.Second):
-				t.Fatal("query never reached Redis")
+				t.Fatal("query never reached SQLite")
 			}
-			// A's Redis call stays blocked for all of B's operations, including
+			// A's SQLite call stays blocked for all of B's operations, including
 			// replacement and disconnect, not merely a read-only heartbeat.
 			sendIdentityMessage(t, b, protocol.MsgPing, protocol.PingPayload{Timestamp: 123})
 			require.NoError(t, b.SetReadDeadline(time.Now().Add(time.Second)))

@@ -1,15 +1,12 @@
 package session
 
 import (
-	"cmp"
 	"crypto/rand"
-	"slices"
 	"time"
 
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
 
 	"github.com/palemoky/fight-the-landlord/internal/apperrors"
-	"github.com/palemoky/fight-the-landlord/internal/game/card"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
@@ -152,9 +149,7 @@ func (gs *GameSession) setLandlord(idx int) {
 
 	// 底牌给地主
 	landlord.Hand = append(landlord.Hand, gs.bottomCards...)
-	slices.SortFunc(landlord.Hand, func(a, b card.Card) int {
-		return cmp.Compare(b.Rank, a.Rank)
-	})
+	sortByRankDesc(landlord.Hand)
 
 	// 更新房间玩家状态
 	landlordID := landlord.ID

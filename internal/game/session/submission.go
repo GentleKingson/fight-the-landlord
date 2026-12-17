@@ -1,6 +1,6 @@
 package session
 
-// The receipt is part of the same Redis candidate as the action. Reconnect can
+// The receipt is part of the same SQLite candidate as the action. Reconnect can
 // distinguish a lost acknowledgement from an action that never committed.
 func (gs *GameSession) submitAction(playerID, token string, action func() error) error {
 	return gs.transition(func() error {

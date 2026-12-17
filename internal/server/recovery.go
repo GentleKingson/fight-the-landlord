@@ -18,7 +18,7 @@ func (s *Server) restoreGames(ctx context.Context, engine bot.DecisionEngine) er
 	if s.recoveryLoaded {
 		return nil
 	}
-	records, err := s.redisStore.LoadGames(ctx)
+	records, err := s.store.LoadGames(ctx)
 	if err != nil {
 		return err
 	}
@@ -39,7 +39,7 @@ func (s *Server) restoreGames(ctx context.Context, engine bot.DecisionEngine) er
 			expires = record.SavedAt.Add(snapshot.Config.OfflineRoomRetentionDuration())
 		}
 		if !expires.After(time.Now()) {
-			if err := s.redisStore.DeleteExpiredGame(ctx, record); err != nil {
+			if err := s.store.DeleteExpiredGame(ctx, record); err != nil {
 				return err
 			}
 			continue
@@ -56,7 +56,10 @@ func (s *Server) restoreGames(ctx context.Context, engine bot.DecisionEngine) er
 }
 
 func (s *Server) restoreRecord(record *storage.GameRecord, snapshot session.Snapshot, engine bot.DecisionEngine, active map[string]bool) error {
-	gs, r, err := session.RestoreGame(record, s.leaderboard, func(p session.SnapshotPlayer) types.ClientInterface {
+	if s.matcher.DefaultTier() != "" {
+		engine = bot.WithTier(engine, snapshot.PracticeTier)
+	}
+	gs, r, err := session.RestoreGame(record, s.store, func(p session.SnapshotPlayer) types.ClientInterface {
 		if p.IsBot {
 			return bot.RestoreClient(p.ID, p.Name, engine)
 		}
@@ -106,7 +109,7 @@ func (s *Server) settlementLoop(ctx context.Context) {
 	var lastClean time.Time
 	for {
 		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err := s.redisStore.DrainSettlements(attempt)
+		err := s.store.DrainSettlements(attempt)
 		if lastClean.IsZero() || time.Since(lastClean) >= persistedGameCleanInterval {
 			// An invalid pending record is retained by DeleteExpiredGame;
 			// it must not disable expiry for all the other snapshots.
@@ -129,7 +132,7 @@ func (s *Server) settlementLoop(ctx context.Context) {
 }
 
 func (s *Server) cleanPersistedGames(ctx context.Context) error {
-	records, err := s.redisStore.LoadGames(ctx)
+	records, err := s.store.LoadGames(ctx)
 	if err != nil {
 		return err
 	}
@@ -148,7 +151,7 @@ func (s *Server) cleanPersistedGames(ctx context.Context) error {
 			expires = record.SavedAt.Add(snapshot.Config.OfflineRoomRetentionDuration())
 		}
 		if !expires.After(time.Now()) {
-			if err := s.redisStore.DeleteExpiredGame(ctx, record); err != nil {
+			if err := s.store.DeleteExpiredGame(ctx, record); err != nil {
 				return err
 			}
 		}

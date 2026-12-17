@@ -5,17 +5,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/game/match"
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
-	"github.com/palemoky/fight-the-landlord/internal/server/handler"
-	"github.com/palemoky/fight-the-landlord/internal/testutil"
-
-	"github.com/stretchr/testify/require"
-
 	"github.com/palemoky/fight-the-landlord/internal/game/session"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
+	"github.com/palemoky/fight-the-landlord/internal/server/handler"
+	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
 
 func TestRecoveredClientIdentityAndRoomAreRetained(t *testing.T) {
@@ -50,7 +49,7 @@ func TestConcurrentSendAndClose(t *testing.T) {
 func newReconnectServer() *Server {
 	cfg := config.GameConfig{TurnTimeout: 600, BidTimeout: 600, OfflineWaitTimeout: 600}
 	s := &Server{clients: map[string]*Client{}, sessionManager: session.NewSessionManager()}
-	s.roomManager = room.NewRoomManager(nil, cfg)
+	s.roomManager = room.NewRoomManager(cfg)
 	s.matcher = match.NewMatcher(match.MatcherDeps{RoomManager: s.roomManager, GameConfig: cfg})
 	s.handler = handler.NewHandler(handler.HandlerDeps{Server: s, RoomManager: s.roomManager, Matcher: s.matcher, SessionManager: s.sessionManager})
 	return s
@@ -99,7 +98,7 @@ func TestDisconnectAndReplacementSerializeOfflineEffects(t *testing.T) {
 	gs.Start()
 	t.Cleanup(gs.StopAllTimers)
 	blocked, release := make(chan struct{}), make(chan struct{})
-	go gs.SerializeForRedis(func() { close(blocked); <-release })
+	go gs.WithReadLock(func() { close(blocked); <-release })
 	<-blocked
 	disconnected := make(chan struct{})
 	go func() { old.handleDisconnect(); close(disconnected) }()
@@ -121,7 +120,7 @@ func TestDisconnectAndReplacementSerializeOfflineEffects(t *testing.T) {
 	require.Same(t, next, s.GetClientByID(saved.PlayerID))
 	require.True(t, s.sessionManager.IsOnline(saved.PlayerID))
 	require.Same(t, next, r.Players[saved.PlayerID].Client)
-	gs.SerializeForRedis(func() {
+	gs.WithReadLock(func() {
 		for _, p := range gs.GetPlayersForSerialization() {
 			if p.ID == saved.PlayerID {
 				require.False(t, p.IsOffline)

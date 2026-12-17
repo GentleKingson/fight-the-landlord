@@ -4,17 +4,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
-
-	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	r "github.com/palemoky/fight-the-landlord/internal/game/room"
 	"github.com/palemoky/fight-the-landlord/internal/game/session"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
+	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	payloadconv "github.com/palemoky/fight-the-landlord/internal/protocol/convert/payload"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
@@ -53,7 +51,7 @@ func setupGameRoom(t *testing.T) (*r.Room, *session.GameSession, []*testutil.Moc
 	gs.Start()
 	t.Cleanup(gs.StopAllTimers)
 	require.Eventually(t, func() bool { return room.GetState() == r.RoomStateBidding }, 5*time.Second, 10*time.Millisecond)
-	gs.SerializeForRedis(func() {})
+	gs.WithReadLock(func() {})
 
 	return room, gs, clients
 }
@@ -64,7 +62,7 @@ func TestHandler_HandleBid_Success(t *testing.T) {
 	mockServer := new(testutil.MockServer)
 
 	// Create real RoomManager and add room
-	rm := r.NewRoomManager(nil, config.GameConfig{RoomTimeout: 10})
+	rm := r.NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	rm.AddRoomForTest(room)
 
 	h := NewHandler(HandlerDeps{
@@ -113,7 +111,7 @@ func TestHandler_HandlePlayCards_Success(t *testing.T) {
 	mockServer := new(testutil.MockServer)
 
 	// Create real RoomManager and add room
-	rm := r.NewRoomManager(nil, config.GameConfig{RoomTimeout: 10})
+	rm := r.NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	rm.AddRoomForTest(room)
 
 	h := NewHandler(HandlerDeps{

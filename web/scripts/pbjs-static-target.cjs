@@ -30,6 +30,46 @@ function isMessage(field) {
   return field.resolvedType instanceof protobuf.Type;
 }
 
+// 兼容旧快照和部分更新。proto3 标量默认值无法表达前端的可选字段。
+const timing = ['deal_id', 'deal_start_at', 'deal_end_at', 'server_time'];
+const optionalFields = {
+  PlayerInfo: ['is_bot'],
+  GameStateDTO: [
+    ...timing, 'bid_history', 'game_id', 'state_version', 'turn_token', 'multiplier',
+    'public_plays', 'last_action_token', 'turn_deadline', 'turn_paused', 'last_hand_type'
+  ],
+  ReconnectedPayload: ['practice_tier', 'room_code', 'game_state'],
+  ConnectedPayload: ['default_tier'],
+  RoomCreatedPayload: ['owner_id'],
+  RoomJoinedPayload: ['owner_id'],
+  PlayerLeftPayload: ['owner_id'],
+  DealCardsPayload: timing,
+  BidTurnPayload: ['server_time', 'turn_deadline', 'bid_token'],
+  PlayTurnPayload: ['server_time', 'turn_deadline', 'turn_token'],
+  BidResultPayload: ['action_token'],
+  PlayerPassPayload: ['action_token'],
+  CardPlayedPayload: ['action_token'],
+  GameOverPayload: ['game_id', 'spring_type'],
+  ErrorPayload: ['request_type']
+};
+
+const fieldTypes = {
+  'PublicPlay.type': "'play' | 'pass'",
+  'GameOverPayload.spring_type': "'spring' | 'anti_spring' | ''",
+  'ErrorPayload.request_type': "import('./types').MessageType"
+};
+
+function emitInterface(lines, name, fields) {
+  lines.push('export interface ' + name.replace(/DTO$/, 'Dto') + ' {');
+  for (const field of fields) {
+    const optional = optionalFields[name]?.includes(field.name) ? '?' : '';
+    const scalar = { bool: 'boolean', string: 'string', bytes: 'Uint8Array' }[field.type] ?? 'number';
+    const type = fieldTypes[name + '.' + field.name] ?? (isMessage(field) ? field.type.replace(/DTO$/, 'Dto') : scalar);
+    lines.push('  ' + field.name + optional + ': ' + type + (field.repeated ? '[]' : '') + ';');
+  }
+  lines.push('}', '');
+}
+
 function wireTypeFor(field) {
   if (isMessage(field)) return 2;
   if (isEnum(field)) return 0;
@@ -168,6 +208,7 @@ function compactStaticModuleTarget(root, _options, callback) {
       messageNames.push(nested.name);
       const fields = nested.fieldsArray.map((f) => f.resolve());
 
+      if (nested.name !== 'Message') emitInterface(lines, nested.name, fields);
       const msgParam = fields.length > 0 ? 'msg' : '_msg';
       lines.push(`export function encode${nested.name}(${msgParam}: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {`);
       for (const field of fields) {

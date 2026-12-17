@@ -213,7 +213,7 @@ func (r *Room) BuildRoomJoinedPayload(playerID string) protocol.RoomJoinedPayloa
 }
 
 // StartGame 准备开始游戏（不创建GameSession，由外部管理）
-// 注意：调用者负责保存到 Redis
+// 注意：调用者负责保存到 SQLite
 func (r *Room) StartGame() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

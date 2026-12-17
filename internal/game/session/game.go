@@ -35,10 +35,17 @@ type GamePlayer struct {
 	IsOffline  bool // 是否离线
 }
 
+type gameStore interface {
+	SaveGame(context.Context, *storage.GameRecord) error
+	LoadGame(context.Context, string) (*storage.GameRecord, error)
+	TrainingPlayerKey(context.Context) ([]byte, error)
+	DrainSettlements(context.Context) error
+}
+
 // GameSession 游戏会话
 type GameSession struct {
 	presence        []presenceChange
-	store           *storage.RedisStore
+	store           gameStore
 	gameID          string
 	revision        int64
 	pending         *storage.GameRecord
@@ -55,6 +62,7 @@ type GameSession struct {
 	bidHistory      []protocol.BidResultPayload
 	room            *room.Room
 	gameConfig      config.GameConfig
+	PracticeTier    string
 	publicPlays     []protocol.PublicPlay     // Only accepted, public play/pass actions; no training/private data.
 	lastResult      *protocol.GameOverPayload // Immutable settlement for replay, recording and ranking.
 	state           GameState
@@ -108,7 +116,7 @@ type GameSession struct {
 }
 
 // NewGameSession 创建游戏会话
-func NewGameSession(r *room.Room, lb *storage.LeaderboardManager, gameCfg config.GameConfig) *GameSession {
+func NewGameSession(r *room.Room, store *storage.SQLiteStore, gameCfg config.GameConfig) *GameSession {
 	ordered := r.GetOrderedClients()
 	players := make([]*GamePlayer, len(ordered))
 	for i, pc := range ordered {
@@ -130,8 +138,8 @@ func NewGameSession(r *room.Room, lb *storage.LeaderboardManager, gameCfg config
 		landlordCandidate: -1,
 		bidMultiplier:     1,
 	}
-	if lb != nil && lb.IsReady() {
-		gs.store = lb.GameStore()
+	if store != nil {
+		gs.store = store
 	}
 	return gs
 }

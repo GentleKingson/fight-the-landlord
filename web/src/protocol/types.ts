@@ -1,3 +1,5 @@
+import type * as Wire from './proto.generated';
+
 export const MsgType = {
   Ping: 'ping',
   CreateRoom: 'create_room',
@@ -52,35 +54,19 @@ export const MsgType = {
 
 export type MessageType = (typeof MsgType)[keyof typeof MsgType];
 
-export interface CardInfo {
-  suit: number;
-  rank: number;
-  color: number;
-}
-
-export interface PlayerInfo {
-  id: string;
-  name: string;
-  seat: number;
-  ready: boolean;
-  is_landlord: boolean;
-  cards_count: number;
-  online: boolean;
-  is_bot?: boolean;
-}
-
-export interface PlayerHand {
-  player_id: string;
-  player_name: string;
-  cards: CardInfo[];
-}
-
-export interface PlayerScore {
-  player_id: string;
-  player_name: string;
-  is_landlord: boolean;
-  score: number;
-}
+export type {
+  CardInfo,
+  PlayerInfo,
+  PlayerHand,
+  PlayerScore,
+  PublicPlay,
+  PublicBid,
+  GameStateDto,
+  LeaderboardEntry,
+  RoomListItem,
+  StatsResultPayload,
+  ReconnectedPayload
+} from './proto.generated';
 
 export interface DealTiming {
   deal_id?: string;
@@ -89,154 +75,37 @@ export interface DealTiming {
   server_time?: number;
 }
 
-export interface PublicPlay {
-  type: 'play' | 'pass';
-  player_id: string;
-  player_name: string;
-  cards: CardInfo[];
-  hand_type: string;
-  new_trick: boolean;
-}
-
-export interface PublicBid {
-  player_id: string;
-  player_name: string;
-  bid: boolean;
-  is_grab: boolean;
-  multiplier: number;
-}
-
-/** Authoritative table snapshot sent on reconnect. */
-export interface GameStateDto extends DealTiming {
-  bid_history?: PublicBid[];
-  game_id?: string;
-  state_version?: number;
-  turn_token?: string;
-  base_score: number;
-  multiplier?: number;
-  public_plays?: PublicPlay[];
-  last_action_token?: string;
-  turn_deadline?: number;
-  turn_paused?: boolean;
-  last_hand_type?: string;
-  phase: 'bidding' | 'playing' | string;
-  players: PlayerInfo[];
-  hand: CardInfo[];
-  bottom_cards: CardInfo[];
-  current_turn: string;
-  last_played: CardInfo[];
-  last_player_id: string;
-  must_play: boolean;
-  can_beat: boolean;
-}
-
-export interface LeaderboardEntry {
-  rank: number;
-  player_id: string;
-  player_name: string;
-  score: number;
-  wins: number;
-  win_rate: number;
-}
-
-export interface RoomListItem {
-  room_code: string;
-  player_count: number;
-  max_players: number;
-}
-
-export interface StatsResultPayload {
-  player_id: string;
-  player_name: string;
-  total_games: number;
-  wins: number;
-  losses: number;
-  win_rate: number;
-  landlord_games: number;
-  landlord_wins: number;
-  farmer_games: number;
-  farmer_wins: number;
-  score: number;
-  rank: number;
-  current_streak: number;
-  max_win_streak: number;
-}
-
-export interface ReconnectedPayload {
-  player_id: string;
-  player_name: string;
-  room_code?: string;
-  game_state?: GameStateDto;
-}
-
 export interface IncomingPayloadMap {
-  connected: { player_id: string; player_name: string };
-  reconnected: ReconnectedPayload;
-  pong: { client_timestamp: number; server_timestamp: number };
-  online_count: { count: number };
-  room_created: { room_code: string; player: PlayerInfo; owner_id?: string };
-  room_joined: { room_code: string; player: PlayerInfo; players: PlayerInfo[]; owner_id?: string };
-  player_joined: { player: PlayerInfo };
-  player_left: { player_id: string; player_name: string; owner_id?: string };
-  player_ready: { player_id: string; ready: boolean };
+  connected: Wire.ConnectedPayload;
+  reconnected: Wire.ReconnectedPayload;
+  pong: Wire.PongPayload;
+  online_count: Wire.OnlineCountPayload;
+  room_created: Wire.RoomCreatedPayload;
+  room_joined: Wire.RoomJoinedPayload;
+  player_joined: Wire.PlayerJoinedPayload;
+  player_left: Wire.PlayerLeftPayload;
+  player_ready: Wire.PlayerReadyPayload;
   match_canceled: Record<string, never>;
   match_found: Record<string, never>;
-  game_start: { players: PlayerInfo[] };
-  deal_cards: DealTiming & { cards: CardInfo[]; bottom_cards: CardInfo[]; base_score: number; multiplier: number };
-  bid_turn: {
-    server_time?: number;
-    turn_deadline?: number;
-    bid_token?: string;
-    player_id: string;
-    timeout: number;
-    is_grab: boolean;
-    multiplier: number;
-  };
-  bid_result: { player_id: string; player_name: string; bid: boolean; is_grab: boolean; multiplier: number };
-  landlord: { player_id: string; player_name: string; bottom_cards: CardInfo[]; multiplier: number };
-  play_turn: {
-    server_time?: number;
-    turn_deadline?: number;
-    turn_token?: string;
-    player_id: string;
-    timeout: number;
-    must_play: boolean;
-    can_beat: boolean;
-  };
-  card_played: {
-    player_id: string;
-    player_name: string;
-    cards: CardInfo[];
-    cards_left: number;
-    hand_type: string;
-    multiplier: number;
-  };
-  player_pass: { player_id: string; player_name: string };
-  game_over: {
-    winner_id: string;
-    winner_name: string;
-    is_landlord: boolean;
-    player_hands: PlayerHand[];
-    base_score: number;
-    bid_multiplier: number;
-    bomb_count: number;
-    rocket_count: number;
-    ranked: boolean;
-    game_id?: string;
-    multiplier: number;
-    scores: PlayerScore[];
-    spring_type?: 'spring' | 'anti_spring' | '';
-  };
-  stats_result: StatsResultPayload;
-  leaderboard_result: { type: string; entries: LeaderboardEntry[] };
-  room_list_result: { rooms: RoomListItem[] };
-  player_offline: { player_id: string; player_name: string; timeout: number };
-  player_online: { player_id: string; player_name: string };
-  maintenance: { maintenance: boolean };
-  maintenance_status: { maintenance: boolean };
-  maintenance_push: { maintenance: boolean };
-  maintenance_pull: { maintenance: boolean };
-  error: { code: number; message: string; request_type?: MessageType };
+  game_start: Wire.GameStartPayload;
+  deal_cards: Wire.DealCardsPayload;
+  bid_turn: Wire.BidTurnPayload;
+  bid_result: Wire.BidResultPayload;
+  landlord: Wire.LandlordPayload;
+  play_turn: Wire.PlayTurnPayload;
+  card_played: Wire.CardPlayedPayload;
+  player_pass: Wire.PlayerPassPayload;
+  game_over: Wire.GameOverPayload;
+  stats_result: Wire.StatsResultPayload;
+  leaderboard_result: Wire.LeaderboardResultPayload;
+  room_list_result: Wire.RoomListResultPayload;
+  player_offline: Wire.PlayerOfflinePayload;
+  player_online: Wire.PlayerOnlinePayload;
+  maintenance: Wire.MaintenancePayload;
+  maintenance_status: Wire.MaintenanceStatusPayload;
+  maintenance_push: Wire.MaintenancePayload;
+  maintenance_pull: Wire.MaintenanceStatusPayload;
+  error: Wire.ErrorPayload;
 }
 
 export type IncomingMessage =

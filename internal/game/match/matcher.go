@@ -2,6 +2,7 @@ package match
 
 import (
 	"log"
+	"slices"
 	"sync"
 	"time"
 
@@ -22,8 +23,7 @@ type SessionRegistrationFunc func(roomCode string, gs *session.GameSession)
 type Matcher struct {
 	withClients     func([]types.ClientInterface, func()) bool
 	roomManager     *room.RoomManager
-	redisStore      *storage.RedisStore
-	leaderboard     *storage.LeaderboardManager
+	store           *storage.SQLiteStore
 	gameConfig      config.GameConfig
 	botEngine       bot.DecisionEngine
 	botCfg          config.BotConfig
@@ -38,8 +38,7 @@ type Matcher struct {
 type MatcherDeps struct {
 	WithClients     func([]types.ClientInterface, func()) bool
 	RoomManager     *room.RoomManager
-	RedisStore      *storage.RedisStore
-	Leaderboard     *storage.LeaderboardManager
+	Store           *storage.SQLiteStore
 	GameConfig      config.GameConfig
 	BotEngine       bot.DecisionEngine
 	BotConfig       config.BotConfig
@@ -51,8 +50,7 @@ func NewMatcher(deps MatcherDeps) *Matcher {
 	return &Matcher{
 		roomManager:     deps.RoomManager,
 		withClients:     deps.WithClients,
-		redisStore:      deps.RedisStore,
-		leaderboard:     deps.Leaderboard,
+		store:           deps.Store,
 		gameConfig:      deps.GameConfig,
 		botEngine:       deps.BotEngine,
 		botCfg:          deps.BotConfig,
@@ -62,16 +60,17 @@ func NewMatcher(deps MatcherDeps) *Matcher {
 	}
 }
 
+func (m *Matcher) queueIndexLocked(id string) int {
+	return slices.IndexFunc(m.queue, func(c types.ClientInterface) bool { return c.GetID() == id })
+}
+
 // AddToQueue 加入匹配队列
 func (m *Matcher) AddToQueue(client types.ClientInterface) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	// 检查是否已在队列中
-	for _, c := range m.queue {
-		if c.GetID() == client.GetID() {
-			return
-		}
+	if m.queueIndexLocked(client.GetID()) >= 0 {
+		return
 	}
 
 	m.queue = append(m.queue, client)
@@ -93,17 +92,16 @@ func (m *Matcher) RemoveFromQueue(client types.ClientInterface) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	for i, c := range m.queue {
-		if c.GetID() == client.GetID() {
-			m.queue = append(m.queue[:i], m.queue[i+1:]...)
-			log.Printf("🔍 玩家 %s 离开匹配队列", client.GetName())
-			if len(m.queue) == 0 {
-				m.cancelBotFillTimer()
-			}
-			return true
-		}
+	i := m.queueIndexLocked(client.GetID())
+	if i < 0 {
+		return false
 	}
-	return false
+	m.queue = slices.Delete(m.queue, i, i+1)
+	log.Printf("🔍 玩家 %s 离开匹配队列", client.GetName())
+	if len(m.queue) == 0 {
+		m.cancelBotFillTimer()
+	}
+	return true
 }
 
 func (m *Matcher) startBotFillTimer() {
@@ -143,13 +141,13 @@ func (m *Matcher) tryMatch() {
 	m.queue = m.queue[3:]
 
 	// 创建房间
-	go m.createMatchRoom(players)
+	go m.createMatchRoom(players, "")
 }
 
 // createMatchRoom 创建匹配房间
-func (m *Matcher) createMatchRoom(players []types.ClientInterface) {
+func (m *Matcher) createMatchRoom(players []types.ClientInterface, tier string) {
 	if m.withClients != nil {
-		if !m.withClients(players, func() { m.createMatchRoomLocked(players) }) {
+		if !m.withClients(players, func() { m.createMatchRoomLocked(players, tier) }) {
 			for _, p := range players {
 				if p.IsBot() {
 					p.Close()
@@ -160,10 +158,10 @@ func (m *Matcher) createMatchRoom(players []types.ClientInterface) {
 		}
 		return
 	}
-	m.createMatchRoomLocked(players)
+	m.createMatchRoomLocked(players, tier)
 }
 
-func (m *Matcher) createMatchRoomLocked(players []types.ClientInterface) {
+func (m *Matcher) createMatchRoomLocked(players []types.ClientInterface, tier string) {
 	// Reserve all seats and send the lobby/start messages in one room transaction.
 	room, err := m.roomManager.CreateMatchedRoom(players)
 	if err != nil {
@@ -181,7 +179,8 @@ func (m *Matcher) createMatchRoomLocked(players []types.ClientInterface) {
 	}
 
 	// 创建游戏会话并开始
-	gs := session.NewGameSession(room, m.leaderboard, m.gameConfig)
+	gs := session.NewGameSession(room, m.store, m.gameConfig)
+	gs.PracticeTier = tier
 
 	// 将 session 注入机器人（BotClient 通过 SessionInterface 回调出牌）
 	for _, client := range players {
@@ -198,8 +197,15 @@ func (m *Matcher) createMatchRoomLocked(players []types.ClientInterface) {
 	gs.Start()
 }
 
+func (m *Matcher) DefaultTier() string {
+	if m == nil || !m.botCfg.Enabled || !m.botCfg.DouZeroEnabled {
+		return ""
+	}
+	return m.botCfg.DefaultTier
+}
+
 // PracticeMatch 人机练习：立即为玩家创建含 2 个机器人的房间
-func (m *Matcher) PracticeMatch(client types.ClientInterface) {
+func (m *Matcher) PracticeMatch(client types.ClientInterface, tier string) {
 	m.mu.Lock()
 	id := client.GetID()
 	if m.practicePending[id] || client.GetRoom() != "" {
@@ -209,7 +215,7 @@ func (m *Matcher) PracticeMatch(client types.ClientInterface) {
 	m.practicePending[id] = true
 	m.mu.Unlock()
 
-	engine := m.botEngine
+	engine := bot.WithTier(m.botEngine, tier)
 	if engine == nil {
 		engine = bot.NewHeuristicEngine()
 	}
@@ -221,7 +227,7 @@ func (m *Matcher) PracticeMatch(client types.ClientInterface) {
 			delete(m.practicePending, id)
 			m.mu.Unlock()
 		}()
-		m.createMatchRoom([]types.ClientInterface{client, bot1, bot2})
+		m.createMatchRoom([]types.ClientInterface{client, bot1, bot2}, tier)
 	}()
 }
 

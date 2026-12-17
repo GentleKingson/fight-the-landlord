@@ -20,9 +20,5 @@ if ! git -C "$marvel_dir" cat-file -e "$marvel_revision^{commit}" 2>/dev/null; t
   git -C "$marvel_dir" fetch --depth=1 origin "$marvel_revision"
 fi
 git -C "$marvel_dir" checkout --detach "$marvel_revision"
-# Make pybind11 discoverable by upstream's CMake build.
-export CMAKE_PREFIX_PATH="$("$python_bin" -m pybind11 --cmakedir)${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
-export NANOPOKERLIB_BUILD_JOBS="${NANOPOKERLIB_BUILD_JOBS:-2}"
-echo "[MARVEL ${SECONDS}s] Installing native encoder"
-uv pip install --python "$python_bin" --no-deps --no-build-isolation "$marvel_dir/nanopokerlib"
+bash scripts/install-encoder.sh "$marvel_dir" "$python_bin"
 echo "[MARVEL ${SECONDS}s] Ready. MARVEL_ROOT=$marvel_dir $python_bin douzero/server.py"

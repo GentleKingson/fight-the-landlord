@@ -1,12 +1,28 @@
 package codec
 
 import (
+	"strings"
+
 	"google.golang.org/protobuf/proto"
 
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
-	"github.com/palemoky/fight-the-landlord/internal/protocol/convert/msgtype"
 	payloadconv "github.com/palemoky/fight-the-landlord/internal/protocol/convert/payload"
+	"github.com/palemoky/fight-the-landlord/internal/protocol/pb"
 )
+
+// 直接使用 protoc 生成的枚举，避免另行解析 .proto 和维护映射文件。
+var (
+	messageNames = make(map[pb.MessageType]protocol.MessageType, len(pb.MessageType_name))
+	messageTypes = make(map[protocol.MessageType]pb.MessageType, len(pb.MessageType_name))
+)
+
+func init() {
+	for id, name := range pb.MessageType_name {
+		key := protocol.MessageType(strings.ToLower(strings.TrimPrefix(name, "MSG_")))
+		messageNames[pb.MessageType(id)] = key
+		messageTypes[key] = pb.MessageType(id)
+	}
+}
 
 // NewMessage 创建一个新消息
 // 注意: 使用完毕后应调用 PutMessage 归还对象到池
@@ -40,7 +56,7 @@ func Encode(m *protocol.Message) ([]byte, error) {
 	pbMsg := GetPBMessage()
 	defer PutPBMessage(pbMsg)
 
-	pbMsg.Type = msgtype.StringToProtoMessageType(string(m.Type))
+	pbMsg.Type = messageTypes[m.Type]
 	pbMsg.Payload = m.Payload // Protobuf payload
 
 	return proto.Marshal(pbMsg)
@@ -57,7 +73,10 @@ func Decode(data []byte) (*protocol.Message, error) {
 	}
 
 	msg := GetMessage()
-	msg.Type = protocol.MessageType(msgtype.ProtoMessageTypeToString(pbMsg.Type))
+	msg.Type = messageNames[pbMsg.Type]
+	if msg.Type == "" {
+		msg.Type = "unknown"
+	}
 	msg.Payload = append([]byte(nil), pbMsg.Payload...) // 复制 payload 避免引用
 
 	return msg, nil

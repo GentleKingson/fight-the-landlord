@@ -1,7 +1,6 @@
 package room
 
 import (
-	"cmp"
 	"log"
 	"slices"
 	"time"
@@ -33,21 +32,26 @@ func (rm *RoomManager) CreateRoom(client types.ClientInterface) (*Room, error) {
 		CreatedAt:   time.Now(),
 	}
 
-	// 添加创建者
-	player := &RoomPlayer{
-		Client: client,
-		Seat:   0,
-		Ready:  false,
-	}
-	room.Players[client.GetID()] = player
-	room.PlayerOrder = append(room.PlayerOrder, client.GetID())
-	client.SetRoom(code)
-
+	room.addPlayerLocked(client, false)
 	rm.rooms[code] = room
 
 	log.Printf("🏠 房间 %s 已创建，玩家 %s", code, client.GetName())
 
 	return room, nil
+}
+
+// 调用方持有房间锁或正在创建房间，并已确认有空位。
+func (r *Room) addPlayerLocked(client types.ClientInterface, ready bool) int {
+	// PlayerOrder 按座位排列，第一个空位的编号也是插入下标。
+	seat := 0
+	for seat < len(r.PlayerOrder) && r.Players[r.PlayerOrder[seat]].Seat == seat {
+		seat++
+	}
+	id := client.GetID()
+	r.Players[id] = &RoomPlayer{Client: client, Seat: seat, Ready: ready}
+	r.PlayerOrder = slices.Insert(r.PlayerOrder, seat, id)
+	client.SetRoom(r.Code)
+	return seat
 }
 
 // JoinRoom 加入房间
@@ -75,26 +79,10 @@ func (rm *RoomManager) JoinRoom(client types.ClientInterface, code string) (*Roo
 		return nil, apperrors.ErrGameStarted
 	}
 
-	// 分配座位
-	used := [3]bool{}
-	for _, p := range room.Players {
-		used[p.Seat] = true
-	}
-	seat := slices.Index(used[:], false)
-	player := &RoomPlayer{
-		Client: client,
-		Seat:   seat,
-		Ready:  false,
-	}
-	room.Players[client.GetID()] = player
+	room.addPlayerLocked(client, false)
 	if !client.IsBot() {
 		room.AllOfflineAt = time.Time{}
 	}
-	room.PlayerOrder = append(room.PlayerOrder, client.GetID())
-	slices.SortFunc(room.PlayerOrder, func(a, b string) int {
-		return cmp.Compare(room.Players[a].Seat, room.Players[b].Seat)
-	})
-	client.SetRoom(code)
 
 	log.Printf("👤 玩家 %s 加入房间 %s", client.GetName(), code)
 
@@ -277,24 +265,10 @@ func (rm *RoomManager) StartRoom(client types.ClientInterface) error {
 
 	room.Players[client.GetID()].Ready = true
 	for len(room.Players) < 3 {
-		used := [3]bool{}
-		for _, p := range room.Players {
-			used[p.Seat] = true
-		}
-		seat := slices.Index(used[:], false)
 		botClient := botFactory()
-		botClient.SetRoom(room.Code)
-		room.Players[botClient.GetID()] = &RoomPlayer{
-			Client: botClient,
-			Seat:   seat,
-			Ready:  true,
-		}
-		room.PlayerOrder = append(room.PlayerOrder, botClient.GetID())
+		seat := room.addPlayerLocked(botClient, true)
 		log.Printf("🤖 Bot %s 补位加入房间 %s (座位 %d)", botClient.GetName(), room.Code, seat)
 	}
-	slices.SortFunc(room.PlayerOrder, func(a, b string) int {
-		return cmp.Compare(room.Players[a].Seat, room.Players[b].Seat)
-	})
 
 	if err := room.startGameLocked(); err != nil {
 		log.Printf("开始游戏失败: %v", err)

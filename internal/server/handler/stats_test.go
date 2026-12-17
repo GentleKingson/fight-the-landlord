@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
@@ -16,14 +14,9 @@ import (
 )
 
 func TestHandleGetLeaderboard_ForwardsTypeOffsetAndNormalizesUnknownType(t *testing.T) {
-	mr, err := miniredis.Run()
+	ldb, err := storage.OpenSQLite(t.Context(), testutil.NewSQLite(t).Path)
 	require.NoError(t, err)
-	defer mr.Close()
-
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	defer func() { _ = rdb.Close() }()
-
-	ldb := storage.NewLeaderboardManager(rdb)
+	defer ldb.Close()
 	ctx := context.Background()
 
 	// Historical player only in total leaderboard

@@ -211,6 +211,27 @@
   box-shadow: inset 0 0 0 1px rgba(185, 142, 68, .22), var(--shadow-soft);
 }
 
+.practice-entry { position: relative; display: grid; }
+.practice-entry select {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  height: 32px;
+  padding: 0 4px;
+  border: 1px solid #bc925a;
+  border-radius: 8px;
+  color: #663714;
+  background: #fff9ec;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px), (max-height: 520px) {
+  .practice-entry:has(select) .entry-tile { padding-bottom: 34px; grid-template-columns: auto 1fr; }
+  .practice-entry:has(select) .entry-tile span { display: none; }
+  .practice-entry select { inset: auto 8px 6px; height: 26px; width: calc(100% - 16px); }
+}
+
 .entry-tile strong {
   font-size: 17px;
 }

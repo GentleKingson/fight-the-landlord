@@ -28,6 +28,8 @@ interface ConnectionSlice {
 interface LobbySlice {
   roomRequest: 'create_room' | 'join_room' | 'ready' | 'cancel_ready' | 'start_game' | null;
   cancellingMatch: boolean;
+  defaultTier: string;
+  practiceTier: string;
   matchMode: 'practice' | 'online';
   phase: Phase;
   roomCode: string;

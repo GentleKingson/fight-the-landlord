@@ -9,7 +9,6 @@ import (
 
 	"github.com/palemoky/fight-the-landlord/internal/apperrors"
 	"github.com/palemoky/fight-the-landlord/internal/config"
-	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
 
@@ -58,7 +57,7 @@ func TestNotifyPlayerOffline_PartialOffline(t *testing.T) {
 func TestNotifyPlayerOffline_NotInRoom(t *testing.T) {
 	t.Parallel()
 
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	client := testutil.NewSimpleClient("p1", "Player1")
 
 	// Client not in any room - should not panic
@@ -71,7 +70,7 @@ func TestReconnectPlayer_Success(t *testing.T) {
 	t.Parallel()
 
 	// Setup
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	oldClient := testutil.NewSimpleClient("p1", "Player1")
 	newClient := testutil.NewSimpleClient("p1", "Player1") // Same ID, new connection
 
@@ -101,7 +100,7 @@ func TestReconnectPlayer_Success(t *testing.T) {
 func TestReconnectPlayer_RoomNotFound(t *testing.T) {
 	t.Parallel()
 
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	oldClient := testutil.NewSimpleClient("p1", "Player1")
 	newClient := testutil.NewSimpleClient("p1", "Player1")
 
@@ -115,7 +114,7 @@ func TestReconnectPlayer_RoomNotFound(t *testing.T) {
 func TestReconnectPlayer_PlayerNotInRoom(t *testing.T) {
 	t.Parallel()
 
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	client1 := testutil.NewSimpleClient("p1", "Player1")
 	oldClient := testutil.NewSimpleClient("p2", "Player2")
 	newClient := testutil.NewSimpleClient("p2", "Player2")
@@ -133,7 +132,7 @@ func TestReconnectPlayer_PlayerNotInRoom(t *testing.T) {
 func TestReconnectPlayer_NotInAnyRoom(t *testing.T) {
 	t.Parallel()
 
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	oldClient := testutil.NewSimpleClient("p1", "Player1")
 	newClient := testutil.NewSimpleClient("p1", "Player1")
 
@@ -145,7 +144,7 @@ func TestReconnectPlayer_NotInAnyRoom(t *testing.T) {
 func TestGenerateRoomCode_Uniqueness(t *testing.T) {
 	t.Parallel()
 
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
@@ -165,7 +164,7 @@ func TestCleanup_TimeoutRooms(t *testing.T) {
 	t.Parallel()
 
 	// Use short timeout for testing
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{})
+	rm := NewRoomManager(config.GameConfig{})
 	rm.roomTimeout = 100 * time.Millisecond
 	client := testutil.NewSimpleClient("p1", "Player1")
 
@@ -190,7 +189,7 @@ func TestCleanup_TimeoutRooms(t *testing.T) {
 func TestCleanup_DoesNotRemoveActiveRooms(t *testing.T) {
 	t.Parallel()
 
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	client := testutil.NewSimpleClient("p1", "Player1")
 
 	// Create room
@@ -207,7 +206,7 @@ func TestCleanup_DoesNotRemoveActiveRooms(t *testing.T) {
 func TestCleanup_DoesNotRemovePlayingRooms(t *testing.T) {
 	t.Parallel()
 
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{})
+	rm := NewRoomManager(config.GameConfig{})
 	rm.roomTimeout = 100 * time.Millisecond
 	client := testutil.NewSimpleClient("p1", "Player1")
 
@@ -261,7 +260,7 @@ func (*retentionBot) IsBot() bool { return true }
 
 func TestOfflineRoomRetentionIgnoresBotsAndResultHasOwnDeadline(t *testing.T) {
 	cfg := config.GameConfig{RoomTimeout: 10, OfflineRoomRetention: 5, ResultRetention: 30}
-	rm := NewRoomManager(nil, cfg)
+	rm := NewRoomManager(cfg)
 	human := testutil.NewSimpleClient("human", "Human")
 	r, err := rm.CreateRoom(human)
 	require.NoError(t, err)
@@ -293,7 +292,7 @@ func TestOfflineRoomRetentionIgnoresBotsAndResultHasOwnDeadline(t *testing.T) {
 
 func TestRecoveredRoomUsesOriginalRetentionPolicy(t *testing.T) {
 	for _, ended := range []bool{false, true} {
-		rm := NewRoomManager(nil, config.GameConfig{OfflineRoomRetention: 1, ResultRetention: 1})
+		rm := NewRoomManager(config.GameConfig{OfflineRoomRetention: 1, ResultRetention: 1})
 		client := testutil.NewSimpleClient("player", "Player")
 		r, err := rm.CreateRoom(client)
 		require.NoError(t, err)
@@ -315,7 +314,7 @@ func TestRecoveredRoomUsesOriginalRetentionPolicy(t *testing.T) {
 
 func fullTestRoom(t *testing.T) (*RoomManager, *Room, []*testutil.SimpleClient) {
 	t.Helper()
-	rm := NewRoomManager(storage.NewRedisStore(nil), config.GameConfig{RoomTimeout: 10})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 10})
 	clients := []*testutil.SimpleClient{
 		testutil.NewSimpleClient("p1", "Player1"),
 		testutil.NewSimpleClient("p2", "Player2"),

@@ -10,12 +10,16 @@
 
 规范依据：[Go Code Review Comments](https://go.dev/wiki/CodeReviewComments)、[Google Go Style](https://google.github.io/styleguide/go/)、[React Effect 指南](https://react.dev/learn/you-might-not-need-an-effect)、[TypeScript Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)、[Google TypeScript Style](https://google.github.io/styleguide/tsguide.html)、[PEP 8](https://peps.python.org/pep-0008/)、[unittest](https://docs.python.org/3.12/library/unittest.html)。仓库业务约束优先，规范不作为批量机械改写的依据。
 
+## 通信协议基线
+
+`make check-proto` 核对生成文件、Go 消息的 JSON 字段与网页接收类型。网页请求使用通用对象，发送字段由行为测试检查。运行 `go test ./internal/protocol/codec -run TestCrossLanguageFrames` 和 `npm --prefix web test -- tests/codec.test.ts` 验证同一组 [跨语言样本](../testdata/protocol-frames.json)。其中人机练习请求来自网页编码器，重连和结算响应来自 Go 编码器。协议变化时先核对旧样本兼容性，避免直接覆盖基线。
+
 ## 验证命令
 
 ```bash
 make lint
 go build ./...
-DDZ_REDIS_INTEGRATION=1 go test -race -count=1 -p 4 ./...
+go test -race -count=1 -p 4 ./...
 python3 -m unittest discover -s scripts/tests -v
 npm test --prefix web
 npm run build --prefix web
@@ -25,7 +29,7 @@ uv run --project douzero --locked ruff check douzero
 uv run --project douzero --locked python -m unittest discover -s douzero/tests -v
 ```
 
-Redis 集成测试需要 `redis-server` 与 `redis-cli` 位于 PATH。启动 Redis 和构建后的 Go 服务后，设置 `DDZ_LIVE_URL` 执行 `npm run test:e2e --prefix web`，包含真实三人房间和关闭末个标签页后的重连测试。默认浏览器测试启动 Vite 开发服务器。
+在线备份测试需安装带 sqlite3 标准库的 Python 3 和 sha256sum。启动使用默认 SQLite 的 Go 服务后，设置 `DDZ_LIVE_URL` 执行 `npm run test:e2e --prefix web`，包含真实三人房间和关闭末个标签页后的重连测试。默认浏览器测试启动 Vite 开发服务器。
 
 Python 的 `uv sync --inexact` 保留安装脚本编译的 nanopokerlib。真实 Marvel 权重测试需要先执行 `scripts/setup-marvel.sh`、提供两份权重，然后设置 `MARVEL_INTEGRATION=1`。无权重回归必须明确报告该测试跳过。
 
@@ -33,7 +37,7 @@ Python 的 `uv sync --inexact` 保留安装脚本编译的 nanopokerlib。真实
 
 | 调整 | 保留保障 |
 | --- | --- |
-| session、storage 目录迁移 | 原 Go 测试随包迁移，断言保留；共享 Redis 夹具复用，自动关闭客户端 |
+| session、storage 目录迁移 | 原 Go 测试随包迁移，断言保留；使用临时 SQLite 文件，自动关闭连接 |
 | UI 类型归位、抽屉提取、在线状态分支合并 | 保留全部前端单测和浏览器回归，包括焦点、Escape、出牌、结算与重连 |
 | 经典规则计算从 HTTP 入口迁出 | 共享 `testdata/classic-rules.json` 分类、比较、出牌生成测试保持；合并同义过滤函数后，250 组固定种子随机输入与原实现逐项一致 |
 | ONNX 历史特征测试迁移 | Marvel 编码测试覆盖炸弹动作及两次 PASS；保留初始手牌、历史一致性、农民共享策略测试 |

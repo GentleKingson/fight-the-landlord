@@ -180,9 +180,9 @@ func (s *Server) Shutdown() {
 	}
 	s.clientsMu.Unlock()
 
-	// 关闭 Redis
+	// 关闭持久化存储
 	s.SuspendRecovery()
-	_ = s.redis.Close()
+	_ = s.store.Close()
 
 	log.Println("服务器已关闭")
 }

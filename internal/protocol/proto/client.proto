@@ -13,6 +13,10 @@ message PingPayload {
   int64 timestamp = 1;
 }
 
+message PracticeMatchPayload {
+  string tier = 1;
+}
+
 // JoinRoomPayload 加入房间请求
 message JoinRoomPayload {
   string room_code = 1;

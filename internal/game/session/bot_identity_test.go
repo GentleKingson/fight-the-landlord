@@ -18,7 +18,7 @@ func (*identityBotClient) IsBot() bool { return true }
 
 func TestReconnectPreservesBotIdentity(t *testing.T) {
 	cfg := config.GameConfig{BidTimeout: 600, TurnTimeout: 600}
-	manager := room.NewRoomManager(nil, cfg)
+	manager := room.NewRoomManager(cfg)
 	human := testutil.NewSimpleClient("bot-human", "机器人")
 	r, err := manager.CreateRoom(human)
 	require.NoError(t, err)

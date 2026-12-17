@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 
@@ -19,13 +18,14 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
 	"github.com/palemoky/fight-the-landlord/internal/storage"
+	"github.com/palemoky/fight-the-landlord/internal/testutil"
 	"github.com/palemoky/fight-the-landlord/internal/types"
 )
 
-func identityServer(t *testing.T, redis *miniredis.Miniredis) (gameServer *Server, httpServer *httptest.Server) {
+func identityServer(t *testing.T, file *testutil.SQLiteFixture) (gameServer *Server, httpServer *httptest.Server) {
 	t.Helper()
 	cfg := config.Default()
-	cfg.Redis.Addr = redis.Addr()
+	cfg.SQLitePath = file.Path
 	cfg.Security.RateLimit.MaxPerSecond = 1000
 	cfg.Security.RateLimit.MaxPerMinute = 10000
 	cfg.Game.BidTimeout, cfg.Game.TurnTimeout, cfg.Game.OfflineWaitTimeout = 600, 600, 600
@@ -47,7 +47,7 @@ func identityServer(t *testing.T, redis *miniredis.Miniredis) (gameServer *Serve
 			}
 			_ = c.conn.Close()
 		}
-		_ = s.redis.Close()
+		_ = s.store.Close()
 	})
 	return s, httpServer
 }
@@ -95,8 +95,8 @@ func sendIdentityMessage(t *testing.T, conn *websocket.Conn, typ protocol.Messag
 }
 
 func TestCookieIdentityRefreshReopenReplacementAndRestart(t *testing.T) {
-	redis := miniredis.RunT(t)
-	s, web := identityServer(t, redis)
+	file := testutil.NewSQLite(t)
+	s, web := identityServer(t, file)
 	first, cookies := dialIdentity(t, web.URL, nil)
 	connected := receivePayload[protocol.ConnectedPayload](t, first, protocol.MsgConnected)
 	require.Len(t, cookies, 1)
@@ -105,7 +105,7 @@ func TestCookieIdentityRefreshReopenReplacementAndRestart(t *testing.T) {
 	require.Equal(t, http.SameSiteStrictMode, cookie.SameSite)
 	require.Greater(t, cookie.MaxAge, 24*60*60)
 	require.True(t, cookie.Expires.After(time.Now()))
-	require.NotContains(t, redis.Dump(), strings.Split(cookie.Value, ".")[1])
+	require.NotContains(t, file.Guests(t), strings.Split(cookie.Value, ".")[1])
 	sendIdentityMessage(t, first, protocol.MsgCreateRoom, nil)
 	created := receivePayload[protocol.RoomCreatedPayload](t, first, protocol.MsgRoomCreated)
 	// Refresh / second tab: cookie alone restores the same waiting room and evicts the previous connection.
@@ -128,24 +128,24 @@ func TestCookieIdentityRefreshReopenReplacementAndRestart(t *testing.T) {
 	third, _ := dialIdentity(t, web.URL, cookie)
 	got := receivePayload[protocol.ReconnectedPayload](t, third, protocol.MsgReconnected)
 	require.Equal(t, created.RoomCode, got.RoomCode)
-	require.NoError(t, s.leaderboard.RecordGameResultOnce(context.Background(), storage.GameResult{GameID: "seed", PlayerID: connected.PlayerID, PlayerName: connected.PlayerName, IsWinner: true, Score: 2, EndedAt: time.Now()}))
+	require.NoError(t, s.store.RecordGameResultOnce(context.Background(), storage.GameResult{GameID: "seed", PlayerID: connected.PlayerID, PlayerName: connected.PlayerName, IsWinner: true, Score: 2, EndedAt: time.Now()}))
 	_ = third.Close()
 	web.Close()
-	// Another server instance represents a restart: Redis identity/stats survive; rooms do not.
-	restarted, nextWeb := identityServer(t, redis)
+	// Another server instance represents a restart: SQLite identity/stats survive; rooms do not.
+	restarted, nextWeb := identityServer(t, file)
 	fourth, _ := dialIdentity(t, nextWeb.URL, cookie)
 	got = receivePayload[protocol.ReconnectedPayload](t, fourth, protocol.MsgReconnected)
 	require.Equal(t, connected.PlayerID, got.PlayerID)
 	require.Equal(t, connected.PlayerName, got.PlayerName)
 	require.Empty(t, got.RoomCode)
-	stats, err := restarted.leaderboard.GetPlayerStats(context.Background(), got.PlayerID)
+	stats, err := restarted.store.GetPlayerStats(context.Background(), got.PlayerID)
 	require.NoError(t, err)
 	require.Equal(t, 1, stats.TotalGames)
 }
 
-func TestIdentityOriginRedisFailureAndTampering(t *testing.T) {
-	redis := miniredis.RunT(t)
-	s, web := identityServer(t, redis)
+func TestIdentityOriginSQLiteFailureAndTampering(t *testing.T) {
+	file := testutil.NewSQLite(t)
+	s, web := identityServer(t, file)
 	conn, cookies := dialIdentity(t, web.URL, nil)
 	original := receivePayload[protocol.ConnectedPayload](t, conn, protocol.MsgConnected)
 	cookie := cookies[0]
@@ -157,7 +157,7 @@ func TestIdentityOriginRedisFailureAndTampering(t *testing.T) {
 		require.Error(t, err)
 		require.Equal(t, http.StatusForbidden, resp.StatusCode)
 	}
-	redis.SetError("ERR unavailable")
+	file.Exec(t, "ALTER TABLE guests RENAME TO unavailable")
 	_, failed, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(web.URL, "http")+"/ws", http.Header{"Origin": {web.URL}, "Cookie": {cookie.String()}})
 	if failed != nil {
 		_ = failed.Body.Close()
@@ -166,7 +166,7 @@ func TestIdentityOriginRedisFailureAndTampering(t *testing.T) {
 	require.Equal(t, http.StatusServiceUnavailable, failed.StatusCode)
 	require.Empty(t, failed.Cookies())
 	require.Equal(t, original.PlayerID, s.GetClientByID(original.PlayerID).GetID())
-	redis.SetError("")
+	file.Exec(t, "ALTER TABLE unavailable RENAME TO guests")
 	recovered, _ := dialIdentity(t, web.URL, cookie)
 	require.Equal(t, original.PlayerID, receivePayload[protocol.ReconnectedPayload](t, recovered, protocol.MsgReconnected).PlayerID)
 	bad := *cookie
@@ -195,8 +195,8 @@ func TestQueuedMatchCannotUseReplacedConnection(t *testing.T) {
 }
 
 func TestCookieRecoversGameAndOfflineSettlementWithoutSecondGame(t *testing.T) {
-	redis := miniredis.RunT(t)
-	s, web := identityServer(t, redis)
+	file := testutil.NewSQLite(t)
+	s, web := identityServer(t, file)
 	sockets := make([]*websocket.Conn, 3)
 	cookies := make([]*http.Cookie, 3)
 	players := make([]types.ClientInterface, 3)
@@ -211,7 +211,7 @@ func TestCookieRecoversGameAndOfflineSettlementWithoutSecondGame(t *testing.T) {
 	s.connectionMu.Lock()
 	r, err := s.roomManager.CreateMatchedRoom(players)
 	require.NoError(t, err)
-	gs := session.NewGameSession(r, s.leaderboard, s.config.Game)
+	gs := session.NewGameSession(r, s.store, s.config.Game)
 	s.handler.SetGameSession(r.Code, gs)
 	gs.Start()
 	s.connectionMu.Unlock()
@@ -282,7 +282,7 @@ func TestCookieRecoversGameAndOfflineSettlementWithoutSecondGame(t *testing.T) {
 	}
 	require.Zero(t, net)
 	require.Eventually(t, func() bool {
-		entries, err := s.leaderboard.GetLeaderboard(t.Context(), "total", 0, 3)
+		entries, err := s.store.GetLeaderboard(t.Context(), "total", 0, 3)
 		return err == nil && len(entries) == 3
 	}, 3*time.Second, 10*time.Millisecond)
 	sendIdentityMessage(t, returned, protocol.MsgGetStats, nil)
@@ -307,8 +307,8 @@ func TestCookieRecoversGameAndOfflineSettlementWithoutSecondGame(t *testing.T) {
 }
 
 func TestRejectedOriginDoesNotCreateIdentity(t *testing.T) {
-	redis := miniredis.RunT(t)
-	_, web := identityServer(t, redis)
+	file := testutil.NewSQLite(t)
+	_, web := identityServer(t, file)
 	for _, origin := range []string{"", "null", "https://evil.example", web.URL + "/path"} {
 		t.Run(origin, func(t *testing.T) {
 			headers := http.Header{}
@@ -324,7 +324,7 @@ func TestRejectedOriginDoesNotCreateIdentity(t *testing.T) {
 			_ = resp.Body.Close()
 			require.Equal(t, http.StatusForbidden, resp.StatusCode)
 			require.Empty(t, resp.Cookies())
-			require.Empty(t, redis.Keys())
+			require.Empty(t, file.Guests(t))
 		})
 	}
 }

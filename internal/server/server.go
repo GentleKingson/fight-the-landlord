@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/redis/go-redis/v9"
 
 	"github.com/palemoky/fight-the-landlord/internal/bot"
 	"github.com/palemoky/fight-the-landlord/internal/config"
@@ -39,9 +38,7 @@ type Server struct {
 	recoveryCancel context.CancelFunc
 	recoveryLoaded bool // Startup restoration is idempotent within this process.
 	config         *config.Config
-	redis          *redis.Client
-	redisStore     *storage.RedisStore
-	leaderboard    *storage.LeaderboardManager
+	store          *storage.SQLiteStore
 	roomManager    *room.RoomManager
 	matcher        *match.Matcher
 	sessionManager *session.SessionManager
@@ -68,20 +65,6 @@ type Server struct {
 	maintenanceMu   sync.RWMutex
 }
 
-func connectRedis(ctx context.Context, cfg config.RedisConfig) (*redis.Client, error) {
-	rdb := redis.NewClient(&redis.Options{
-		ContextTimeoutEnabled: true,
-		Addr:                  cfg.Addr,
-		Password:              cfg.Password,
-		DB:                    cfg.DB,
-	})
-	if err := rdb.Ping(ctx).Err(); err != nil {
-		_ = rdb.Close()
-		return nil, fmt.Errorf("redis 连接失败: %w", err)
-	}
-	return rdb, nil
-}
-
 func newBotEngine(cfg config.BotConfig) bot.DecisionEngine {
 	if !cfg.Enabled {
 		return nil
@@ -96,6 +79,9 @@ func newBotEngine(cfg config.BotConfig) bot.DecisionEngine {
 
 // NewServer 创建服务器实例
 func NewServer(cfg *config.Config) (*Server, error) {
+	if cfg.BOT.DefaultTier != "" && !config.ValidTier(cfg.BOT.DefaultTier) {
+		return nil, fmt.Errorf("GGML_DEFAULT_TIER must be L0 through L6")
+	}
 	if cfg.Server.IdentityTTL < 0 || cfg.Game.OfflineRoomRetention < 0 || cfg.Game.ResultRetention < 0 || cfg.Game.OfflineWaitTimeout < 0 {
 		return nil, fmt.Errorf("identity and retention durations must be non-negative")
 	}
@@ -105,10 +91,11 @@ func NewServer(cfg *config.Config) (*Server, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	rdb, err := connectRedis(ctx, cfg.Redis)
+	store, err := storage.OpenSQLite(ctx, cfg.SQLitePath)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open SQLite: %w", err)
 	}
+	log.Printf("已启用 SQLite WAL，数据库文件 %s", cfg.SQLitePath)
 
 	var sem chan struct{}
 	if cfg.Server.MaxConnections > 0 {
@@ -117,9 +104,7 @@ func NewServer(cfg *config.Config) (*Server, error) {
 
 	s := &Server{
 		config:         cfg,
-		redis:          rdb,
-		redisStore:     storage.NewRedisStore(rdb),
-		leaderboard:    storage.NewLeaderboardManager(rdb),
+		store:          store,
 		clients:        make(map[string]*Client),
 		sessionManager: session.NewSessionManager(cfg.Game.ResultRetentionDuration()),
 		rateLimiter: NewRateLimiter(
@@ -135,14 +120,13 @@ func NewServer(cfg *config.Config) (*Server, error) {
 		semaphore:      sem,
 	}
 
-	s.roomManager = room.NewRoomManager(s.redisStore, cfg.Game)
+	s.roomManager = room.NewRoomManager(cfg.Game)
 	botEngine := newBotEngine(cfg.BOT)
 
 	s.matcher = match.NewMatcher(match.MatcherDeps{
 		RoomManager: s.roomManager,
 		WithClients: s.withActiveClients,
-		RedisStore:  s.redisStore,
-		Leaderboard: s.leaderboard,
+		Store:       s.store,
 		GameConfig:  cfg.Game,
 		BotEngine:   botEngine,
 		BotConfig:   cfg.BOT,
@@ -155,7 +139,7 @@ func NewServer(cfg *config.Config) (*Server, error) {
 		Server:         s,
 		RoomManager:    s.roomManager,
 		Matcher:        s.matcher,
-		Leaderboard:    s.leaderboard,
+		Leaderboard:    s.store,
 		SessionManager: s.sessionManager,
 	})
 
@@ -168,7 +152,7 @@ func NewServer(cfg *config.Config) (*Server, error) {
 	s.roomManager.SetOnGameStart(s.startRoomGame)
 	if err := s.restoreGames(ctx, botEngine); err != nil {
 		s.SuspendRecovery()
-		_ = rdb.Close()
+		_ = s.store.Close()
 		return nil, fmt.Errorf("restore games: %w", err)
 	}
 	recoveryCtx, recoveryCancel := context.WithCancel(context.Background())
@@ -182,7 +166,7 @@ func NewServer(cfg *config.Config) (*Server, error) {
 }
 
 func (s *Server) startRoomGame(r *room.Room) {
-	gs := session.NewGameSession(r, s.leaderboard, s.config.Game)
+	gs := session.NewGameSession(r, s.store, s.config.Game)
 	for _, client := range r.GetClients() {
 		if b, ok := client.(*bot.BotClient); ok {
 			b.SetSession(gs)

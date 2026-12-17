@@ -4,13 +4,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
-	redisserver "github.com/alicebob/miniredis/v2/server"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 
@@ -20,12 +16,13 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
+	"github.com/palemoky/fight-the-landlord/internal/testutil"
 	"github.com/palemoky/fight-the-landlord/internal/types"
 )
 
-func connectedRecoveryGame(t *testing.T, mr *miniredis.Miniredis) (server *Server, httpServer *httptest.Server, guestCookies []*http.Cookie, gameRoom *room.Room, game *session.GameSession) {
+func connectedRecoveryGame(t *testing.T, file *testutil.SQLiteFixture) (server *Server, httpServer *httptest.Server, guestCookies []*http.Cookie, gameRoom *room.Room, game *session.GameSession) {
 	t.Helper()
-	s, web := identityServer(t, mr)
+	s, web := identityServer(t, file)
 	cookies := make([]*http.Cookie, 3)
 	players := make([]types.ClientInterface, 3)
 	for i := range players {
@@ -38,7 +35,7 @@ func connectedRecoveryGame(t *testing.T, mr *miniredis.Miniredis) (server *Serve
 	defer s.connectionMu.Unlock()
 	r, err := s.roomManager.CreateMatchedRoom(players)
 	require.NoError(t, err)
-	gs := session.NewGameSession(r, s.leaderboard, s.config.Game)
+	gs := session.NewGameSession(r, s.store, s.config.Game)
 	s.handler.SetGameSession(r.Code, gs)
 	gs.Start()
 	return s, web, cookies, r, gs
@@ -76,8 +73,8 @@ func completeRecoveryGame(t *testing.T, gs *session.GameSession, sm *session.Ses
 }
 
 func TestRecoveredSettlementCleanupPreservesNewActiveGame(t *testing.T) {
-	mr := miniredis.RunT(t)
-	original, _, cookies, oldRoom, oldGame := connectedRecoveryGame(t, mr)
+	file := testutil.NewSQLite(t)
+	original, _, cookies, oldRoom, oldGame := connectedRecoveryGame(t, file)
 	id := oldRoom.PlayerOrder[0]
 	completeRecoveryGame(t, oldGame, original.sessionManager, id)
 	original.connectionMu.Lock()
@@ -87,14 +84,14 @@ func TestRecoveredSettlementCleanupPreservesNewActiveGame(t *testing.T) {
 	}
 	newRoom, err := original.roomManager.CreateMatchedRoom(players)
 	require.NoError(t, err)
-	newGame := session.NewGameSession(newRoom, original.leaderboard, original.config.Game)
+	newGame := session.NewGameSession(newRoom, original.store, original.config.Game)
 	original.handler.SetGameSession(newRoom.Code, newGame)
 	newGame.Start()
 	original.connectionMu.Unlock()
 	expected := newGame.BuildGameStateDTO(id, original.sessionManager)
 	original.SuspendRecovery()
 
-	restarted, web := identityServer(t, mr)
+	restarted, web := identityServer(t, file)
 	require.Len(t, restarted.handler.GameSessions(), 2)
 	require.Equal(t, newRoom.Code, restarted.sessionManager.Snapshot(id).RoomCode)
 	retained := restarted.roomManager.GetRoom(oldRoom.Code)
@@ -119,14 +116,13 @@ func TestRecoveredSettlementCleanupPreservesNewActiveGame(t *testing.T) {
 }
 
 func TestPendingSettlementSurvivesRestartAndReconnect(t *testing.T) {
-	mr := miniredis.RunT(t)
-	original, web, cookies, r, gs := connectedRecoveryGame(t, mr)
+	file := testutil.NewSQLite(t)
+	original, web, cookies, r, gs := connectedRecoveryGame(t, file)
 	playerID := r.PlayerOrder[0]
-	badStatsKey := "player:stats:v2:" + r.PlayerOrder[2]
-	require.NoError(t, mr.Set(badStatsKey, "invalid"))
+	file.Exec(t, "CREATE TRIGGER fail_score BEFORE INSERT ON standings WHEN new.player=(SELECT id FROM guests ORDER BY rowid LIMIT 1 OFFSET 2) BEGIN SELECT RAISE(ABORT,'invalid stats'); END")
 	completeRecoveryGame(t, gs, original.sessionManager, playerID)
 	gameID := gs.BuildGameStateDTO(playerID, original.sessionManager).GameID
-	require.Error(t, original.redisStore.DrainSettlements(t.Context()))
+	require.Error(t, original.store.DrainSettlements(t.Context()))
 	status := func(server *Server, cookie *http.Cookie) int {
 		req := httptest.NewRequest(http.MethodGet, "/api/points/"+gameID, http.NoBody)
 		if cookie != nil {
@@ -142,17 +138,17 @@ func TestPendingSettlementSurvivesRestartAndReconnect(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, status(original, outsider[0]))
 	original.SuspendRecovery()
 
-	restarted, reopened := identityServer(t, mr)
+	restarted, reopened := identityServer(t, file)
 	conn, _ := dialIdentity(t, reopened.URL, cookies[0])
 	recovered := receivePayload[protocol.ReconnectedPayload](t, conn, protocol.MsgReconnected)
 	require.Equal(t, gameID, recovered.GameState.GameID)
 	result := receivePayload[protocol.GameOverPayload](t, conn, protocol.MsgGameOver)
 	require.Equal(t, gameID, result.GameID)
 	require.Equal(t, http.StatusAccepted, status(restarted, cookies[0]))
-	mr.Del(badStatsKey)
+	file.Exec(t, "DROP TRIGGER fail_score")
 	require.Eventually(t, func() bool { return status(restarted, cookies[0]) == http.StatusNoContent }, 5*time.Second, 20*time.Millisecond)
 	for _, score := range result.Scores {
-		stats, err := restarted.leaderboard.GetPlayerStats(t.Context(), score.PlayerID)
+		stats, err := restarted.store.GetPlayerStats(t.Context(), score.PlayerID)
 		require.NoError(t, err)
 		require.NotNil(t, stats)
 		require.Equal(t, score.Score, stats.Score)
@@ -163,23 +159,15 @@ func TestPendingSettlementSurvivesRestartAndReconnect(t *testing.T) {
 func TestFailedRecoveryClosesSocketAndRetryRestoresSnapshot(t *testing.T) {
 	for _, pendingBeforeReplacement := range []bool{true, false} {
 		t.Run(fmt.Sprintf("pending_before_replacement=%v", pendingBeforeReplacement), func(t *testing.T) {
-			mr := miniredis.RunT(t)
-			var failWrites atomic.Bool
-			mr.Server().SetPreHook(func(peer *redisserver.Peer, cmd string, args ...string) bool {
-				if failWrites.Load() && (cmd == "EVAL" || cmd == "EVALSHA") && len(args) > 2 && strings.HasPrefix(args[2], "game:v2:") {
-					peer.WriteError("READONLY game writes temporarily unavailable")
-					return true
-				}
-				return false
-			})
-			s, web, cookies, r, gs := connectedRecoveryGame(t, mr)
+			file := testutil.NewSQLite(t)
+			s, web, cookies, r, gs := connectedRecoveryGame(t, file)
 			id := r.PlayerOrder[0]
 			expected := gs.BuildGameStateDTO(id, s.sessionManager)
 			previous := s.GetClientByID(id)
-			failWrites.Store(pendingBeforeReplacement)
+			file.FailWrites(t, pendingBeforeReplacement)
 			previous.Close()
 			require.Eventually(t, func() bool { return s.GetClientByID(id) == nil }, time.Second, time.Millisecond)
-			failWrites.Store(true)
+			file.FailWrites(t, true)
 
 			failed, _ := dialIdentity(t, web.URL, cookies[0])
 			receivePayload[protocol.ConnectedPayload](t, failed, protocol.MsgConnected)
@@ -188,7 +176,7 @@ func TestFailedRecoveryClosesSocketAndRetryRestoresSnapshot(t *testing.T) {
 			require.True(t, websocket.IsCloseError(err, websocket.CloseNormalClosure), "failed recovery must trigger automatic reconnect, got %v", err)
 			require.Eventually(t, func() bool { return s.GetClientByID(id) == nil }, time.Second, time.Millisecond)
 			require.Equal(t, r.Code, s.sessionManager.Snapshot(id).RoomCode)
-			r.SerializeForRedis(func() {
+			r.WithReadLock(func() {
 				if pendingBeforeReplacement {
 					require.Same(t, previous, r.Players[id].Client)
 				} else {
@@ -196,7 +184,7 @@ func TestFailedRecoveryClosesSocketAndRetryRestoresSnapshot(t *testing.T) {
 				}
 			})
 
-			failWrites.Store(false)
+			file.FailWrites(t, false)
 			retry, _ := dialIdentity(t, web.URL, cookies[0])
 			restored := receivePayload[protocol.ReconnectedPayload](t, retry, protocol.MsgReconnected)
 			require.Equal(t, r.Code, restored.RoomCode)
@@ -210,7 +198,7 @@ func TestFailedRecoveryClosesSocketAndRetryRestoresSnapshot(t *testing.T) {
 }
 
 func TestReconnectClearsMissingRoomAssociation(t *testing.T) {
-	s, web := identityServer(t, miniredis.RunT(t))
+	s, web := identityServer(t, testutil.NewSQLite(t))
 	first, cookies := dialIdentity(t, web.URL, nil)
 	identity := receivePayload[protocol.ConnectedPayload](t, first, protocol.MsgConnected)
 	s.sessionManager.SetRoom(identity.PlayerID, "missing-room")

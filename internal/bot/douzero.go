@@ -18,8 +18,19 @@ const douzeroTimeout = 5 * time.Second
 
 // DouZeroEngine 调用 Python DouZero HTTP 服务做决策
 type DouZeroEngine struct {
+	tier       string
 	serviceURL string
 	httpClient *http.Client
+}
+
+// WithTier shares the HTTP client while keeping each table's difficulty immutable.
+func WithTier(engine DecisionEngine, tier string) DecisionEngine {
+	if e, ok := engine.(*DouZeroEngine); ok && tier != "" {
+		scoped := *e
+		scoped.tier = tier
+		return &scoped
+	}
+	return engine
 }
 
 // NewDouZeroEngine 创建 DouZero 引擎
@@ -53,6 +64,7 @@ func ranksToDouZeroInts(ranks []card.Rank) []int {
 }
 
 type douzeroRequest struct {
+	Tier                  string         `json:"tier,omitempty"`
 	Position              string         `json:"position"`
 	Hand                  []int          `json:"hand"`
 	BottomCards           []int          `json:"bottom_cards"`
@@ -140,6 +152,7 @@ func (e *DouZeroEngine) buildRequest(gctx GameContext) douzeroRequest {
 	}
 
 	return douzeroRequest{
+		Tier:                  e.tier,
 		Position:              gctx.DouZeroPos,
 		Hand:                  card.DouZeroCards(gctx.Hand),
 		BottomCards:           card.DouZeroCards(gctx.BottomCards),

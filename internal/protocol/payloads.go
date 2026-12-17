@@ -7,6 +7,10 @@ type PingPayload struct {
 	Timestamp int64 `json:"timestamp"` // 客户端时间戳（毫秒）
 }
 
+type PracticeMatchPayload struct {
+	Tier string `json:"tier,omitempty"`
+}
+
 // JoinRoomPayload 加入房间请求
 type JoinRoomPayload struct {
 	RoomCode string `json:"room_code"`
@@ -35,16 +39,18 @@ type GetLeaderboardPayload struct {
 
 // ConnectedPayload 连接成功响应
 type ConnectedPayload struct {
-	PlayerID   string `json:"player_id"`
-	PlayerName string `json:"player_name"`
+	DefaultTier string `json:"default_tier,omitempty"`
+	PlayerID    string `json:"player_id"`
+	PlayerName  string `json:"player_name"`
 }
 
 // ReconnectedPayload 重连成功响应
 type ReconnectedPayload struct {
-	PlayerID   string        `json:"player_id"`
-	PlayerName string        `json:"player_name"`
-	RoomCode   string        `json:"room_code,omitempty"`  // 如果在房间中
-	GameState  *GameStateDTO `json:"game_state,omitempty"` // 如果在游戏中
+	PracticeTier string        `json:"practice_tier,omitempty"`
+	PlayerID     string        `json:"player_id"`
+	PlayerName   string        `json:"player_name"`
+	RoomCode     string        `json:"room_code,omitempty"`  // 如果在房间中
+	GameState    *GameStateDTO `json:"game_state,omitempty"` // 如果在游戏中
 }
 
 // GameStateDTO 游戏状态数据传输对象（用于重连恢复）

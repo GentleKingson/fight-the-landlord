@@ -2,18 +2,14 @@ package server
 
 import (
 	"context"
-	"fmt"
-	"net"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	"github.com/palemoky/fight-the-landlord/internal/bot"
@@ -30,7 +26,7 @@ func TestRecoveryServerProcess(t *testing.T) {
 		t.Skip("subprocess helper")
 	}
 	cfg := config.Default()
-	cfg.Redis.Addr = os.Getenv("DDZ_RECOVERY_REDIS")
+	cfg.SQLitePath = os.Getenv("DDZ_RECOVERY_DB")
 	cfg.Game.BidTimeout, cfg.Game.TurnTimeout = 600, 600
 	cfg.Security.RateLimit.MaxPerSecond, cfg.Security.RateLimit.MaxPerMinute = 1000, 10000
 	s, err := NewServer(cfg)
@@ -46,14 +42,14 @@ func TestRecoveryServerProcess(t *testing.T) {
 	select {}
 }
 
-func startRecoveryProcess(t *testing.T, redisAddr string) (url string, kill func()) {
+func startRecoveryProcess(t *testing.T, dbPath string) (url string, kill func()) {
 	t.Helper()
 	dir := t.TempDir()
 	urlFile := filepath.Join(dir, "url")
 	bin, err := os.Executable()
 	require.NoError(t, err)
 	cmd := exec.Command(bin, "-test.run=^TestRecoveryServerProcess$")
-	cmd.Env = append(os.Environ(), "DDZ_RECOVERY_CHILD=1", "DDZ_RECOVERY_REDIS="+redisAddr, "DDZ_RECOVERY_DIR="+dir)
+	cmd.Env = append(os.Environ(), "DDZ_RECOVERY_CHILD=1", "DDZ_RECOVERY_DB="+dbPath, "DDZ_RECOVERY_DIR="+dir)
 	logFile, err := os.Create(filepath.Join(dir, "server.log"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = logFile.Close() })
@@ -66,37 +62,9 @@ func startRecoveryProcess(t *testing.T, redisAddr string) (url string, kill func
 	return url, kill
 }
 
-func startRealRedis(t *testing.T, dir, port, aof string) (addr string, kill func()) {
-	t.Helper()
-	cmd := exec.Command("redis-server", "--bind", "127.0.0.1", "--port", port, "--dir", dir,
-		"--appendonly", aof, "--appendfsync", "always", "--save", "", "--logfile", filepath.Join(dir, "redis.log"))
-	require.NoError(t, cmd.Start())
-	var once sync.Once
-	kill = func() { once.Do(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }) }
-	t.Cleanup(kill)
-	addr = "127.0.0.1:" + port
-	rdb := redis.NewClient(&redis.Options{Addr: addr})
-	defer rdb.Close()
-	require.Eventually(t, func() bool { return rdb.Ping(context.Background()).Err() == nil }, 5*time.Second, 20*time.Millisecond)
-	return addr, kill
-}
-
-func unusedRedisPort(t *testing.T) string {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	port := fmt.Sprint(listener.Addr().(*net.TCPAddr).Port)
-	require.NoError(t, listener.Close())
-	return port
-}
-
-func TestProcessCrashRedisRestartAndBackupRecovery(t *testing.T) {
-	if os.Getenv("DDZ_REDIS_INTEGRATION") != "1" {
-		t.Skip("set DDZ_REDIS_INTEGRATION=1 with redis-server and redis-cli on PATH")
-	}
-	redisDir, port := t.TempDir(), unusedRedisPort(t)
-	addr, killRedis := startRealRedis(t, redisDir, port, "yes")
-	url, killServer := startRecoveryProcess(t, addr)
+func TestProcessCrashSQLiteRestartAndBackupRecovery(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "game.sqlite")
+	url, killServer := startRecoveryProcess(t, dbPath)
 	first, cookies := dialIdentity(t, url, nil)
 	identity := receivePayload[protocol.ReconnectedPayload](t, first, protocol.MsgReconnected)
 	for range 2 {
@@ -106,12 +74,12 @@ func TestProcessCrashRedisRestartAndBackupRecovery(t *testing.T) {
 	}
 	sendIdentityMessage(t, first, protocol.MsgQuickMatch, nil)
 	receivePayload[protocol.DealCardsPayload](t, first, protocol.MsgDealCards)
-	rdb := redis.NewClient(&redis.Options{Addr: addr})
-	t.Cleanup(func() { _ = rdb.Close() })
-	store := storage.NewRedisStore(rdb)
+	store, err := storage.OpenSQLite(t.Context(), dbPath)
+	require.NoError(t, err)
 	records, err := store.LoadGames(context.Background())
 	require.NoError(t, err)
 	require.Len(t, records, 1)
+	require.NoError(t, store.Close())
 	record := records[0]
 	snapshot, err := session.DecodeSnapshot(record)
 	require.NoError(t, err)
@@ -132,38 +100,26 @@ func TestProcessCrashRedisRestartAndBackupRecovery(t *testing.T) {
 		require.GreaterOrEqual(t, got.GameState.StateVersion, record.Revision)
 	}
 	killServer() // SIGKILL: no graceful shutdown and no disconnect checkpoint.
-	url, killServer = startRecoveryProcess(t, addr)
+	url, killServer = startRecoveryProcess(t, dbPath)
 	checkRecovered(url)
 	killServer()
-	killRedis() // AOF must retain even the last acknowledged snapshot.
-	addr, _ = startRealRedis(t, redisDir, port, "yes")
-	url, killServer = startRecoveryProcess(t, addr)
+	url, killServer = startRecoveryProcess(t, dbPath)
 	checkRecovered(url)
-	killServer()
-	backup := filepath.Join(t.TempDir(), "backup.rdb")
-	output, err := exec.Command("bash", "../../scripts/backup-redis.sh", backup, "-h", "127.0.0.1", "-p", port).CombinedOutput()
+	backup := filepath.Join(t.TempDir(), "backup.sqlite")
+	output, err := exec.Command("bash", "../../scripts/backup-sqlite.sh", dbPath, backup).CombinedOutput()
 	require.NoError(t, err, "%s", output)
+	killServer()
 	data, err := os.ReadFile(backup)
 	require.NoError(t, err)
-	restoredDir, restoredPort := t.TempDir(), unusedRedisPort(t)
+	restoredDir := t.TempDir()
 	root, err := os.OpenRoot(restoredDir)
 	require.NoError(t, err)
-	require.NoError(t, root.WriteFile("dump.rdb", data, 0o600))
+	require.NoError(t, root.WriteFile("game.sqlite", data, 0o600))
 	require.NoError(t, root.Close())
-	restoredAddr, stopRestored := startRealRedis(t, restoredDir, restoredPort, "no")
-	url, stopRecovered := startRecoveryProcess(t, restoredAddr)
+	restoredPath := filepath.Join(restoredDir, "game.sqlite")
+	url, stopRecovered := startRecoveryProcess(t, restoredPath)
 	checkRecovered(url)
 	stopRecovered()
-	// Convert the offline RDB restore into a fresh AOF before putting it in service.
-	restoredRedis := redis.NewClient(&redis.Options{Addr: restoredAddr})
-	defer restoredRedis.Close()
-	require.NoError(t, restoredRedis.ConfigSet(context.Background(), "appendonly", "yes").Err())
-	require.Eventually(t, func() bool {
-		info, err := restoredRedis.Info(context.Background(), "persistence").Result()
-		return err == nil && strings.Contains(info, "aof_rewrite_in_progress:0") && strings.Contains(info, "aof_last_bgrewrite_status:ok")
-	}, 5*time.Second, 20*time.Millisecond)
-	stopRestored()
-	restoredAddr, _ = startRealRedis(t, restoredDir, restoredPort, "yes")
-	url, _ = startRecoveryProcess(t, restoredAddr)
+	url, _ = startRecoveryProcess(t, restoredPath)
 	checkRecovered(url)
 }

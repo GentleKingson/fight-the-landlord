@@ -63,9 +63,7 @@ func FindCardsInHand(hand []Card, input string) ([]Card, error) {
 	}
 
 	// 提取牌
-	handCopy := make([]Card, len(hand))
-	copy(handCopy, hand)
-	return extractCards(handCopy, inputRanks), nil
+	return extractCards(slices.Clone(hand), inputRanks), nil
 }
 
 // RemoveCards 从手牌中移除指定的牌

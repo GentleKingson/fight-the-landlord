@@ -17,7 +17,7 @@ func (*botInfoClient) IsBot() bool { return true }
 
 func TestRoomAndGameStartPreserveBotIdentity(t *testing.T) {
 	t.Parallel()
-	manager := NewRoomManager(nil, config.GameConfig{})
+	manager := NewRoomManager(config.GameConfig{})
 	// Names and IDs deliberately do not signal whether a client is a bot.
 	human := testutil.NewSimpleClient("bot-human", "机器人")
 	r, err := manager.CreateRoom(human)

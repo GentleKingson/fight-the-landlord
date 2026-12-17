@@ -19,6 +19,15 @@ CODES = ("L", "P1", "P2")
 RANKS = dict(zip([*range(3, 15), 17, 20, 30], "3456789TJQKA2BR"))
 
 
+# Sequence start, main group and up to five individual wings in a 20-card hand.
+MAX_MOVE_STEPS = 7
+RANK_BY_SYMBOL = {symbol: rank for rank, symbol in RANKS.items()}
+
+
+def action_to_cards(action):
+    return [] if action == "PASS" else sorted(RANK_BY_SYMBOL[symbol] for symbol in action)
+
+
 def cards_to_string(cards):
     return "".join(RANKS[c] for c in sorted(cards)) or "PASS"
 
@@ -140,10 +149,7 @@ class MarvelBackend:
             action = search.act(infoset)
         else:
             action = self.engines[role].act_batch(infoset_strs=[infoset])[0]
-        if action == "PASS":
-            return []
-        reverse = {symbol: rank for rank, symbol in RANKS.items()}
-        return sorted(reverse[symbol] for symbol in action)
+        return action_to_cards(action)
 
 
 def file_sha256(path):
@@ -177,7 +183,7 @@ class EndgameDecision:
         # The root player does not change while choosing the wings of a move.
         root_player = CODES.index(infoset.split("+", 1)[0])
         pending = ""
-        for _ in range(2):
+        for _ in range(MAX_MOVE_STEPS):
             result = self.solver.solve_with_particles(
                 infoset_str=infoset, pending_action=pending,
                 pending_eval=self.query.evaluate_pending_policy(

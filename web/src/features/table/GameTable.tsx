@@ -125,6 +125,7 @@ export function GameTable({ socket }: GameTableProps) {
   const lastPlayedBy = useAppStore((state) => state.lastPlayedBy);
   const baseScore = useAppStore((state) => state.baseScore);
   const multiplier = useAppStore((state) => state.multiplier);
+  const tier = useAppStore((state) => state.matchMode === 'practice' && state.defaultTier && state.practiceTier);
   const roomCode = useAppStore((state) => state.roomCode);
   const connected = useAppStore((state) => state.connected);
   const latency = useAppStore((state) => state.latency);
@@ -184,7 +185,7 @@ export function GameTable({ socket }: GameTableProps) {
     <main className="table-screen">
       <header className="table-topbar" aria-label="牌桌状态">
         <div className="table-brand">
-          <span className="table-brand__logo">{players.some((p) => p.is_bot) ? '练习局' : '斗地主'}</span>
+          <span className="table-brand__logo">{tier ? `练习局 ${tier}` : players.some((p) => p.is_bot) ? '练习局' : '斗地主'}</span>
           {roomCode && <span>房间号 {roomCode}</span>}
         </div>
         <div className="table-score-strip">

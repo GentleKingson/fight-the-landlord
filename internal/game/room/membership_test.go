@@ -6,17 +6,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/palemoky/fight-the-landlord/internal/apperrors"
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
 	"github.com/palemoky/fight-the-landlord/internal/types"
-	"github.com/stretchr/testify/require"
 )
 
 func fullWaitingRoom(t *testing.T) (*RoomManager, *Room, []*testutil.SimpleClient) {
 	t.Helper()
-	rm := NewRoomManager(nil, config.GameConfig{RoomTimeout: 600})
+	rm := NewRoomManager(config.GameConfig{RoomTimeout: 600})
 	clients := []*testutil.SimpleClient{testutil.NewSimpleClient("a", "A"), testutil.NewSimpleClient("b", "B"), testutil.NewSimpleClient("c", "C")}
 	r, err := rm.CreateRoom(clients[0])
 	require.NoError(t, err)
@@ -75,7 +76,7 @@ func TestRejoiningFillsVacatedSeatAndPreservesGameOrder(t *testing.T) {
 }
 
 func TestMatchedRoomIsCommittedBeforeItIsReturned(t *testing.T) {
-	rm := NewRoomManager(nil, config.GameConfig{})
+	rm := NewRoomManager(config.GameConfig{})
 	clients := []types.ClientInterface{testutil.NewSimpleClient("a", "A"), testutil.NewSimpleClient("b", "B"), testutil.NewSimpleClient("c", "C")}
 	r, err := rm.CreateMatchedRoom(clients)
 	require.NoError(t, err)
@@ -184,7 +185,7 @@ func TestStartRoomValidationsAndBotFill(t *testing.T) {
 	})
 
 	t.Run("solo owner fills two bots and starts game", func(t *testing.T) {
-		rm := NewRoomManager(nil, config.GameConfig{RoomTimeout: 600})
+		rm := NewRoomManager(config.GameConfig{RoomTimeout: 600})
 		rm.SetBotFactory(newBotFactory())
 		started := 0
 		rm.SetOnGameStart(func(*Room) { started++ })

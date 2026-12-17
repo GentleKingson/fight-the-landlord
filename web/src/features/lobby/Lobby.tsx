@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { MsgType, type PlayerInfo } from '../../protocol/types';
 import type { LeaderboardPeriod, LobbyPanel } from '../../stores/types';
 import type { GameSocket } from '../../transport/wsClient';
-import { useAppStore } from '../../stores/appStore';
+import { sendMatch, useAppStore } from '../../stores/appStore';
 import { SoundToggle } from '../../audio/SoundToggle';
 import { Card } from '../../shared/cards/Card';
 import { Icon } from '../../shared/ui/Icon';
@@ -128,7 +128,11 @@ function submitRoomRequest(socket: GameSocket, type: keyof typeof ROOM_REQUEST_L
   }
 }
 
+const tierNames = ['新手', '入门', '休闲', '进阶', '高手', '大师', '宗师'];
+
 function LobbyHome({ socket }: LobbyProps) {
+  const defaultTier = useAppStore((state) => state.defaultTier);
+  const practiceTier = useAppStore((state) => state.practiceTier);
   const { status, retry, requested } = useLobbyRequest(
     socket,
     MsgType.GetRoomList,
@@ -155,7 +159,7 @@ function LobbyHome({ socket }: LobbyProps) {
     if (useAppStore.getState().phase === 'matching') {
       return;
     }
-    if (socket.send(mode === 'online' ? MsgType.QuickMatch : MsgType.PracticeMatch)) {
+    if (sendMatch(socket, mode)) {
       useAppStore.setState({ phase: 'matching', matchMode: mode, error: '' });
     } else {
       setError('匹配请求发送失败，请等待连接恢复后重试');
@@ -206,17 +210,25 @@ function LobbyHome({ socket }: LobbyProps) {
           <strong>{pending === MsgType.CreateRoom ? '正在创建…' : '创建房间'}</strong>
           <span>好友同玩</span>
         </button>
-        <button
-          className="entry-tile"
-          disabled={Boolean(pending)}
-          onClick={() => {
-            startMatch('practice');
-          }}
-        >
-          <Icon name="bot" />
-          <strong>人机练习</strong>
-          <span>不计战绩与积分</span>
-        </button>
+        <div className="practice-entry">
+          <button className="entry-tile" disabled={Boolean(pending)} onClick={() => startMatch('practice')}>
+            <Icon name="bot" />
+            <strong>人机练习</strong>
+            <span>不计战绩与积分</span>
+          </button>
+          {defaultTier && (
+            <select
+              aria-label="人机难度"
+              disabled={Boolean(pending)}
+              value={practiceTier}
+              onChange={(event) => useAppStore.setState({ practiceTier: event.target.value })}
+            >
+              {tierNames.map((name, level) => (
+                <option key={name} value={`L${level}`}>L{level} {name}</option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       <form

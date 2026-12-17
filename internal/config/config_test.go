@@ -20,10 +20,7 @@ server:
   port: 8080
   max_connections: 5000
 
-redis:
-  addr: "redis:6379"
-  password: "secret"
-  db: 1
+sqlite_path: "data/profile.sqlite"
 
 game:
   turn_timeout: 60
@@ -57,9 +54,7 @@ security:
 	assert.Equal(t, "127.0.0.1", cfg.Server.Host)
 	assert.Equal(t, 8080, cfg.Server.Port)
 	assert.Equal(t, 5000, cfg.Server.MaxConnections)
-	assert.Equal(t, "redis:6379", cfg.Redis.Addr)
-	assert.Equal(t, "secret", cfg.Redis.Password)
-	assert.Equal(t, 1, cfg.Redis.DB)
+	assert.Equal(t, "data/profile.sqlite", cfg.SQLitePath)
 	assert.Equal(t, 60, cfg.Game.TurnTimeout)
 	assert.Equal(t, 30, cfg.Game.BidTimeout)
 	assert.Len(t, cfg.Security.AllowedOrigins, 2)
@@ -104,7 +99,7 @@ func TestLoad_AppliesDefaults(t *testing.T) {
 	assert.Equal(t, defaultHost, cfg.Server.Host)
 	assert.Equal(t, defaultPort, cfg.Server.Port)
 	assert.Equal(t, defaultMaxConnections, cfg.Server.MaxConnections)
-	assert.Equal(t, defaultRedisAddr, cfg.Redis.Addr)
+	assert.Equal(t, "data/game.sqlite", cfg.SQLitePath)
 	assert.Equal(t, defaultTurnTimeout, cfg.Game.TurnTimeout)
 	assert.Equal(t, defaultBidTimeout, cfg.Game.BidTimeout)
 	assert.Empty(t, cfg.Security.AllowedOrigins)
@@ -155,7 +150,7 @@ func TestLoadFromEnv(t *testing.T) {
 	// Set environment variables
 	t.Setenv("SERVER_HOST", "env-host")
 	t.Setenv("SERVER_PORT", "9999")
-	t.Setenv("REDIS_ADDR", "env-redis:6380")
+	t.Setenv("SQLITE_PATH", "env-game.sqlite")
 	t.Setenv("GAME_TURN_TIMEOUT", "120")
 	t.Setenv("SECURITY_ALLOWED_ORIGINS", "http://a.com,http://b.com")
 
@@ -173,7 +168,7 @@ func TestLoadFromEnv(t *testing.T) {
 	// Verify env vars override defaults
 	assert.Equal(t, "env-host", cfg.Server.Host)
 	assert.Equal(t, 9999, cfg.Server.Port)
-	assert.Equal(t, "env-redis:6380", cfg.Redis.Addr)
+	assert.Equal(t, "env-game.sqlite", cfg.SQLitePath)
 	assert.Equal(t, 120, cfg.Game.TurnTimeout)
 	assert.Equal(t, []string{"http://a.com", "http://b.com"}, cfg.Security.AllowedOrigins)
 }

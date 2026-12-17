@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeMessage, encodeMessage } from '../src/protocol/codec';
 import { MsgType } from '../src/protocol/types';
+import frames from '../../testdata/protocol-frames.json';
 
 interface DecodedBotPlayer {
   is_bot: boolean;
@@ -12,6 +13,14 @@ interface DecodedBotPayload {
 }
 
 describe('protocol codec', () => {
+  it.each(frames)('preserves the cross-language $type frame', ({ type, payload, frame }) => {
+    const bytes = Uint8Array.from(atob(frame), (char) => char.charCodeAt(0));
+    if (type === MsgType.PracticeMatch) {
+      expect(Array.from(encodeMessage(type, payload))).toEqual(Array.from(bytes));
+    }
+    expect(decodeMessage(bytes)).toMatchObject({ type, payload });
+  });
+
   it.each([
     [MsgType.DealCards, { base_score: 3, multiplier: 1 }],
     [MsgType.Reconnected, { game_state: { base_score: 3, multiplier: 4 } }],

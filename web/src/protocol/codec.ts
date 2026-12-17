@@ -21,53 +21,25 @@ typeToEnum.set('maintenance_push', ProtoMessageType.MSG_MAINTENANCE);
 enumToType.set(ProtoMessageType.MSG_MAINTENANCE_STATUS, 'maintenance_pull');
 enumToType.set(ProtoMessageType.MSG_MAINTENANCE, 'maintenance_push');
 
-const PAYLOAD_NAMES: Record<string, string> = {
-  ping: 'PingPayload',
-  join_room: 'JoinRoomPayload',
-  bid: 'BidPayload',
-  play_cards: 'PlayCardsPayload',
-  pass: 'PlayCardsPayload',
-  get_leaderboard: 'GetLeaderboardPayload',
-  connected: 'ConnectedPayload',
-  reconnected: 'ReconnectedPayload',
-  pong: 'PongPayload',
-  player_offline: 'PlayerOfflinePayload',
-  player_online: 'PlayerOnlinePayload',
-  online_count: 'OnlineCountPayload',
-  room_created: 'RoomCreatedPayload',
-  room_joined: 'RoomJoinedPayload',
-  player_joined: 'PlayerJoinedPayload',
-  player_left: 'PlayerLeftPayload',
-  player_ready: 'PlayerReadyPayload',
-  game_start: 'GameStartPayload',
-  deal_cards: 'DealCardsPayload',
-  bid_turn: 'BidTurnPayload',
-  bid_result: 'BidResultPayload',
-  landlord: 'LandlordPayload',
-  play_turn: 'PlayTurnPayload',
-  card_played: 'CardPlayedPayload',
-  player_pass: 'PlayerPassPayload',
-  game_over: 'GameOverPayload',
-  stats_result: 'StatsResultPayload',
-  leaderboard_result: 'LeaderboardResultPayload',
-  room_list_result: 'RoomListResultPayload',
-  maintenance: 'MaintenancePayload',
-  maintenance_push: 'MaintenancePayload',
-  maintenance_status: 'MaintenanceStatusPayload',
-  maintenance_pull: 'MaintenanceStatusPayload',
-  error: 'ErrorPayload'
-};
-
 const payloadTypes = new Map<string, StaticPayloadCodec>();
-for (const [type, name] of Object.entries(PAYLOAD_NAMES)) {
-  const codec = staticMessageCodecs[name];
-  if (codec) {
-    payloadTypes.set(type, codec);
-  }
+for (const [name, codec] of Object.entries(staticMessageCodecs)) {
+  if (!name.endsWith('Payload')) continue;
+  const type = name
+    .slice(0, -'Payload'.length)
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase();
+  payloadTypes.set(type, codec);
 }
+// 这些消息共用同一份载荷。
+payloadTypes.set('pass', staticMessageCodecs.PlayCardsPayload);
+payloadTypes.set('maintenance_push', staticMessageCodecs.MaintenancePayload);
+payloadTypes.set('maintenance_pull', staticMessageCodecs.MaintenanceStatusPayload);
 
 /** Encodes a client message into a binary protobuf envelope. */
-export function encodeMessage(type: MessageType | string, payload?: OutgoingPayload): Uint8Array<ArrayBufferLike> {
+export function encodeMessage(
+  type: MessageType | string,
+  payload?: OutgoingPayload
+): Uint8Array<ArrayBufferLike> {
   const enumValue = typeToEnum.get(type) ?? ProtoMessageType.MSG_UNKNOWN;
   const payloadCodec = payloadTypes.get(type);
   let payloadBytes: Uint8Array<ArrayBufferLike> = new Uint8Array();

@@ -79,7 +79,7 @@ func (s *Server) handlePointsStatus(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	status, err := s.redisStore.PointsStatus(ctx, gameID, identity.ID)
+	status, err := s.store.PointsStatus(ctx, gameID, identity.ID)
 	switch {
 	case err != nil:
 		w.WriteHeader(http.StatusServiceUnavailable)

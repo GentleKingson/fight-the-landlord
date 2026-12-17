@@ -11,10 +11,8 @@ server:
   # 最大并发连接数（0 表示无限制）
   max_connections: 10000
 
-redis:
-  addr: "localhost:6379"
-  password: ""
-  db: 0
+# 留空时使用 data/game.sqlite
+sqlite_path: ""
 
 game:
   offline_wait_timeout: 30 # 当前回合断线后等待重连，随后托管（秒）

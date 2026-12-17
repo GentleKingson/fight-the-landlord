@@ -146,7 +146,7 @@ export class GameSocket {
       ) {
         this.finish(true);
       }
-      // Errors may include a Redis commit whose acknowledgement was lost. Resolve
+      // Errors may include a SQLite commit whose acknowledgement was lost. Resolve
       // from a fresh authoritative snapshot instead of allowing a second click.
       if (message.type === MsgType.Error && this.pending) {
         const { request_type } = message.payload as { request_type?: string };

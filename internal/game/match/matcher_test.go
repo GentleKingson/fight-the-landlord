@@ -35,7 +35,9 @@ func TestMatcher_QueueOps(t *testing.T) {
 	assert.False(t, matcher.RemoveFromQueue(c1))
 	assert.Equal(t, 1, matcher.GetQueueLength())
 
+	assert.Len(t, matcher.queue, 1)
+	assert.Equal(t, "p2", matcher.queue[0].GetID())
 	// Remove c2
-	matcher.RemoveFromQueue(c2)
+	assert.True(t, matcher.RemoveFromQueue(c2))
 	assert.Equal(t, 0, matcher.GetQueueLength())
 }

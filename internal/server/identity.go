@@ -12,7 +12,7 @@ import (
 
 const identityCookie = "ddz_guest"
 
-// resolveIdentity runs before upgrading. Redis failures never replace a valid cookie
+// resolveIdentity runs before upgrading. SQLite failures never replace a valid cookie
 // or silently create a temporary in-memory identity.
 func (s *Server) resolveIdentity(r *http.Request) (identity *storage.GuestIdentity, headers http.Header, created bool, err error) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -21,7 +21,7 @@ func (s *Server) resolveIdentity(r *http.Request) (identity *storage.GuestIdenti
 	if err != nil || identity != nil {
 		return identity, nil, false, err
 	}
-	identity, token, err := s.redisStore.CreateIdentity(ctx, GenerateNickname(), s.config.Server.IdentityTTLDuration())
+	identity, token, err := s.store.CreateIdentity(ctx, GenerateNickname(), s.config.Server.IdentityTTLDuration())
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -46,7 +46,7 @@ func (s *Server) verifyCookieIdentity(ctx context.Context, r *http.Request) (*st
 		return nil, err
 	}
 	id, token, _ := strings.Cut(cookie.Value, ".")
-	identity, err := s.redisStore.VerifyIdentity(ctx, id, token)
+	identity, err := s.store.VerifyIdentity(ctx, id, token)
 	if errors.Is(err, storage.ErrInvalidIdentity) {
 		return nil, nil
 	}

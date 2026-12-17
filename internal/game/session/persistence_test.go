@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
-	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
 	"github.com/palemoky/fight-the-landlord/internal/bot"
@@ -23,29 +21,30 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/types"
 )
 
-func persistentGame(t *testing.T) (game *GameSession, mr *miniredis.Miniredis, rdb *redis.Client) {
+func persistentGame(t *testing.T) (game *GameSession, file *testutil.SQLiteFixture, db *storage.SQLiteStore) {
 	t.Helper()
-	mr = miniredis.RunT(t)
-	rdb = redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	t.Cleanup(func() { _ = rdb.Close() })
+	file = testutil.NewSQLite(t)
+	db, err := storage.OpenSQLite(t.Context(), file.Path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	r := room.NewMockRoom("123456", nil)
 	for i, id := range []string{"p1", "p2", "p3"} {
 		r.Players[id] = &room.RoomPlayer{Client: testutil.NewSimpleClient(id, id), Seat: i, Ready: true}
 		r.PlayerOrder = append(r.PlayerOrder, id)
 	}
-	game = NewGameSession(r, storage.NewLeaderboardManager(rdb), config.GameConfig{TurnTimeout: 600, BidTimeout: 600, OfflineWaitTimeout: 30})
+	game = NewGameSession(r, db, config.GameConfig{TurnTimeout: 600, BidTimeout: 600, OfflineWaitTimeout: 30})
 	t.Cleanup(game.Suspend)
 	game.Start()
 	require.Nil(t, game.pending)
-	return game, mr, rdb
+	return game, file, db
 }
 
 func TestAuthorityRoundTripAcrossStagesAndDuplicateActions(t *testing.T) {
-	gs, _, rdb := persistentGame(t)
+	gs, _, db := persistentGame(t)
 	assertRestores := func() {
 		record, err := gs.store.LoadGame(context.Background(), gs.gameID)
 		require.NoError(t, err)
-		restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
+		restored, _, err := RestoreGame(record, db, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 		require.NoError(t, err)
 		t.Cleanup(restored.Suspend)
 		require.Equal(t, gs.gameID, restored.gameID)
@@ -88,38 +87,34 @@ func TestAuthorityRoundTripAcrossStagesAndDuplicateActions(t *testing.T) {
 	assertRestores()
 }
 
-type lostGameResponse struct{ armed atomic.Bool }
-
-func (h *lostGameResponse) DialHook(next redis.DialHook) redis.DialHook { return next }
-func (h *lostGameResponse) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
-	return next
+type lostGameResponse struct {
+	*storage.SQLiteStore
+	armed atomic.Bool
 }
 
-func (h *lostGameResponse) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
-	return func(ctx context.Context, cmd redis.Cmder) error {
-		err := next(ctx, cmd)
-		if err == nil && (cmd.Name() == "evalsha" || cmd.Name() == "eval") && h.armed.CompareAndSwap(true, false) {
-			return errors.New("response interrupted after commit")
-		}
-		return err
+func (h *lostGameResponse) SaveGame(ctx context.Context, record *storage.GameRecord) error {
+	err := h.SQLiteStore.SaveGame(ctx, record)
+	if err == nil && h.armed.CompareAndSwap(true, false) {
+		return errors.New("response interrupted after commit")
 	}
+	return err
 }
 
 func TestPersistenceFailureWithholdsNotificationsAndRetriesExactCandidate(t *testing.T) {
 	for _, ambiguous := range []bool{false, true} {
 		t.Run(map[bool]string{false: "not_written", true: "response_lost"}[ambiguous], func(t *testing.T) {
-			gs, mr, rdb := persistentGame(t)
+			gs, file, db := persistentGame(t)
 			gs.finishDeal(gs.dealID)
 			player := gs.players[gs.currentBidder].ID
 			client := gs.room.Players[player].Client.(*testutil.SimpleClient)
 			before := len(client.SentMessages())
 			revision := gs.revision
-			hook := &lostGameResponse{}
-			rdb.AddHook(hook)
+			hook := &lostGameResponse{SQLiteStore: db}
+			gs.store = hook
 			if ambiguous {
 				hook.armed.Store(true)
 			} else {
-				mr.SetError("ERR unavailable")
+				file.FailWrites(t, true)
 			}
 			err := gs.HandleBidTurn(player, true, gs.bidToken)
 			require.ErrorIs(t, err, ErrPersistenceUnavailable)
@@ -128,7 +123,7 @@ func TestPersistenceFailureWithholdsNotificationsAndRetriesExactCandidate(t *tes
 			candidate := gs.pending
 			require.Nil(t, gs.turnTimer)
 			require.Nil(t, gs.BuildGameStateDTO(player, NewSessionManager()))
-			mr.SetError("")
+			file.FailWrites(t, false)
 			record, err := gs.store.LoadGame(context.Background(), gs.gameID)
 			require.NoError(t, err)
 			if ambiguous {
@@ -146,17 +141,17 @@ func TestPersistenceFailureWithholdsNotificationsAndRetriesExactCandidate(t *tes
 }
 
 func TestCrashAfterWriteBeforeAcknowledgementRecoversCommittedAction(t *testing.T) {
-	gs, _, rdb := persistentGame(t)
+	gs, _, db := persistentGame(t)
 	gs.finishDeal(gs.dealID)
 	player, token := gs.players[gs.currentBidder].ID, gs.bidToken
-	hook := &lostGameResponse{}
+	hook := &lostGameResponse{SQLiteStore: db}
 	hook.armed.Store(true)
-	rdb.AddHook(hook)
+	gs.store = hook
 	require.ErrorIs(t, gs.HandleBidTurn(player, true, token), ErrPersistenceUnavailable)
 	gs.Suspend() // No retry and no outgoing accepted-action message.
 	record, err := gs.store.LoadGame(context.Background(), gs.gameID)
 	require.NoError(t, err)
-	restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
+	restored, _, err := RestoreGame(record, db, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 	require.NoError(t, err)
 	t.Cleanup(restored.Suspend)
 	require.Equal(t, token, restored.actionReceipts[player])
@@ -166,7 +161,7 @@ func TestCrashAfterWriteBeforeAcknowledgementRecoversCommittedAction(t *testing.
 }
 
 func TestRecoveryExecutesOnlyOneExpiredTimeout(t *testing.T) {
-	gs, _, rdb := persistentGame(t)
+	gs, _, db := persistentGame(t)
 	gs.finishDeal(gs.dealID)
 	gs.mu.Lock()
 	require.NoError(t, gs.transition(func() error { gs.timerStartTime = time.Now().Add(-time.Hour); return nil }))
@@ -176,7 +171,7 @@ func TestRecoveryExecutesOnlyOneExpiredTimeout(t *testing.T) {
 	gs.mu.Unlock()
 	record, err := gs.store.LoadGame(context.Background(), gs.gameID)
 	require.NoError(t, err)
-	restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
+	restored, _, err := RestoreGame(record, db, func(p SnapshotPlayer) types.ClientInterface { return testutil.NewSimpleClient(p.ID, p.Name) })
 	require.NoError(t, err)
 	t.Cleanup(restored.Suspend)
 	restored.Resume()
@@ -189,8 +184,8 @@ func TestRecoveryExecutesOnlyOneExpiredTimeout(t *testing.T) {
 }
 
 func TestTerminalSnapshotRecoversResultAndDurableStatistics(t *testing.T) {
-	gs, _, rdb := persistentGame(t)
-	lb := storage.NewLeaderboardManager(rdb)
+	gs, _, db := persistentGame(t)
+	lb := db
 	gs.finishDeal(gs.dealID)
 	require.NoError(t, gs.HandleBid(gs.players[gs.currentBidder].ID, true))
 	for gs.state == GameStateBidding {
@@ -240,7 +235,7 @@ func (e *recoveryBotEngine) DecidePlay(_ context.Context, _ string, game bot.Gam
 }
 
 func TestRestoredBotRebuildsOwnHandAndPublicHistory(t *testing.T) {
-	gs, _, rdb := persistentGame(t)
+	gs, _, db := persistentGame(t)
 	gs.finishDeal(gs.dealID)
 	require.NoError(t, gs.HandleBid(gs.players[gs.currentBidder].ID, true))
 	for gs.state == GameStateBidding {
@@ -260,7 +255,7 @@ func TestRestoredBotRebuildsOwnHandAndPublicHistory(t *testing.T) {
 	require.NoError(t, err)
 	gs.Suspend()
 	var recoveredBot *bot.BotClient
-	restored, _, err := RestoreGame(record, storage.NewLeaderboardManager(rdb), func(p SnapshotPlayer) types.ClientInterface {
+	restored, _, err := RestoreGame(record, db, func(p SnapshotPlayer) types.ClientInterface {
 		if p.IsBot {
 			recoveredBot = bot.RestoreClient(p.ID, p.Name, engine)
 			return recoveredBot
@@ -286,16 +281,16 @@ func TestRestoredBotRebuildsOwnHandAndPublicHistory(t *testing.T) {
 }
 
 func TestPersistenceRetryRetainsDisconnectsAndRetentionDeadline(t *testing.T) {
-	gs, mr, _ := persistentGame(t)
+	gs, file, _ := persistentGame(t)
 	gs.finishDeal(gs.dealID)
 	revision := gs.revision
-	mr.SetError("ERR unavailable")
+	file.FailWrites(t, true)
 	require.ErrorIs(t, gs.HandleBidTurn(gs.players[gs.currentBidder].ID, true, gs.bidToken), ErrPersistenceUnavailable)
 	for _, p := range gs.players {
 		gs.PlayerOffline(p.ID)
 	}
 	recoveredAt := time.Now()
-	mr.SetError("")
+	file.FailWrites(t, false)
 	require.Eventually(t, func() bool { gs.mu.RLock(); defer gs.mu.RUnlock(); return gs.pending == nil }, 3*time.Second, time.Millisecond)
 	gs.mu.RLock()
 	defer gs.mu.RUnlock()
@@ -315,14 +310,14 @@ func TestPersistenceRetryRetainsDisconnectsAndRetentionDeadline(t *testing.T) {
 }
 
 func TestPersistenceRetryAppliesOfflineThenOnlineWithLogicalTimer(t *testing.T) {
-	gs, mr, _ := persistentGame(t)
+	gs, file, _ := persistentGame(t)
 	gs.finishDeal(gs.dealID)
-	mr.SetError("ERR unavailable")
+	file.FailWrites(t, true)
 	require.ErrorIs(t, gs.HandleBidTurn(gs.players[gs.currentBidder].ID, true, gs.bidToken), ErrPersistenceUnavailable)
 	next := gs.players[gs.currentBidder].ID
 	gs.PlayerOffline(next)
 	gs.PlayerOnline(next)
-	mr.SetError("")
+	file.FailWrites(t, false)
 	require.Eventually(t, func() bool { gs.mu.RLock(); defer gs.mu.RUnlock(); return gs.pending == nil }, 3*time.Second, time.Millisecond)
 	gs.mu.RLock()
 	defer gs.mu.RUnlock()

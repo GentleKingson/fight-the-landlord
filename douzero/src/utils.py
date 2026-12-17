@@ -1,5 +1,3 @@
-import itertools
-
 # global parameters
 MIN_SINGLE_CARDS = 5
 MIN_PAIRS = 3
@@ -22,8 +20,3 @@ TYPE_12_SERIAL_3_2 = 12
 TYPE_13_4_2 = 13
 TYPE_14_4_22 = 14
 TYPE_15_WRONG = 15
-
-
-# return all possible results of selecting num cards from cards list
-def select(cards, num):
-    return [list(i) for i in itertools.combinations(cards, num)]

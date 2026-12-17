@@ -10,37 +10,35 @@ import (
 )
 
 func TestIdentityVerificationExpiryAndFailure(t *testing.T) {
-	store, redis := newTestRedisStore(t)
-	defer redis.Close()
+	store := newTestStore(t)
 	ctx := context.Background()
 	identity, token, err := store.CreateIdentity(ctx, "持久昵称", time.Hour)
 	require.NoError(t, err)
-	require.NotContains(t, redis.Dump(), token)
+	require.NotContains(t, column[string](t, store, "SELECT data FROM guests WHERE id=?", identity.ID), token)
 	found, err := store.VerifyIdentity(ctx, identity.ID, token)
 	require.NoError(t, err)
 	require.Equal(t, identity.Name, found.Name)
 	_, err = store.VerifyIdentity(ctx, identity.ID, strings.Repeat("0", 64))
 	require.ErrorIs(t, err, ErrInvalidIdentity)
-	redis.SetError("ERR unavailable")
+	execSQL(t, store, "ALTER TABLE guests RENAME TO unavailable")
 	_, err = store.VerifyIdentity(ctx, identity.ID, token)
 	require.Error(t, err)
 	require.NotErrorIs(t, err, ErrInvalidIdentity)
 	_, _, err = store.CreateIdentity(ctx, "unknown", time.Hour)
 	require.Error(t, err)
-	redis.SetError("")
-	redis.FastForward(time.Hour)
+	execSQL(t, store, "ALTER TABLE unavailable RENAME TO guests")
+	execSQL(t, store, `UPDATE guests SET data=json_set(CAST(data AS TEXT),'$.expires_at','2000-01-01T00:00:00Z')`)
 	_, err = store.VerifyIdentity(ctx, identity.ID, token)
 	require.ErrorIs(t, err, ErrInvalidIdentity)
 }
 
-func TestResultCommitIsIdempotentAcrossRedisFailure(t *testing.T) {
-	lb, redis := newTestLeaderboardManager(t)
-	defer redis.Close()
+func TestResultCommitIsIdempotentAcrossSQLiteFailure(t *testing.T) {
+	lb := newTestStore(t)
 	ctx := context.Background()
 	first := testResult("game1", "p1", true, 30)
-	redis.SetError("ERR unavailable")
+	execSQL(t, lb, "ALTER TABLE standings RENAME TO unavailable")
 	require.Error(t, lb.RecordGameResultOnce(ctx, first))
-	redis.SetError("")
+	execSQL(t, lb, "ALTER TABLE unavailable RENAME TO standings")
 	for range 3 {
 		require.NoError(t, lb.RecordGameResultOnce(ctx, first))
 	}

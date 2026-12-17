@@ -18,7 +18,7 @@ type HandlerDeps struct {
 	Server         types.ServerInterface
 	RoomManager    *room.RoomManager
 	Matcher        *match.Matcher
-	Leaderboard    *storage.LeaderboardManager
+	Leaderboard    *storage.SQLiteStore
 	SessionManager *session.SessionManager
 }
 
@@ -27,7 +27,7 @@ type Handler struct {
 	server         types.ServerInterface
 	roomManager    *room.RoomManager
 	matcher        *match.Matcher
-	leaderboard    *storage.LeaderboardManager
+	leaderboard    *storage.SQLiteStore
 	sessionManager *session.SessionManager
 	handlers       map[protocol.MessageType]handlerFunc
 	games          map[string]*session.GameSession
@@ -119,7 +119,7 @@ func (h *Handler) initHandlers() {
 			}
 		},
 		protocol.MsgQuickMatch:    func(c types.ClientInterface, _ *protocol.Message) { h.handleQuickMatch(c) },
-		protocol.MsgPracticeMatch: func(c types.ClientInterface, _ *protocol.Message) { h.handlePracticeMatch(c) },
+		protocol.MsgPracticeMatch: h.handlePracticeMatch,
 		protocol.MsgReady:         h.handleReady,
 		protocol.MsgCancelReady:   h.handleReady,
 		protocol.MsgStartGame:     func(c types.ClientInterface, _ *protocol.Message) { h.handleStartGame(c) },

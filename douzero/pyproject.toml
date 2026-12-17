@@ -15,6 +15,7 @@ dependencies = [
 [dependency-groups]
 dev = ["ruff>=0.15,<0.16", "pytest>=8,<10"]
 build = ["setuptools>=64", "wheel", "cmake>=3.26"]
+ggml = ["numpy>=2.2,<3", "pybind11>=3.0,<4"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }

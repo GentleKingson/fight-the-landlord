@@ -1,0 +1,12 @@
+services:
+  server:
+    environment:
+      GGML_DEFAULT_TIER: ${AI_TIER:-L5}
+  ai:
+    image: fight-the-landlord-ggml:301c768-rc
+    build:
+      context: .
+      dockerfile: douzero/Dockerfile.ggml
+    environment:
+      AI_MULTI_TIER: "1"
+      AI_TIER: ${AI_TIER:-L5}

@@ -21,7 +21,7 @@ type presenceChange struct {
 }
 
 // transition holds gs.mu throughout. No accepted-action notification or room
-// release is visible until the exact candidate has committed in Redis.
+// release is visible until the exact candidate has committed in SQLite.
 func (gs *GameSession) transition(action func() error) error {
 	if gs.store == nil || gs.inTransition {
 		return action()

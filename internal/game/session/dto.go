@@ -28,6 +28,7 @@ func (gs *GameSession) ReconnectClient(manager *room.RoomManager, client types.C
 	if gs.pending != nil {
 		return ErrPersistenceUnavailable
 	}
+	payload.PracticeTier = gs.PracticeTier
 	payload.RoomCode = gs.room.Code
 	payload.GameState = gs.buildGameStateDTOLocked(client.GetID(), sessions)
 	client.SendMessage(codec.MustNewMessage(protocol.MsgReconnected, *payload))
@@ -220,8 +221,8 @@ func (gs *GameSession) remainingTurnSeconds(fallback int) int {
 	return int((remaining + time.Second - 1) / time.Second)
 }
 
-// SerializeForRedis 为Redis序列化准备数据（提供只读访问）
-func (gs *GameSession) SerializeForRedis(serialize func()) {
+// WithReadLock 在读锁内检查状态
+func (gs *GameSession) WithReadLock(serialize func()) {
 	gs.mu.RLock()
 	defer gs.mu.RUnlock()
 	serialize()
@@ -242,17 +243,7 @@ func (gs *GameSession) GetCurrentBidderForSerialization() int {
 	return gs.currentBidder
 }
 
-// GetHighestBidderForSerialization 获取当前暂定地主索引用于序列化
-func (gs *GameSession) GetHighestBidderForSerialization() int {
-	return gs.landlordCandidate
-}
-
 // GetPlayersForSerialization 获取players用于序列化
 func (gs *GameSession) GetPlayersForSerialization() []*GamePlayer {
 	return gs.players
-}
-
-// GetBottomCardsForSerialization 获取bottomCards用于序列化
-func (gs *GameSession) GetBottomCardsForSerialization() []card.Card {
-	return gs.bottomCards
 }

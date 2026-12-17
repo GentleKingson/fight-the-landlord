@@ -9,11 +9,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alicebob/miniredis/v2"
+	"github.com/stretchr/testify/require"
+
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
-	"github.com/stretchr/testify/require"
+	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
 
 func TestWebRoutesAndPrivateDataIsolation(t *testing.T) {
@@ -214,8 +215,8 @@ func TestWebPageWebSocketAudioAndImageIntegration(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "assets", "scene-lobby-960-MaaCcYaE.webp"), []byte("RIFFwebp"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "assets", "play-B3BDG03X.mp3"), []byte("ID3mp3"), 0o600))
 
-	redis := miniredis.RunT(t)
-	s, httpServer := identityServer(t, redis)
+	file := testutil.NewSQLite(t)
+	s, httpServer := identityServer(t, file)
 	s.config.Server.WebDir = dir
 	// Rebuild routes with WebDir enabled.
 	httpServer.Config.Handler = s.routes()

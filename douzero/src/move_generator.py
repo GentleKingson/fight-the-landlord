@@ -1,4 +1,4 @@
-from .utils import MIN_SINGLE_CARDS, MIN_PAIRS, MIN_TRIPLES, select
+from .utils import MIN_SINGLE_CARDS, MIN_PAIRS, MIN_TRIPLES
 from .move_detector import get_move_type
 from .utils import TYPE_11_SERIAL_3_1
 import collections
@@ -12,20 +12,11 @@ class MovesGener(object):
 
     def __init__(self, cards_list):
         self.cards_list = cards_list
-        self.cards_dict = collections.defaultdict(int)
-
-        for i in self.cards_list:
-            self.cards_dict[i] += 1
-
-        self.single_card_moves = []
+        self.cards_dict = collections.Counter(cards_list)
         self.gen_type_1_single()
-        self.pair_moves = []
         self.gen_type_2_pair()
-        self.triple_cards_moves = []
         self.gen_type_3_triple()
-        self.bomb_moves = []
         self.gen_type_4_bomb()
-        self.final_bomb_moves = []
         self.gen_type_5_king_bomb()
 
     def _gen_serial_moves(self, cards, min_serial, repeat=1, repeat_num=0):
@@ -113,20 +104,12 @@ class MovesGener(object):
         return self.final_bomb_moves
 
     def gen_type_6_3_1(self):
-        result = []
-        for t in self.single_card_moves:
-            for i in self.triple_cards_moves:
-                if t[0] != i[0]:
-                    result.append(t + i)
-        return result
+        return [single + triple for single in self.single_card_moves
+                for triple in self.triple_cards_moves if single[0] != triple[0]]
 
     def gen_type_7_3_2(self):
-        result = list()
-        for t in self.pair_moves:
-            for i in self.triple_cards_moves:
-                if t[0] != i[0]:
-                    result.append(t + i)
-        return result
+        return [pair + triple for pair in self.pair_moves
+                for triple in self.triple_cards_moves if pair[0] != triple[0]]
 
     def gen_type_8_serial_single(self, repeat_num=0):
         return self._gen_serial_moves(
@@ -134,21 +117,13 @@ class MovesGener(object):
         )
 
     def gen_type_9_serial_pair(self, repeat_num=0):
-        single_pairs = list()
-        for k, v in self.cards_dict.items():
-            if v >= 2:
-                single_pairs.append(k)
-
+        single_pairs = [move[0] for move in self.pair_moves]
         return self._gen_serial_moves(
             single_pairs, MIN_PAIRS, repeat=2, repeat_num=repeat_num
         )
 
     def gen_type_10_serial_triple(self, repeat_num=0):
-        single_triples = list()
-        for k, v in self.cards_dict.items():
-            if v >= 3:
-                single_triples.append(k)
-
+        single_triples = [move[0] for move in self.triple_cards_moves]
         return self._gen_serial_moves(
             single_triples, MIN_TRIPLES, repeat=3, repeat_num=repeat_num
         )
@@ -161,11 +136,8 @@ class MovesGener(object):
             s3_set = set(s3)
             new_cards = [i for i in self.cards_list if i not in s3_set]
 
-            # Get any s3_len items from cards
-            subcards = select(new_cards, len(s3_set))
-
-            for i in subcards:
-                move = s3 + i
+            for wings in itertools.combinations(new_cards, len(s3_set)):
+                move = [*s3, *wings]
                 # Do not offer triple/bomb wings or a pure plane as a winged plane.
                 # See docs/classic-rules.md for the shared server rule boundary.
                 if get_move_type(move)["type"] == TYPE_11_SERIAL_3_1:
@@ -182,39 +154,25 @@ class MovesGener(object):
             s3_set = set(s3)
             pair_candidates = [i for i in pair_set if i not in s3_set]
 
-            # Get any s3_len items from cards
-            subcards = select(pair_candidates, len(s3_set))
-            for i in subcards:
-                serial_3_2_moves.append(sorted(s3 + i * 2))
+            for wings in itertools.combinations(pair_candidates, len(s3_set)):
+                serial_3_2_moves.append(sorted([*s3, *wings, *wings]))
 
         return serial_3_2_moves
 
     def gen_type_13_4_2(self):
-        four_cards = list()
-        for k, v in self.cards_dict.items():
-            if v == 4:
-                four_cards.append(k)
-
-        result = list()
-        for fc in four_cards:
-            cards_list = [k for k in self.cards_list if k != fc]
-            subcards = select(cards_list, 2)
-            for i in subcards:
-                result.append([fc] * 4 + i)
+        result = []
+        for bomb in self.bomb_moves:
+            cards = [rank for rank in self.cards_list if rank != bomb[0]]
+            for wings in itertools.combinations(cards, 2):
+                result.append([*bomb, *wings])
         return list(k for k, _ in itertools.groupby(result))
 
     def gen_type_14_4_22(self):
-        four_cards = list()
-        for k, v in self.cards_dict.items():
-            if v == 4:
-                four_cards.append(k)
-
-        result = list()
-        for fc in four_cards:
-            cards_list = [k for k, v in self.cards_dict.items() if k != fc and v >= 2]
-            subcards = select(cards_list, 2)
-            for i in subcards:
-                result.append([fc] * 4 + [i[0], i[0], i[1], i[1]])
+        result = []
+        for bomb in self.bomb_moves:
+            pairs = [pair for pair in self.pair_moves if pair[0] != bomb[0]]
+            for first, second in itertools.combinations(pairs, 2):
+                result.append([*bomb, *first, *second])
         return result
 
     # generate all possible moves from given cards

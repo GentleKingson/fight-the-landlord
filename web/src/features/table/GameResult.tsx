@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { MsgType } from '../../protocol/types';
 import { springFeedback } from '../../shared/resultPresentation';
 import { resolveSettlementOutcome } from '../../shared/ui/backgroundScene';
-import { useAppStore } from '../../stores/appStore';
+import { sendMatch, useAppStore } from '../../stores/appStore';
 import type { GameSocket } from '../../transport/wsClient';
 
 /** Props for the round settlement view. */
@@ -29,7 +28,7 @@ export function GameResult({ socket }: GameResultProps) {
   function playAgain() {
     const state = useAppStore.getState();
     if (state.phase === 'matching') return;
-    if (socket.send(state.matchMode === 'practice' ? MsgType.PracticeMatch : MsgType.QuickMatch)) {
+    if (sendMatch(socket, state.matchMode)) {
       state.leaveLocalRoom();
       useAppStore.setState({ phase: 'matching', error: '' });
     } else {

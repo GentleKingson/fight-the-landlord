@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/palemoky/fight-the-landlord/internal/config"
-	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/palemoky/fight-the-landlord/internal/types"
 )
 
@@ -41,7 +40,6 @@ type Room struct {
 
 // RoomManager 房间管理器
 type RoomManager struct {
-	redisStore    *storage.RedisStore
 	roomTimeout   time.Duration
 	gameConfig    config.GameConfig
 	botFactory    func() types.ClientInterface
@@ -52,12 +50,11 @@ type RoomManager struct {
 }
 
 // NewRoomManager 创建房间管理器
-func NewRoomManager(rs *storage.RedisStore, gameConfig config.GameConfig) *RoomManager {
+func NewRoomManager(gameConfig config.GameConfig) *RoomManager {
 	if gameConfig.RoomTimeout <= 0 {
 		gameConfig.RoomTimeout = 10
 	}
 	rm := &RoomManager{
-		redisStore:  rs,
 		roomTimeout: gameConfig.RoomTimeoutDuration(),
 		gameConfig:  gameConfig,
 		rooms:       make(map[string]*Room),

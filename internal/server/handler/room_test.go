@@ -20,7 +20,7 @@ import (
 )
 
 func TestRoomOperationsCannotRemoveActivePlayer(t *testing.T) {
-	rm := room.NewRoomManager(nil, config.GameConfig{})
+	rm := room.NewRoomManager(config.GameConfig{})
 	clients := []types.ClientInterface{testutil.NewSimpleClient("a", "A"), testutil.NewSimpleClient("b", "B"), testutil.NewSimpleClient("c", "C")}
 	r, err := rm.CreateMatchedRoom(clients)
 	require.NoError(t, err)
@@ -51,7 +51,7 @@ func TestRoomOperationsCannotRemoveActivePlayer(t *testing.T) {
 
 func TestAllOfflineRetentionThenRemovesGameRegistryAndClosesRecording(t *testing.T) {
 	cfg := config.GameConfig{BidTimeout: 600, TurnTimeout: 600, OfflineRoomRetention: 1, CollectTrainingData: true, TrainingDataDir: t.TempDir()}
-	rm := room.NewRoomManager(nil, cfg)
+	rm := room.NewRoomManager(cfg)
 	clients := []types.ClientInterface{testutil.NewSimpleClient("a", "A"), testutil.NewSimpleClient("b", "B"), testutil.NewSimpleClient("c", "C")}
 	r, err := rm.CreateMatchedRoom(clients)
 	require.NoError(t, err)
@@ -82,7 +82,7 @@ func TestAllOfflineRetentionThenRemovesGameRegistryAndClosesRecording(t *testing
 }
 
 func TestDelayedCleanupCannotRemoveReusedRoomCode(t *testing.T) {
-	rm := room.NewRoomManager(nil, config.GameConfig{})
+	rm := room.NewRoomManager(config.GameConfig{})
 	h := NewHandler(HandlerDeps{RoomManager: rm})
 	oldRoom := room.NewMockRoom("123456", nil)
 	newRoom := room.NewMockRoom("123456", nil)
@@ -113,7 +113,7 @@ func TestCancelMatchAcknowledgesOnlyQueueRemoval(t *testing.T) {
 
 func TestHandleStartGameFillsBotsAndBindsBotSession(t *testing.T) {
 	cfg := config.GameConfig{BidTimeout: 600, TurnTimeout: 600}
-	rm := room.NewRoomManager(nil, cfg)
+	rm := room.NewRoomManager(cfg)
 	engine := bot.NewHeuristicEngine()
 	rm.SetBotFactory(func() types.ClientInterface {
 		return bot.NewBotClient(engine)

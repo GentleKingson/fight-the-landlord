@@ -14,10 +14,10 @@ import (
 
 // 默认配置值
 const (
+	defaultSQLitePath            = "data/game.sqlite"
 	defaultHost                  = "0.0.0.0"
 	defaultPort                  = 1780
 	defaultMaxConnections        = 10000
-	defaultRedisAddr             = "localhost:6379"
 	defaultTurnTimeout           = 30
 	defaultBidTimeout            = 15
 	defaultRoomTimeout           = 10
@@ -33,17 +33,22 @@ const (
 
 // Config 服务端配置
 type Config struct {
-	Server   ServerConfig   `yaml:"server"`
-	Redis    RedisConfig    `yaml:"redis"`
-	Game     GameConfig     `yaml:"game"`
-	Security SecurityConfig `yaml:"security"`
-	BOT      BotConfig      `yaml:"bot"`
+	SQLitePath string         `yaml:"sqlite_path"`
+	Server     ServerConfig   `yaml:"server"`
+	Game       GameConfig     `yaml:"game"`
+	Security   SecurityConfig `yaml:"security"`
+	BOT        BotConfig      `yaml:"bot"`
+}
+
+func ValidTier(tier string) bool {
+	return len(tier) == 2 && tier[0] == 'L' && tier[1] >= '0' && tier[1] <= '6'
 }
 
 // BotConfig 机器人配置
 type BotConfig struct {
-	Enabled        bool `yaml:"enabled"`
-	BotFillTimeout int  `yaml:"bot_fill_timeout"` // 等待玩家加入的超时秒数
+	DefaultTier    string `yaml:"default_tier"`
+	Enabled        bool   `yaml:"enabled"`
+	BotFillTimeout int    `yaml:"bot_fill_timeout"` // 等待玩家加入的超时秒数
 
 	// DouZero 引擎配置；未启用时使用内置规则启发式机器人
 	DouZeroEnabled bool   `yaml:"douzero_enabled"` // 使用 DouZero 神经网络引擎
@@ -58,13 +63,6 @@ type ServerConfig struct {
 	Host           string `yaml:"host"`
 	Port           int    `yaml:"port"`
 	MaxConnections int    `yaml:"max_connections"` // 最大并发连接数，0 表示无限制
-}
-
-// RedisConfig Redis 配置
-type RedisConfig struct {
-	Addr     string `yaml:"addr"`
-	Password string `yaml:"password"`
-	DB       int    `yaml:"db"`
 }
 
 // GameConfig 游戏配置
@@ -168,7 +166,6 @@ func Load(path string) (*Config, error) {
 	setDefaults(&cfg)
 
 	// 本地开发便利：自动加载 .env.local（仅本地，已 gitignore）。
-	// .env 是 Docker 专用（含 REDIS_ADDR=redis:6379 等容器内地址），
 	if err := godotenv.Load(".env.local"); err != nil && !os.IsNotExist(err) {
 		log.Printf("⚠️  加载 .env.local 失败: %v", err)
 	}
@@ -211,10 +208,8 @@ func loadFromEnv(cfg *Config) {
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {
 		cfg.Server.CookieSecure, _ = strconv.ParseBool(v)
 	}
-	// Redis
-	getEnvStr("REDIS_ADDR", &cfg.Redis.Addr)
-	getEnvStr("REDIS_PASSWORD", &cfg.Redis.Password)
-	getEnvInt("REDIS_DB", &cfg.Redis.DB)
+	// Storage
+	getEnvStr("SQLITE_PATH", &cfg.SQLitePath)
 
 	// Game
 	if v := os.Getenv("COLLECT_TRAINING_DATA"); v != "" {
@@ -243,6 +238,7 @@ func loadFromEnv(cfg *Config) {
 			cfg.BOT.DouZeroEnabled = b
 		}
 	}
+	getEnvStr("GGML_DEFAULT_TIER", &cfg.BOT.DefaultTier)
 	getEnvStr("DOUZERO_URL", &cfg.BOT.DouZeroURL)
 
 	// Security
@@ -274,13 +270,11 @@ func setDefaultStrSlice(target *[]string, defaultVal []string) {
 
 // setDefaults 设置默认值
 func setDefaults(cfg *Config) {
+	setDefaultStr(&cfg.SQLitePath, defaultSQLitePath)
 	// Server
 	setDefaultStr(&cfg.Server.Host, defaultHost)
 	setDefaultInt(&cfg.Server.Port, defaultPort)
 	setDefaultInt(&cfg.Server.MaxConnections, defaultMaxConnections)
-
-	// Redis
-	setDefaultStr(&cfg.Redis.Addr, defaultRedisAddr)
 
 	// Game
 	setDefaultStr(&cfg.Game.TrainingDataDir, "data/games")
@@ -316,5 +310,6 @@ func Default() *Config {
 	// 使用 setDefaults 设置的默认值
 	cfg := &Config{}
 	setDefaults(cfg)
+	loadFromEnv(cfg)
 	return cfg
 }

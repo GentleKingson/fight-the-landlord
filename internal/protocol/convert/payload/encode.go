@@ -16,27 +16,15 @@ func EncodePayload(msgType protocol.MessageType, payload any) ([]byte, error) {
 		return nil, nil
 	}
 
-	// 尝试作为客户端请求编码
-	if pb, handled := encodeClientRequests(msgType, payload); handled {
-		if pb == nil {
-			return nil, nil
+	for _, encode := range [...]func(protocol.MessageType, any) (proto.Message, bool){
+		encodeClientRequests, encodeServerSystemMessages, encodeServerRoomMessages, encodeServerGameMessages,
+	} {
+		if msg, handled := encode(msgType, payload); handled {
+			if msg == nil {
+				return nil, nil
+			}
+			return proto.Marshal(msg)
 		}
-		return proto.Marshal(pb)
-	}
-
-	// 尝试作为服务端系统消息编码
-	if pb, handled := encodeServerSystemMessages(msgType, payload); handled {
-		return proto.Marshal(pb)
-	}
-
-	// 尝试作为服务端房间消息编码
-	if pb, handled := encodeServerRoomMessages(msgType, payload); handled {
-		return proto.Marshal(pb)
-	}
-
-	// 尝试作为服务端游戏消息编码
-	if pb, handled := encodeServerGameMessages(msgType, payload); handled {
-		return proto.Marshal(pb)
 	}
 
 	// 未知类型，回退到 JSON
@@ -51,6 +39,8 @@ func encodeClientRequests(msgType protocol.MessageType, payload any) (proto.Mess
 		return &pb.PingPayload{
 			Timestamp: p.Timestamp,
 		}, true
+	case protocol.MsgPracticeMatch:
+		return &pb.PracticeMatchPayload{Tier: payload.(protocol.PracticeMatchPayload).Tier}, true
 	case protocol.MsgJoinRoom:
 		p := payload.(protocol.JoinRoomPayload)
 		return &pb.JoinRoomPayload{
@@ -88,8 +78,9 @@ func encodeServerSystemMessages(msgType protocol.MessageType, payload any) (prot
 	case protocol.MsgConnected:
 		p := payload.(protocol.ConnectedPayload)
 		return &pb.ConnectedPayload{
-			PlayerId:   p.PlayerID,
-			PlayerName: p.PlayerName,
+			DefaultTier: p.DefaultTier,
+			PlayerId:    p.PlayerID,
+			PlayerName:  p.PlayerName,
 		}, true
 	case protocol.MsgReconnected:
 		p := payload.(protocol.ReconnectedPayload)
@@ -98,10 +89,11 @@ func encodeServerSystemMessages(msgType protocol.MessageType, payload any) (prot
 			gameState = convert.GameStateDTOToProto(p.GameState)
 		}
 		return &pb.ReconnectedPayload{
-			PlayerId:   p.PlayerID,
-			PlayerName: p.PlayerName,
-			RoomCode:   p.RoomCode,
-			GameState:  gameState,
+			PracticeTier: p.PracticeTier,
+			PlayerId:     p.PlayerID,
+			PlayerName:   p.PlayerName,
+			RoomCode:     p.RoomCode,
+			GameState:    gameState,
 		}, true
 	case protocol.MsgPong:
 		p := payload.(protocol.PongPayload)

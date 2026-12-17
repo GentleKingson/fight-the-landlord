@@ -13,6 +13,8 @@
 终止并记录 `aborted`；人机房间中的机器人仍在线时，按原有离线托管规则继续。
 网页允许手动提交所选牌，由服务端判定合法性；“提示”目前仅生成基础牌型，缺少提示时仍可手动选牌。
 
+七档推理性能、默认 SQLite 两容器部署及数据回退边界见[上线验收记录](ggml-sqlite-acceptance.md)。
+
 ## Docker 一键部署
 
 需要 Docker Compose v2。首次构建需要访问 npm、Go、PyTorch 和 GitHub。
@@ -38,11 +40,8 @@ MARVEL 首次源码构建会下载并编译上游 C++ 依赖；Docker Desktop �
 4. 浏览器打开 `http://localhost:1780`，或 `http://服务器IP:1780`。
    可以创建房间邀请好友、快速匹配，或立即开始人机练习。
 
-默认镜像包含网页和 Go 服务；上述命令从当前源码构建。使用已发布版本时，执行
-`docker compose pull && docker compose up -d`。`SERVER_IMAGE` 和 `AI_IMAGE` 可指定版本标签。
-升级现有部署前先阅读 [Web-Only 迁移说明](web-only-migration.md)，保留原项目名和数据卷。
-网页和 `/ws` 共用 Go 服务的端口。AI、Redis 不向宿主机暴露端口。
-模型目录以只读方式挂载；训练记录和 Redis 使用独立持久卷。
+上述命令从源码构建包含网页的 Go 游戏服务和 AI 服务。使用已发布镜像时，将 `SERVER_IMAGE` 设为支持 SQLite 的游戏版本，另用 `AI_IMAGE` 指定 AI 版本。
+网页和 `/ws` 共用 Go 服务的端口。AI 只在内部网络提供服务，模型目录以只读方式挂载。
 普通 `docker compose down` 保留数据，`down -v` 会删除持久卷。
 
 自定义端口、来源和采集开关示例：
@@ -54,6 +53,14 @@ COLLECT_TRAINING_DATA=true docker compose up -d
 
 域名部署时，将 HTTPS 反向代理指向容器的 1780 端口，并支持 `/ws` 的 WebSocket Upgrade。
 网页自动选择 `ws://` 或 `wss://`。`SECURITY_ALLOWED_ORIGINS` 支持逗号分隔的完整 Origin。
+
+## 默认存储与备份
+
+直接运行游戏服务会在工作目录创建 `data/game.sqlite`。可用 `SQLITE_PATH` 或 `config.yaml` 的 `sqlite_path` 指定其他私有路径。Docker 默认使用 `sqlite-data` 卷内的 `/app/data/game.sqlite`，训练记录仍使用独立的 `training-data` 卷。单个数据库只运行一个游戏实例，使用本地可写磁盘。停服后备份整个 SQLite 目录，或使用 SQLite 在线备份接口。运行时单独复制主文件可能漏掉 WAL 中的提交。
+
+**旧 Redis 数据不会自动导入。** 首次使用空库会生成新身份和训练匿名密钥，积分从零开始，旧对局不再续接。旧卷仅供旧版本使用。切换前应结束现有对局并停止原服务。同一域名下的新身份 Cookie 可能覆盖旧凭据。
+
+在线备份和恢复步骤见[重启恢复](restart-recovery.md)。存储打开失败时服务停止启动，不会自动切换数据库。
 
 ## 本地运行
 
@@ -72,9 +79,6 @@ bash scripts/setup-marvel.sh
 # 单独终端启动 AI，两个 .pt 文件须已放在 douzero/models
 douzero/.venv/bin/python douzero/server.py
 
-# 单独终端启动 Redis
-redis-server
-
 # 单独终端启动游戏与网页
 WEB_DIR=web/dist COLLECT_TRAINING_DATA=true go run ./cmd/server
 ```
@@ -88,6 +92,8 @@ WEB_DIR=web/dist COLLECT_TRAINING_DATA=true go run ./cmd/server
 记牌器和历史按需展开，长列表与结算的“剩余手牌”在面板内滚动，主要操作保持可见。
 仅预览界面时，可在开发地址后加 `?demo=lobby`、`?demo=bidding`、`?demo=table` 或 `?demo=result`；
 演示状态不连接游戏服务，不能用来验证真实对局。`?demo=practice` 可预览人机头像。
+
+启用 V3 七档配置后，大厅的「人机难度」可选 L0 新手至 L6 宗师。同桌两名机器人使用同一档，刷新、重连、重启恢复及「再练一局」均保留难度。快速匹配和好友房补位使用服务默认档。难度控制机器人出牌，叫分沿用原有规则。
 
 人机练习使用六款统一风格头像，每桌两个机器人由随机 ID 稳定分配不同头像。
 刷新、重连、叫抢身份变化和流局重发不换头像；新练习桌重新分配。桌面和手机横竖屏
@@ -152,7 +158,7 @@ Vite 将它们输出为 `dist/assets/` 下带内容哈希的 MP3 文件，由 Go
 - 地主初始私有 17 张牌通过“当前手牌 + 已出牌 − 三张底牌”恢复。
 - 直接策略使用 `action_temp=0`。可选 `yomi.pt` 启用现有 Yomi 残局搜索：总剩牌不超过 24，
   8 粒子、150000 节点、4 线程、无 critic、KL anchored（beta=2.0、win_reward_weight=0.5）；
-  两阶段动作共享粒子。缺少 belief 权重时走纯策略，唯一合法动作直接返回。
+  多步动作共享粒子。缺少 belief 权重时走纯策略，唯一合法动作直接返回。
 - 启动时缺少权重、架构不符或参数不匹配会明确失败。
 - 运行时模型返回值经过合法动作校验；服务异常时 Go 保留原有规则机器人回退并记录日志。
 
@@ -169,7 +175,7 @@ docker compose exec ai python -c \
   "import urllib.request; print(urllib.request.urlopen('http://localhost:2021/health').read().decode())"
 ```
 
-推理后端固定为 Marvel。`AI_BACKEND` 可省略或设为 `marvel`，其他值会在启动时明确报错。
+默认推理后端为 MARVEL。V3 七档使用[可选 GGML 镜像与独立验收配置](../douzero/README.md#可选-v3-ggml-验收)。
 `DOUZERO_URL` 是 Go 到 AI 的兼容 HTTP 地址，也可指向 MARVEL 后端。
 叫/抢地主仍使用原有规则策略，这两个权重用于出牌决策。
 
@@ -202,7 +208,7 @@ docker compose exec ai python -c \
 牌采用 DouZero 点数：3–14 表示 3–A，17 表示 2，20/30 为小王/大王，空数组为 PASS。
 
 记录不含原始玩家 ID、昵称、IP、聊天或重连令牌。匿名 ID 只用于训练数据，不发给客户端；同一游客身份换房、换座或重连后仍用同一个 ID。
-清除 Cookie 或身份过期后，新身份不与旧记录关联。匿名 ID 依赖同一 Redis 持久化密钥；迁移时保留 Redis 数据，勿把密钥随训练文件导出。
+清除 Cookie 或身份过期后，新身份不与旧记录关联。匿名 ID 依赖同一存储中的持久化密钥。迁移时须保留该密钥，勿把密钥随训练文件导出。
 密钥暂不可用时，本局仍采集但不附匿名 ID。
 完整初始发牌属于训练用私有信息，只保存在服务端目录；网页没有数据下载接口。
 文件权限为 0600，目录 0700。管理员负责备份、保留期限和清理。
@@ -283,4 +289,4 @@ Web 在减少动态效果模式下直接显示全部手牌，保留静态牌堆�
 
 ## 持久身份与断线续局
 
-配置、托管/保留策略、Redis 故障行为和验收方法见 [持久身份与断线续局](persistent-reconnect.md)。HTTPS 反向代理部署需设置 `COOKIE_SECURE=true` 和精确的 `SECURITY_ALLOWED_ORIGINS`。
+配置、托管/保留策略、SQLite 故障行为和验收方法见 [持久身份与断线续局](persistent-reconnect.md)。HTTPS 反向代理部署需设置 `COOKIE_SECURE=true` 和精确的 `SECURITY_ALLOWED_ORIGINS`。

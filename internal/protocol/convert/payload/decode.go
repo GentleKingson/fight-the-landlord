@@ -16,14 +16,13 @@ func DecodePayload(msgType protocol.MessageType, data []byte, target any) error 
 		return nil
 	}
 
-	// 尝试作为客户端消息解码
-	if ok, err := decodeClientPayload(msgType, data, target); ok {
-		return err
-	}
-
-	// 尝试作为服务端消息解码
-	if ok, err := decodeServerPayload(msgType, data, target); ok {
-		return err
+	for _, decode := range [...]func(protocol.MessageType, []byte, any) (bool, error){
+		decodeClientPayload, decodeConnectionMessages, decodeInfoMessages,
+		decodePlayerStateMessages, decodeRoomStateMessages, decodeBiddingMessages, decodePlayingMessages,
+	} {
+		if handled, err := decode(msgType, data, target); handled {
+			return err
+		}
 	}
 
 	// 未知类型，回退到 JSON
@@ -42,6 +41,13 @@ func decodeClientPayload(msgType protocol.MessageType, data []byte, target any) 
 		*target.(*protocol.PingPayload) = protocol.PingPayload{
 			Timestamp: pbMsg.Timestamp,
 		}
+		return true, nil
+	case protocol.MsgPracticeMatch:
+		var pbMsg pb.PracticeMatchPayload
+		if err := proto.Unmarshal(data, &pbMsg); err != nil {
+			return true, err
+		}
+		*target.(*protocol.PracticeMatchPayload) = protocol.PracticeMatchPayload{Tier: pbMsg.Tier}
 		return true, nil
 	case protocol.MsgJoinRoom:
 		var pbMsg pb.JoinRoomPayload
@@ -87,27 +93,6 @@ func decodeClientPayload(msgType protocol.MessageType, data []byte, target any) 
 	return false, nil
 }
 
-// decodeServerPayload 解码服务端发送的消息
-// 返回 (是否处理了该消息类型, 错误)
-func decodeServerPayload(msgType protocol.MessageType, data []byte, target any) (bool, error) {
-	// 尝试作为系统消息解码
-	if ok, err := decodeSystemMessages(msgType, data, target); ok {
-		return true, err
-	}
-
-	// 尝试作为房间消息解码
-	if ok, err := decodeRoomMessages(msgType, data, target); ok {
-		return true, err
-	}
-
-	// 尝试作为游戏消息解码
-	if ok, err := decodeGameMessages(msgType, data, target); ok {
-		return true, err
-	}
-
-	return false, nil
-}
-
 // decodeConnectionMessages 解码连接相关消息
 func decodeConnectionMessages(msgType protocol.MessageType, data []byte, target any) (bool, error) {
 	switch msgType {
@@ -117,8 +102,9 @@ func decodeConnectionMessages(msgType protocol.MessageType, data []byte, target 
 			return true, err
 		}
 		*target.(*protocol.ConnectedPayload) = protocol.ConnectedPayload{
-			PlayerID:   pbMsg.PlayerId,
-			PlayerName: pbMsg.PlayerName,
+			DefaultTier: pbMsg.DefaultTier,
+			PlayerID:    pbMsg.PlayerId,
+			PlayerName:  pbMsg.PlayerName,
 		}
 		return true, nil
 	case protocol.MsgPong:
@@ -141,10 +127,11 @@ func decodeConnectionMessages(msgType protocol.MessageType, data []byte, target 
 			gameState = convert.ProtoToGameStateDTO(pbMsg.GameState)
 		}
 		*target.(*protocol.ReconnectedPayload) = protocol.ReconnectedPayload{
-			PlayerID:   pbMsg.PlayerId,
-			PlayerName: pbMsg.PlayerName,
-			RoomCode:   pbMsg.RoomCode,
-			GameState:  gameState,
+			PracticeTier: pbMsg.PracticeTier,
+			PlayerID:     pbMsg.PlayerId,
+			PlayerName:   pbMsg.PlayerName,
+			RoomCode:     pbMsg.RoomCode,
+			GameState:    gameState,
 		}
 		return true, nil
 	case protocol.MsgError:
@@ -226,14 +213,6 @@ func decodeInfoMessages(msgType protocol.MessageType, data []byte, target any) (
 		return true, nil
 	}
 	return false, nil
-}
-
-// decodeSystemMessages 解码系统相关消息
-func decodeSystemMessages(msgType protocol.MessageType, data []byte, target any) (bool, error) {
-	if ok, err := decodeConnectionMessages(msgType, data, target); ok {
-		return true, err
-	}
-	return decodeInfoMessages(msgType, data, target)
 }
 
 // decodePlayerStateMessages 解码玩家状态消息
@@ -331,14 +310,6 @@ func decodeRoomStateMessages(msgType protocol.MessageType, data []byte, target a
 		return true, nil
 	}
 	return false, nil
-}
-
-// decodeRoomMessages 解码房间及玩家状态消息
-func decodeRoomMessages(msgType protocol.MessageType, data []byte, target any) (bool, error) {
-	if ok, err := decodePlayerStateMessages(msgType, data, target); ok {
-		return true, err
-	}
-	return decodeRoomStateMessages(msgType, data, target)
 }
 
 // decodeBiddingMessages 解码叫地主阶段消息
@@ -481,12 +452,4 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 		return true, nil
 	}
 	return false, nil
-}
-
-// decodeGameMessages 解码游戏逻辑相关消息
-func decodeGameMessages(msgType protocol.MessageType, data []byte, target any) (bool, error) {
-	if ok, err := decodeBiddingMessages(msgType, data, target); ok {
-		return true, err
-	}
-	return decodePlayingMessages(msgType, data, target)
 }

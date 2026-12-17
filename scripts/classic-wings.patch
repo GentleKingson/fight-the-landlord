@@ -1,0 +1,18 @@
+--- a/nanopokerlib/cpp/games/doudizhu/core/doudizhu_core_combos.hpp
++++ b/nanopokerlib/cpp/games/doudizhu/core/doudizhu_core_combos.hpp
+@@ -187,5 +187,5 @@
+                         if (available[r] > 0) {
+                             wing_ranks.push_back(r);
+-                            wing_counts.push_back(available[r]);
++                            wing_counts.push_back(std::min(available[r], 2));
+                         }
+                     }
+--- a/nanopokerlib/cpp/games/doudizhu/endpoint/doudizhu_endpoint_endgame.hpp
++++ b/nanopokerlib/cpp/games/doudizhu/endpoint/doudizhu_endpoint_endgame.hpp
+@@ -164,5 +164,5 @@
+         const int c = avail[static_cast<size_t>(r)];
+         if (c <= 0) continue;
+-        const int max_take = std::min(c, need);
++        const int max_take = std::min({c, need, 2});
+         for (int take = 1; take <= max_take; ++take) {
+             const std::uint8_t prev_groups = base.num_groups;

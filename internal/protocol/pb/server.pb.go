@@ -26,6 +26,7 @@ type ConnectedPayload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PlayerId      string                 `protobuf:"bytes,1,opt,name=player_id,json=playerId,proto3" json:"player_id,omitempty"`
 	PlayerName    string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
+	DefaultTier   string                 `protobuf:"bytes,4,opt,name=default_tier,json=defaultTier,proto3" json:"default_tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -74,6 +75,13 @@ func (x *ConnectedPayload) GetPlayerName() string {
 	return ""
 }
 
+func (x *ConnectedPayload) GetDefaultTier() string {
+	if x != nil {
+		return x.DefaultTier
+	}
+	return ""
+}
+
 // ReconnectedPayload 重连成功响应
 type ReconnectedPayload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -81,6 +89,7 @@ type ReconnectedPayload struct {
 	PlayerName    string                 `protobuf:"bytes,2,opt,name=player_name,json=playerName,proto3" json:"player_name,omitempty"`
 	RoomCode      string                 `protobuf:"bytes,3,opt,name=room_code,json=roomCode,proto3" json:"room_code,omitempty"`
 	GameState     *GameStateDTO          `protobuf:"bytes,4,opt,name=game_state,json=gameState,proto3" json:"game_state,omitempty"`
+	PracticeTier  string                 `protobuf:"bytes,5,opt,name=practice_tier,json=practiceTier,proto3" json:"practice_tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -141,6 +150,13 @@ func (x *ReconnectedPayload) GetGameState() *GameStateDTO {
 		return x.GameState
 	}
 	return nil
+}
+
+func (x *ReconnectedPayload) GetPracticeTier() string {
+	if x != nil {
+		return x.PracticeTier
+	}
+	return ""
 }
 
 // PongPayload 心跳响应
@@ -757,18 +773,20 @@ var File_internal_protocol_proto_server_proto protoreflect.FileDescriptor
 
 const file_internal_protocol_proto_server_proto_rawDesc = "" +
 	"\n" +
-	"$internal/protocol/proto/server.proto\x12\bprotocol\x1a$internal/protocol/proto/common.proto\"g\n" +
+	"$internal/protocol/proto/server.proto\x12\bprotocol\x1a$internal/protocol/proto/common.proto\"\x8a\x01\n" +
 	"\x10ConnectedPayload\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
-	"playerNameJ\x04\b\x03\x10\x04R\x0freconnect_token\"\xa6\x01\n" +
+	"playerName\x12!\n" +
+	"\fdefault_tier\x18\x04 \x01(\tR\vdefaultTierJ\x04\b\x03\x10\x04R\x0freconnect_token\"\xcb\x01\n" +
 	"\x12ReconnectedPayload\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
 	"playerName\x12\x1b\n" +
 	"\troom_code\x18\x03 \x01(\tR\broomCode\x125\n" +
 	"\n" +
-	"game_state\x18\x04 \x01(\v2\x16.protocol.GameStateDTOR\tgameState\"c\n" +
+	"game_state\x18\x04 \x01(\v2\x16.protocol.GameStateDTOR\tgameState\x12#\n" +
+	"\rpractice_tier\x18\x05 \x01(\tR\fpracticeTier\"c\n" +
 	"\vPongPayload\x12)\n" +
 	"\x10client_timestamp\x18\x01 \x01(\x03R\x0fclientTimestamp\x12)\n" +
 	"\x10server_timestamp\x18\x02 \x01(\x03R\x0fserverTimestamp\"n\n" +

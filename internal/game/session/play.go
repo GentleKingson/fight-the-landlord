@@ -1,7 +1,6 @@
 package session
 
 import (
-	"cmp"
 	"crypto/rand"
 	"slices"
 	"time"
@@ -96,19 +95,17 @@ func (gs *GameSession) handlePlayCardsLocked(playerID string, cardInfos []protoc
 	currentPlayer.Hand = card.RemoveCards(currentPlayer.Hand, cards)
 
 	// 对出的牌进行排序（从大到小），确保显示顺序正确
-	sortedCards := make([]card.Card, len(cards))
-	copy(sortedCards, cards)
-	slices.SortFunc(sortedCards, func(a, b card.Card) int {
-		return cmp.Compare(b.Rank, a.Rank)
-	})
+	sortedCards := slices.Clone(cards)
+	sortByRankDesc(sortedCards)
+	infos := convert.CardsToInfos(sortedCards)
 
-	gs.publicPlays = append(gs.publicPlays, protocol.PublicPlay{Type: "play", PlayerID: playerID, PlayerName: currentPlayer.Name, Cards: convert.CardsToInfos(sortedCards), HandType: handToPlay.Type.String(), NewTrick: isNewRound})
+	gs.publicPlays = append(gs.publicPlays, protocol.PublicPlay{Type: "play", PlayerID: playerID, PlayerName: currentPlayer.Name, Cards: infos, HandType: handToPlay.Type.String(), NewTrick: isNewRound})
 	// 广播出牌信息
 	gs.broadcast(codec.MustNewMessage(protocol.MsgCardPlayed, protocol.CardPlayedPayload{
 		Multiplier:  gs.multiplier(),
 		ActionToken: gs.submittingToken, PlayerID: playerID,
 		PlayerName: currentPlayer.Name,
-		Cards:      convert.CardsToInfos(sortedCards), // 使用排序后的牌
+		Cards:      infos,
 		CardsLeft:  len(currentPlayer.Hand),
 		HandType:   handToPlay.Type.String(),
 	}))
@@ -182,36 +179,15 @@ func (gs *GameSession) handlePassLocked(playerID, source string) error {
 
 // validateCardsInHand 验证牌是否在手中
 func (gs *GameSession) validateCardsInHand(player *GamePlayer, cards []card.Card) bool {
-	handCopy := make([]card.Card, len(player.Hand))
-	copy(handCopy, player.Hand)
-
+	remaining := slices.Clone(player.Hand)
 	for _, c := range cards {
-		found := false
-		for i, h := range handCopy {
-			if h == c {
-				handCopy = append(handCopy[:i], handCopy[i+1:]...)
-				found = true
-				break
-			}
-		}
-		if !found {
+		i := slices.Index(remaining, c)
+		if i < 0 {
 			return false
 		}
+		remaining = slices.Delete(remaining, i, i+1)
 	}
 	return true
-}
-
-// GetPlayerCardsCount 获取玩家手牌数量
-func (gs *GameSession) GetPlayerCardsCount(playerID string) int {
-	gs.mu.RLock()
-	defer gs.mu.RUnlock()
-
-	for _, p := range gs.players {
-		if p.ID == playerID {
-			return len(p.Hand)
-		}
-	}
-	return 0
 }
 
 // notifyPlayTurn 通知当前玩家出牌

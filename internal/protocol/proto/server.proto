@@ -14,6 +14,7 @@ message ConnectedPayload {
   string player_name = 2;
   reserved 3;
   reserved "reconnect_token";
+  string default_tier = 4;
 }
 
 // ReconnectedPayload 重连成功响应
@@ -22,6 +23,7 @@ message ReconnectedPayload {
   string player_name = 2;
   string room_code = 3;
   GameStateDTO game_state = 4;
+  string practice_tier = 5;
 }
 
 // PongPayload 心跳响应

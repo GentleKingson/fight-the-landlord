@@ -3,14 +3,13 @@ package session
 import (
 	"testing"
 
-	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
-	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
-
 	"github.com/stretchr/testify/require"
 
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
+	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
+	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
 
@@ -61,7 +60,7 @@ func (c *reconnectClient) SendMessage(msg *protocol.Message) {
 
 func TestReconnectSnapshotPrecedesConcurrentGameOver(t *testing.T) {
 	cfg := config.GameConfig{BidTimeout: 600, TurnTimeout: 600}
-	manager := room.NewRoomManager(nil, cfg)
+	manager := room.NewRoomManager(cfg)
 	old := testutil.NewSimpleClient("p1", "P1")
 	r, err := manager.CreateRoom(old)
 	require.NoError(t, err)
@@ -106,7 +105,7 @@ func TestReconnectAfterGameOverReplaysSettlement(t *testing.T) {
 	gs.endGame(gs.players[0])
 	gs.mu.Unlock()
 	client := testutil.NewSimpleClient(gs.players[0].ID, "P1")
-	err := gs.ReconnectClient(room.NewRoomManager(nil, gs.gameConfig), client, NewSessionManager(), &protocol.ReconnectedPayload{})
+	err := gs.ReconnectClient(room.NewRoomManager(gs.gameConfig), client, NewSessionManager(), &protocol.ReconnectedPayload{})
 	require.NoError(t, err)
 	require.Len(t, client.Messages, 2)
 	require.Equal(t, protocol.MsgReconnected, client.Messages[0].Type)
@@ -158,7 +157,7 @@ func TestReturningAfterAutoPlayAndAllOfflineSettlement(t *testing.T) {
 	gs.gameConfig.OfflineWaitTimeout = 600
 	gs.mu.Unlock()
 	sessions := NewSessionManager()
-	manager := room.NewRoomManager(nil, gs.gameConfig)
+	manager := room.NewRoomManager(gs.gameConfig)
 	manager.AddRoomForTest(gs.room)
 	for _, p := range gs.players {
 		sessions.CreateSession(p.ID, p.Name)
@@ -217,7 +216,7 @@ func TestPausedTurnReconnectResendsZeroDeadlineToOtherSeat(t *testing.T) {
 			require.NotNil(t, observer)
 
 			sessions := NewSessionManager()
-			manager := room.NewRoomManager(nil, gs.gameConfig)
+			manager := room.NewRoomManager(gs.gameConfig)
 			manager.AddRoomForTest(gs.room)
 			for _, p := range gs.players {
 				sessions.CreateSession(p.ID, p.Name)

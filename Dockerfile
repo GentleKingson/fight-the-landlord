@@ -6,7 +6,7 @@ RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi; npm ci
 COPY web/ ./
 COPY internal/protocol/proto/ /src/internal/protocol/proto/
-COPY testdata/classic-rules.json /src/testdata/classic-rules.json
+COPY testdata/classic-rules.json testdata/protocol-frames.json /src/testdata/
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS server

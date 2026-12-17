@@ -206,8 +206,8 @@ func (rm *RoomManager) finishRemoval(r *Room) {
 	log.Printf("🏠 房间 %s 已清理", r.Code)
 }
 
-// SerializeForRedis 为Redis序列化准备数据（提供只读访问）
-func (r *Room) SerializeForRedis(serialize func()) {
+// WithReadLock 在读锁内检查状态
+func (r *Room) WithReadLock(serialize func()) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	serialize()

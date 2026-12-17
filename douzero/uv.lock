@@ -73,6 +73,10 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+ggml = [
+    { name = "numpy" },
+    { name = "pybind11" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -92,6 +96,10 @@ build = [
 dev = [
     { name = "pytest", specifier = ">=8,<10" },
     { name = "ruff", specifier = ">=0.15,<0.16" },
+]
+ggml = [
+    { name = "numpy", specifier = ">=2.2,<3" },
+    { name = "pybind11", specifier = ">=3.0,<4" },
 ]
 
 [[package]]

@@ -162,7 +162,7 @@ func (c *Client) ReadPump() {
 
 func (c *Client) handleMessage(msg *protocol.Message) {
 	// These queries do not change room, game, or identity state. Validate the
-	// socket under the lifecycle lock, but never keep that lock across Redis I/O.
+	// socket under the lifecycle lock, but never keep that lock across SQLite I/O.
 	// Replacement closes the old client's send channel, suppressing late replies.
 	if isReadOnlyQuery(msg.Type) {
 		c.server.connectionMu.Lock()

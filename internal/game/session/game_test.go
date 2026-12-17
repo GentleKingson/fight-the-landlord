@@ -14,7 +14,6 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/convert"
-	"github.com/palemoky/fight-the-landlord/internal/storage"
 	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
 
@@ -256,7 +255,7 @@ func TestValidateCardsInHand(t *testing.T) {
 }
 
 func TestGrabBombRocketAndAntiSpringInPractice(t *testing.T) {
-	gs, _, rdb := persistentGame(t)
+	gs, _, lb := persistentGame(t)
 	gs.finishDeal(gs.dealID)
 	for _, bid := range []bool{true, true, false, false} {
 		require.NoError(t, gs.HandleBid(gs.players[gs.currentBidder].ID, bid))
@@ -318,7 +317,7 @@ func TestGrabBombRocketAndAntiSpringInPractice(t *testing.T) {
 	require.Equal(t, -32, result.Scores[landlord.Seat].Score)
 	require.Equal(t, 16, result.Scores[farmer.Seat].Score)
 	require.Equal(t, 16, result.Scores[other.Seat].Score)
-	lb := storage.NewLeaderboardManager(rdb)
+
 	require.NoError(t, gs.store.DrainSettlements(t.Context()))
 	for _, p := range gs.players {
 		stats, err := lb.GetPlayerStats(t.Context(), p.ID)
@@ -437,7 +436,7 @@ func newTestGame(t *testing.T) *GameSession {
 	r.Players["p2"] = &room.RoomPlayer{Client: testutil.NewSimpleClient("p2", "Player2"), Seat: 1}
 	r.Players["p3"] = &room.RoomPlayer{Client: testutil.NewSimpleClient("p3", "Player3"), Seat: 2}
 	r.PlayerOrder = []string{"p1", "p2", "p3"}
-	gs := NewGameSession(r, storage.NewLeaderboardManager(nil), config.GameConfig{TurnTimeout: 30, BidTimeout: 15})
+	gs := NewGameSession(r, nil, config.GameConfig{TurnTimeout: 30, BidTimeout: 15})
 	t.Cleanup(gs.StopAllTimers)
 	return gs
 }

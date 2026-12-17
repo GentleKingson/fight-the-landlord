@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 
+	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/types"
@@ -103,7 +104,7 @@ func (h *Handler) handleQuickMatch(client types.ClientInterface) {
 }
 
 // handlePracticeMatch 处理人机练习
-func (h *Handler) handlePracticeMatch(client types.ClientInterface) {
+func (h *Handler) handlePracticeMatch(client types.ClientInterface, msg *protocol.Message) {
 	if h.server.IsMaintenanceMode() {
 		client.SendMessage(codec.NewErrorMessageWithText(
 			protocol.ErrCodeServerMaintenance, "服务器维护中，暂停人机练习"))
@@ -115,7 +116,16 @@ func (h *Handler) handlePracticeMatch(client types.ClientInterface) {
 		return
 	}
 
-	h.matcher.PracticeMatch(client)
+	payload, err := codec.ParsePayload[protocol.PracticeMatchPayload](msg)
+	tier := h.matcher.DefaultTier()
+	if err != nil || (payload.Tier != "" && (tier == "" || !config.ValidTier(payload.Tier))) {
+		client.SendMessage(codec.NewRequestError(protocol.MsgPracticeMatch, protocol.ErrCodeInvalidMsg, "当前服务不支持该练习难度"))
+		return
+	}
+	if payload.Tier != "" {
+		tier = payload.Tier
+	}
+	h.matcher.PracticeMatch(client, tier)
 }
 
 // handleReady 处理准备

@@ -19,6 +19,7 @@ type SnapshotPlayer struct {
 
 // Snapshot is the private, versioned authority. Never use it as a client DTO.
 type Snapshot struct {
+	PracticeTier                                                      string `json:",omitempty"`
 	ActionReceipts                                                    map[string]string
 	Players                                                           []SnapshotPlayer
 	State                                                             GameState
@@ -52,6 +53,7 @@ func (gs *GameSession) snapshotLocked() Snapshot {
 	}
 	return Snapshot{
 		ActionReceipts: gs.actionReceipts,
+		PracticeTier:   gs.PracticeTier,
 		Players:        players, State: gs.state, Config: gs.gameConfig, CreatedAt: gs.room.CreatedAt,
 		AllOfflineAt: gs.allOfflineAt, EndedAt: gs.endedAt,
 		Deck: gs.deck, BottomCards: gs.bottomCards, PublicPlays: gs.publicPlays, Bids: gs.bidHistory, LastResult: gs.lastResult,
@@ -73,6 +75,7 @@ func (gs *GameSession) loadSnapshot(s Snapshot) {
 	for i := range s.Players {
 		gs.players[i] = &s.Players[i].GamePlayer
 	}
+	gs.PracticeTier = s.PracticeTier
 	gs.state, gs.gameConfig = s.State, s.Config
 	gs.allOfflineAt, gs.endedAt = s.AllOfflineAt, s.EndedAt
 	gs.deck, gs.bottomCards = s.Deck, s.BottomCards
@@ -94,6 +97,9 @@ func DecodeSnapshot(record *storage.GameRecord) (Snapshot, error) {
 	var s Snapshot
 	if err := json.Unmarshal(record.State, &s); err != nil {
 		return s, err
+	}
+	if s.PracticeTier != "" && !config.ValidTier(s.PracticeTier) {
+		return s, fmt.Errorf("invalid practice tier %s", record.ID)
 	}
 	if len(s.Players) != 3 || s.State < GameStateBidding || s.State > GameStateDealing || s.DealID == "" {
 		return s, fmt.Errorf("invalid game state %s", record.ID)

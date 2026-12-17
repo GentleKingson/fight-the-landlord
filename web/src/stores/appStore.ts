@@ -12,6 +12,15 @@ import {
 import { cardKey, deductCounter, initialCounter, sortCards } from '../shared/cards/cardModel';
 import { observeClock, turnTiming } from '../transport/clock';
 import { captureEndSnapshot, END_REVEAL_DURATION_MS } from './endGame';
+import type { GameSocket } from '../transport/wsClient';
+
+export function sendMatch(socket: GameSocket, mode: 'online' | 'practice') {
+  if (mode === 'online') return socket.send(MsgType.QuickMatch);
+  const { defaultTier, practiceTier } = useAppStore.getState();
+  return defaultTier
+    ? socket.send(MsgType.PracticeMatch, { tier: practiceTier || defaultTier })
+    : socket.send(MsgType.PracticeMatch);
+}
 
 const MATCH_MODE_STORAGE_KEY = 'ddz_match_mode';
 
@@ -58,6 +67,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   maintenance: false,
   phase: 'connecting',
   roomRequest: null,
+  defaultTier: '',
+  practiceTier: '',
   matchMode: loadMatchMode(),
   cancellingMatch: false,
   roomCode: '',
@@ -147,6 +158,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             ? { ...INITIAL_TABLE, players: [], roomCode: '', ownerId: '', selectedCards: new Set<string>() }
             : {}),
           connected: true,
+          defaultTier: payload.default_tier ?? '',
+          practiceTier: payload.default_tier ? (samePlayer && state.practiceTier) || payload.default_tier : '',
           ...(!['pending', 'unknown'].includes(state.submission)
             ? ({ submission: 'idle', submissionMessage: '' } as const)
             : {}),
@@ -186,7 +199,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             playerId: payload.player_id,
             playerName: payload.player_name,
             roomCode: payload.room_code ?? '',
-            ...restoreSnapshot(payload.game_state)
+            ...restoreSnapshot(payload.game_state),
+            ...(payload.practice_tier ? { matchMode: 'practice' as const, practiceTier: payload.practice_tier } : {})
           });
         } else {
           const keepWaitingPlayers = Boolean(

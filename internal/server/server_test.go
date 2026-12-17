@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alicebob/miniredis/v2"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -17,6 +16,7 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/config"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
+	"github.com/palemoky/fight-the-landlord/internal/testutil"
 )
 
 func TestServer_RegisterUnregister_Concurrency(t *testing.T) {
@@ -91,9 +91,9 @@ func TestServer_MaintenanceMode(t *testing.T) {
 }
 
 func TestServer_MaxConnectionsLifecycle(t *testing.T) {
-	redis := miniredis.RunT(t)
+	file := testutil.NewSQLite(t)
 	cfg := config.Default()
-	cfg.Redis.Addr = redis.Addr()
+	cfg.SQLitePath = file.Path
 	cfg.Server.MaxConnections = 1
 	cfg.Security.RateLimit.MaxPerSecond = 1000
 	cfg.Security.RateLimit.MaxPerMinute = 10000
@@ -104,7 +104,7 @@ func TestServer_MaxConnectionsLifecycle(t *testing.T) {
 	t.Cleanup(func() {
 		s.SuspendRecovery()
 		httpServer.Close()
-		_ = s.redis.Close()
+		_ = s.store.Close()
 	})
 
 	wsURL := "ws" + strings.TrimPrefix(httpServer.URL, "http") + "/ws"
@@ -139,9 +139,9 @@ func TestServer_MaxConnectionsLifecycle(t *testing.T) {
 }
 
 func TestServer_UnlimitedMaxConnections(t *testing.T) {
-	redis := miniredis.RunT(t)
+	file := testutil.NewSQLite(t)
 	cfg := config.Default()
-	cfg.Redis.Addr = redis.Addr()
+	cfg.SQLitePath = file.Path
 	cfg.Server.MaxConnections = 0
 	cfg.Security.RateLimit.MaxPerSecond = 1000
 	cfg.Security.RateLimit.MaxPerMinute = 10000
@@ -153,7 +153,7 @@ func TestServer_UnlimitedMaxConnections(t *testing.T) {
 	t.Cleanup(func() {
 		s.SuspendRecovery()
 		httpServer.Close()
-		_ = s.redis.Close()
+		_ = s.store.Close()
 	})
 
 	c1, _ := dialIdentity(t, httpServer.URL, nil)
@@ -163,8 +163,8 @@ func TestServer_UnlimitedMaxConnections(t *testing.T) {
 }
 
 func TestServer_InvalidWebSocketHandshakeDoesNotCreateIdentity(t *testing.T) {
-	redis := miniredis.RunT(t)
-	_, httpServer := identityServer(t, redis)
+	file := testutil.NewSQLite(t)
+	_, httpServer := identityServer(t, file)
 
 	plain, err := http.NewRequest(http.MethodGet, httpServer.URL+"/ws", http.NoBody)
 	require.NoError(t, err)
@@ -173,7 +173,7 @@ func TestServer_InvalidWebSocketHandshakeDoesNotCreateIdentity(t *testing.T) {
 	require.NoError(t, err)
 	_ = resp.Body.Close()
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
-	assert.Empty(t, redis.Keys())
+	assert.Empty(t, file.Guests(t))
 
 	req, err := http.NewRequest(http.MethodGet, httpServer.URL+"/ws", http.NoBody)
 	require.NoError(t, err)
@@ -187,5 +187,5 @@ func TestServer_InvalidWebSocketHandshakeDoesNotCreateIdentity(t *testing.T) {
 	require.NoError(t, err)
 	_ = resp2.Body.Close()
 	assert.Equal(t, http.StatusBadRequest, resp2.StatusCode)
-	assert.Empty(t, redis.Keys())
+	assert.Empty(t, file.Guests(t))
 }

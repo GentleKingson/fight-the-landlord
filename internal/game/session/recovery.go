@@ -14,7 +14,7 @@ import (
 )
 
 // RestoreGame validates before exposing any room or starting any goroutine.
-func RestoreGame(record *storage.GameRecord, lb *storage.LeaderboardManager, factory func(SnapshotPlayer) types.ClientInterface) (*GameSession, *room.Room, error) {
+func RestoreGame(record *storage.GameRecord, store *storage.SQLiteStore, factory func(SnapshotPlayer) types.ClientInterface) (*GameSession, *room.Room, error) {
 	snapshot, err := DecodeSnapshot(record)
 	if err != nil {
 		return nil, nil, err
@@ -28,7 +28,7 @@ func RestoreGame(record *storage.GameRecord, lb *storage.LeaderboardManager, fac
 		r.Players[player.ID] = &room.RoomPlayer{Client: client, Seat: player.Seat, Ready: true, IsLandlord: player.IsLandlord, Offline: !player.IsBot}
 		r.PlayerOrder = append(r.PlayerOrder, player.ID)
 	}
-	gs := NewGameSession(r, lb, snapshot.Config)
+	gs := NewGameSession(r, store, snapshot.Config)
 	gs.loadSnapshot(snapshot)
 	gs.gameID, gs.revision, gs.committed = record.ID, record.Revision, record
 	if gs.allOfflineAt.IsZero() {

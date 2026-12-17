@@ -1,6 +1,8 @@
 package codec
 
 import (
+	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -191,4 +193,50 @@ func TestNewErrorMessageWithText(t *testing.T) {
 	assert.Equal(t, customText, payload.Message)
 
 	PutMessage(msg)
+}
+
+type protocolFrame struct {
+	Type    protocol.MessageType
+	Payload json.RawMessage
+	Frame   []byte
+}
+
+// The web codec produced the request, Go produced the two server responses.
+func TestCrossLanguageFrames(t *testing.T) {
+	data, err := os.ReadFile("../../../testdata/protocol-frames.json")
+	require.NoError(t, err)
+	var frames []protocolFrame
+	require.NoError(t, json.Unmarshal(data, &frames))
+	checks := map[protocol.MessageType]func(*testing.T, protocolFrame){
+		protocol.MsgPracticeMatch: checkFrame[protocol.PracticeMatchPayload],
+		protocol.MsgReconnected:   checkFrame[protocol.ReconnectedPayload],
+		protocol.MsgGameOver:      checkFrame[protocol.GameOverPayload],
+	}
+	for _, f := range frames {
+		check := checks[f.Type]
+		require.NotNil(t, check, "unexpected or duplicate frame %s", f.Type)
+		t.Run(string(f.Type), func(t *testing.T) { check(t, f) })
+		delete(checks, f.Type)
+	}
+	require.Empty(t, checks)
+}
+
+func checkFrame[T any](t *testing.T, f protocolFrame) {
+	var want T
+	require.NoError(t, json.Unmarshal(f.Payload, &want))
+	msg, err := Decode(f.Frame)
+	require.NoError(t, err)
+	defer PutMessage(msg)
+	require.Equal(t, f.Type, msg.Type)
+	got, err := ParsePayload[T](msg)
+	require.NoError(t, err)
+	require.Equal(t, want, *got)
+	if f.Type != protocol.MsgPracticeMatch {
+		response, err := NewMessage(f.Type, want)
+		require.NoError(t, err)
+		defer PutMessage(response)
+		encoded, err := Encode(response)
+		require.NoError(t, err)
+		require.Equal(t, f.Frame, encoded)
+	}
 }

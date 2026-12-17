@@ -16,8 +16,7 @@ func testGameRecord(id string, revision int64) *GameRecord {
 }
 
 func TestGameSnapshotRejectsStaleAndConflictingWrites(t *testing.T) {
-	store, mr := newTestRedisStore(t)
-	defer mr.Close()
+	store := newTestStore(t)
 	ctx := context.Background()
 	first := testGameRecord("game", 1)
 	require.NoError(t, store.SaveGame(ctx, first))
@@ -31,9 +30,9 @@ func TestGameSnapshotRejectsStaleAndConflictingWrites(t *testing.T) {
 	loaded, err := store.LoadGame(ctx, "game")
 	require.NoError(t, err)
 	require.Equal(t, next.State, loaded.State)
-	mr.SetError("ERR unavailable")
+	execSQL(t, store, "ALTER TABLE games RENAME TO unavailable")
 	require.Error(t, store.SaveGame(ctx, testGameRecord("game", 3)))
-	mr.SetError("")
+	execSQL(t, store, "ALTER TABLE unavailable RENAME TO games")
 	loaded, err = store.LoadGame(ctx, "game")
 	require.NoError(t, err)
 	require.EqualValues(t, 2, loaded.Revision)
@@ -88,20 +87,19 @@ func terminalRecord(t *testing.T, id string, at time.Time, legacy, practice, lan
 }
 
 func TestDurableSettlementOutboxSurvivesRepeatedRecovery(t *testing.T) {
-	store, mr := newTestRedisStore(t)
-	defer mr.Close()
-	lb := NewLeaderboardManager(store.client)
+	store := newTestStore(t)
+	lb := store
 	ctx := context.Background()
 	boundary := time.Date(2024, 12, 29, 16, 0, 0, 0, time.UTC) // Hong Kong Monday midnight, ISO week 1 of 2025.
 	for i, id := range []string{"first", "second"} {
 		record := terminalRecord(t, id, boundary.Add(time.Duration(i-1)*time.Second), false, false, i == 1)
 		if i == 0 {
-			require.NoError(t, mr.Set(pendingGamesKey, "invalid queue type"))
+			execSQL(t, store, "CREATE TRIGGER fail_enqueue BEFORE UPDATE OF pending ON games BEGIN SELECT RAISE(ABORT,'queue failure'); END")
 			require.Error(t, store.SaveGame(ctx, record))
 			loaded, err := store.LoadGame(ctx, id)
 			require.NoError(t, err)
 			require.Nil(t, loaded, "a retry must not mistake an unqueued terminal revision for a committed game")
-			mr.Del(pendingGamesKey)
+			execSQL(t, store, "DROP TRIGGER fail_enqueue")
 		}
 		require.NoError(t, store.SaveGame(ctx, record))
 		require.NoError(t, store.DeleteExpiredGame(ctx, record))
@@ -112,14 +110,13 @@ func TestDurableSettlementOutboxSurvivesRepeatedRecovery(t *testing.T) {
 	status, err := store.PointsStatus(ctx, "first", "a")
 	require.NoError(t, err)
 	require.Equal(t, "pending", status)
-	require.NoError(t, mr.Set(playerStatsKey+"c", "malformed stats")) // Fail on the last seat after staging the others.
+	execSQL(t, store, "CREATE TRIGGER fail_last BEFORE INSERT ON standings WHEN new.player='c' BEGIN SELECT RAISE(ABORT,'last seat'); END")
 	require.Error(t, store.DrainSettlements(ctx))
-	for _, key := range []string{playerStatsKey + "a", playerStatsKey + "b", leaderboardKey, resultMarker("first", "a")} {
-		require.False(t, mr.Exists(key), key)
-	}
-	require.Equal(t, "pending", mr.HGet(gameKeyPrefix+"first", "settlement"))
-	mr.Del(playerStatsKey + "c")
-	require.NoError(t, NewRedisStore(store.client).DrainSettlements(ctx))
+	require.Zero(t, column[int](t, store, "SELECT count(*) FROM awards"))
+	require.Zero(t, column[int](t, store, "SELECT count(*) FROM standings"))
+	require.Positive(t, column[int](t, store, "SELECT pending FROM games WHERE id='first'"))
+	execSQL(t, store, "DROP TRIGGER fail_last")
+	require.NoError(t, store.DrainSettlements(ctx))
 	stats, err := lb.GetPlayerStats(ctx, "a")
 	require.NoError(t, err)
 	require.Equal(t, -6, stats.Score)
@@ -128,14 +125,12 @@ func TestDurableSettlementOutboxSurvivesRepeatedRecovery(t *testing.T) {
 		dailyLeaderboard + "2024-12-29": -8, weeklyLeaderboard + "2024-W52": -8,
 		dailyLeaderboard + "2024-12-30": 2, weeklyLeaderboard + "2025-W01": 2,
 	} {
-		score, err := mr.ZScore(board, "a")
-		require.NoError(t, err)
+		score := column[int](t, store, "SELECT score FROM standings WHERE board=? AND player='a'", board)
 		require.EqualValues(t, want, score)
 	}
 	// Replay a stale queue left by a pre-atomic writer; permanent markers still fence it.
-	mr.FastForward(48 * time.Hour)
-	_, err = store.client.Do(ctx, "ZADD", pendingGamesKey, 1, "first", 2, "second").Result()
-	require.NoError(t, err)
+	execSQL(t, store, "UPDATE standings SET expires=expires-172800 WHERE expires IS NOT NULL")
+	execSQL(t, store, "UPDATE games SET pending=CASE id WHEN 'first' THEN 1 ELSE 2 END")
 	require.NoError(t, store.DrainSettlements(ctx))
 	after, err := lb.GetPlayerStats(ctx, "a")
 	require.NoError(t, err)
@@ -154,8 +149,7 @@ func TestDurableSettlementOutboxSurvivesRepeatedRecovery(t *testing.T) {
 func TestLegacyPendingSettlements(t *testing.T) {
 	for _, kind := range []string{"ranked", "practice", "invalid"} {
 		t.Run(kind, func(t *testing.T) {
-			store, mr := newTestRedisStore(t)
-			defer mr.Close()
+			store := newTestStore(t)
 			ctx := context.Background()
 			at := time.Date(2024, 12, 29, 16, 0, 0, 0, time.UTC)
 			record := terminalRecord(t, "old", at, true, kind == "practice", false)
@@ -167,15 +161,14 @@ func TestLegacyPendingSettlements(t *testing.T) {
 			}
 			data, err := json.Marshal(record)
 			require.NoError(t, err)
-			require.NoError(t, store.client.HSet(ctx, gameKeyPrefix+"old", "revision", 1, "data", data, "settlement", "pending").Err())
-			require.NoError(t, store.client.Do(ctx, "ZADD", pendingGamesKey, 1, "old").Err())
-			require.NoError(t, mr.Set("result:recorded:old:a", "old-marker"))
-			require.NoError(t, mr.Set("player:stats:a", `{"score":30}`))
-			lb := NewLeaderboardManager(store.client)
+			execSQL(t, store, "INSERT INTO games VALUES('old',1,?,1)", data)
+			execSQL(t, store, "INSERT INTO awards VALUES('legacy','a',1)")
+			execSQL(t, store, "INSERT INTO standings VALUES('legacy','a','a',30,1,1,1,1,1,1,0,0,NULL)")
+			lb := store
 			if kind == "invalid" {
 				require.Error(t, store.DrainSettlements(ctx))
-				require.Equal(t, "pending", mr.HGet(gameKeyPrefix+"old", "settlement"))
-				require.False(t, mr.Exists(leaderboardKey))
+				require.Positive(t, column[int](t, store, "SELECT pending FROM games WHERE id='old'"))
+				require.Zero(t, column[int](t, store, "SELECT count(*) FROM standings WHERE board=?", leaderboardKey))
 				return
 			}
 			if kind == "ranked" {
@@ -192,9 +185,9 @@ func TestLegacyPendingSettlements(t *testing.T) {
 			record.Revision++ // Presence changes keep the old-format results.
 			require.NoError(t, store.SaveGame(ctx, record))
 			require.NoError(t, store.DrainSettlements(ctx))
-			require.Equal(t, "done", mr.HGet(gameKeyPrefix+"old", "settlement"))
+			require.Equal(t, -1, column[int](t, store, "SELECT pending FROM games WHERE id='old'"))
 			if kind == "practice" {
-				require.False(t, mr.Exists(leaderboardKey))
+				require.Zero(t, column[int](t, store, "SELECT count(*) FROM standings WHERE board=?", leaderboardKey))
 				return
 			}
 			for id, want := range map[string]int{"a": -8, "b": 4, "c": 4} {
@@ -203,24 +196,18 @@ func TestLegacyPendingSettlements(t *testing.T) {
 				require.Equal(t, want, stats.Score)
 				require.Equal(t, 1, stats.TotalGames)
 				for _, board := range []string{dailyLeaderboard + "2024-12-30", weeklyLeaderboard + "2025-W01"} {
-					score, err := mr.ZScore(board, id)
-					require.NoError(t, err)
+					score := column[float64](t, store, "SELECT score FROM standings WHERE board=? AND player=?", board, id)
 					require.Equal(t, float64(want), score)
 				}
 			}
-			old, err := mr.Get("player:stats:a")
-			require.NoError(t, err)
-			require.Equal(t, `{"score":30}`, old)
-			marker, err := mr.Get("result:recorded:old:a")
-			require.NoError(t, err)
-			require.Equal(t, "old-marker", marker)
+			require.Equal(t, 30, column[int](t, store, "SELECT score FROM standings WHERE board='legacy' AND player='a'"))
+			require.Equal(t, 1, column[int](t, store, "SELECT credited FROM awards WHERE game='legacy' AND player='a'"))
 		})
 	}
 }
 
 func TestSaveGameRejectsCorruptTerminalSnapshots(t *testing.T) {
-	store, mr := newTestRedisStore(t)
-	defer mr.Close()
+	store := newTestStore(t)
 	for _, tc := range []struct{ name, from, to string }{
 		{"zero-sum with unequal farmers", `"score":4`, `"score":3`},
 		{"wrong winner alignment", `"winner_id":"b"`, `"winner_id":"c"`},
@@ -239,8 +226,8 @@ func TestSaveGameRejectsCorruptTerminalSnapshots(t *testing.T) {
 			}
 			record.State = json.RawMessage(state)
 			require.Error(t, store.SaveGame(t.Context(), record))
-			require.False(t, mr.Exists(gameKeyPrefix+record.ID))
-			require.False(t, mr.Exists(pendingGamesKey))
+			require.Zero(t, column[int](t, store, "SELECT count(*) FROM games WHERE id=?", record.ID))
+			require.Zero(t, column[int](t, store, "SELECT count(*) FROM games WHERE pending>0"))
 		})
 	}
 }

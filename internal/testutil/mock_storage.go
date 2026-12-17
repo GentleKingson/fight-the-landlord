@@ -4,8 +4,12 @@ package testutil
 
 import (
 	"context"
+	"database/sql"
+	"path/filepath"
+	"testing"
 
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/palemoky/fight-the-landlord/internal/storage"
 )
@@ -36,17 +40,39 @@ func (m *MockLeaderboard) GetLeaderboard(ctx context.Context, leaderboardType st
 	return args.Get(0).([]*storage.LeaderboardEntry), args.Error(1)
 }
 
-// MockRedisStore Redis 存储 mock
-type MockRedisStore struct {
-	mock.Mock
+// SQLiteFixture inspects and faults the same file used by the running server.
+type SQLiteFixture struct {
+	Path string
+	db   *sql.DB
 }
 
-func (m *MockRedisStore) SaveRoom(ctx context.Context, room any) error {
-	args := m.Called(ctx, room)
-	return args.Error(0)
+func NewSQLite(t *testing.T) *SQLiteFixture {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "game.sqlite")
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(1500)")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	return &SQLiteFixture{Path: path, db: db}
 }
 
-func (m *MockRedisStore) DeleteRoom(ctx context.Context, roomCode string) error {
-	args := m.Called(ctx, roomCode)
-	return args.Error(0)
+func (f *SQLiteFixture) Exec(t *testing.T, query string, args ...any) {
+	t.Helper()
+	_, err := f.db.ExecContext(t.Context(), query, args...)
+	require.NoError(t, err)
+}
+
+func (f *SQLiteFixture) Guests(t *testing.T) string {
+	t.Helper()
+	var guests string
+	require.NoError(t, f.db.QueryRowContext(t.Context(), "SELECT coalesce(group_concat(data),'') FROM guests").Scan(&guests))
+	return guests
+}
+
+func (f *SQLiteFixture) FailWrites(t *testing.T, fail bool) {
+	t.Helper()
+	if fail {
+		f.Exec(t, "CREATE TRIGGER IF NOT EXISTS reject_game BEFORE INSERT ON games BEGIN SELECT RAISE(ABORT,'writes disabled'); END")
+	} else {
+		f.Exec(t, "DROP TRIGGER IF EXISTS reject_game")
+	}
 }

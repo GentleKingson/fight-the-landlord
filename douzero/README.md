@@ -19,11 +19,13 @@ douzero/.venv/bin/python douzero/server.py
 | `MARVEL_ROOT` | 固定上游源码目录 | `douzero/vendor/doudizhu` |
 | `PORT` | HTTP 端口 | `2021` |
 | `TORCH_NUM_THREADS` | CPU 推理线程数 | `2` |
-| `AI_BACKEND` | 兼容旧部署配置，仅接受 `marvel` | `marvel` |
+| `AI_BACKEND` | 默认镜像用 `marvel`，可选 V3 镜像用 `ggml` | `marvel` |
+| `AI_TIER` | GGML 默认出牌档位 L0–L6 | `L5` |
+| `AI_MULTI_TIER` | 设为 `1` 时加载全部七档，GGML Compose 覆盖配置已开启 | 单档 |
 
 其他 `AI_BACKEND` 值会在启动时明确报错。
 
-可选 `douzero/models/yomi.pt` 启用现有 Yomi 残局搜索；缺少该文件时保持纯网络推理。唯一合法动作直接返回。其余决策仅在公共历史计算的总剩牌不超过 24 张时搜索：8 个 Yomi 粒子、150000 节点预算、4 个线程，`critic_model=None`、`aggregation="kl_anchored"`、`search_beta=2.0`、`win_reward_weight=0.5`。两阶段动作复用同一次粒子采样；节点预算不足时由上游求解器回退到策略网络。
+可选 `douzero/models/yomi.pt` 启用现有 Yomi 残局搜索；缺少该文件时保持纯网络推理。唯一合法动作直接返回。其余决策仅在公共历史计算的总剩牌不超过 24 张时搜索：8 个 Yomi 粒子、150000 节点预算、4 个线程，`critic_model=None`、`aggregation="kl_anchored"`、`search_beta=2.0`、`win_reward_weight=0.5`。多步动作复用同一次粒子采样；节点预算不足时由上游求解器回退到策略网络。
 
 黄金基线权重来源为下述统一发行包，文件与摘要以固定清单为准，不混用旧链接中的同名文件。权重保留在本地忽略目录，不提交到 Git。
 
@@ -38,6 +40,38 @@ docker compose build ai
 
 权重挂载到 `/models`，完整部署说明见[网页部署指南](../docs/web-play.md)。Go 侧继续使用 `DOUZERO_ENABLED`、`DOUZERO_URL` 或配置文件中的 `bot.douzero_enabled`、`bot.douzero_url`。
 
+## 可选 V3 GGML 验收
+
+默认 Compose 继续使用上面的 MARVEL 镜像。两个镜像都会从各自固定提交的临时副本编译 nanopokerlib，应用 `scripts/classic-wings.patch`，让出牌枚举和残局搜索都遵守同点单翅最多两张的规则。更新上游时须重新检查这两处。已有镜像需要重新构建。
+
+在目标 CPU 上构建。上游 [301c768](https://github.com/GentleKingson/doudizhu/tree/301c768/cpp_inference) 开启了本机指令集优化。将同一批 `tiers_manifest_gguf.json` 和 GGUF 文件放进 `douzero/models/`，确保容器用户 65532 对挂载目录有读取和遍历权限、对权重有读取权限，保留旧版 .pt 文件以便切回。单档启动校验所选档位的 SHA-256，多档启动需要九份 GGUF 全部通过校验。L0–L4 各用单策略，L5 加载地主和农民双策略，L6 再加载 yomi 和 critic，通过 Python 编排混合搜索。镜像不安装 PyTorch。
+
+先在独立验收环境验证镜像及每个档位，以下命令不切换现有服务。验收容器还需要读取挂载的 `douzero/tests`。使用 rootless Docker 时按宿主机 UID 映射确认可读权限。
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.ggml.yml build ai
+for tier in L0 L1 L2 L3 L4 L5 L6; do
+  AI_TIER="$tier" docker compose -f docker-compose.yml -f docker-compose.ggml.yml run --rm --no-deps \
+    -v "$PWD/douzero/tests:/checks:ro" ai python -c 'import os, sys
+sys.path.append("/checks")
+from test_inference import RealCheckpointTests
+from src.ggml_backend import GgmlBackend
+ai = GgmlBackend("/models", os.environ["AI_TIER"])
+RealCheckpointTests().check_complete_game(ai)
+if ai.hybrid:
+    assert ai.metadata["searches"] > 0, ai.metadata
+print(ai.metadata)' || exit 1
+done
+```
+
+在验收环境用 `docker compose -f docker-compose.yml -f docker-compose.ggml.yml up -d --build` 同时启用游戏和推理服务。覆盖配置用同一个 `AI_TIER` 设置 Go 的 `GGML_DEFAULT_TIER` 和 AI 默认档。手工部署时仅在 AI 已加载七档时设置 Go 的该变量，并保持两个默认档一致。练习请求可带 `tier`，未指定时使用默认档。非法档位或未加载的档位返回 HTTP 400。
+
+切回旧版前先结束进行中的练习局，再用 `docker compose up -d --build ai server` 同时切回两个服务，确保原 MARVEL 权重仍可用。切回后隐藏难度选择，旧后端按原有策略出牌。
+
+`GET /health` 的 `models.tiers` 列出各已加载档位的信息，`models` 顶层返回默认档位、模式、量化格式及文件摘要。L6 另有累计决策子步骤、实际搜索和超时次数（`steps`、`searches`、`timeouts`）。整局验收需覆盖三个座位、过牌、带牌、中局和残局，确认搜索次数实际增长，比较固定牌局与上游的出牌表现。上面的命令复用固定发牌整局检查，直接调用后端。GGML HTTP 服务遇到唯一合法动作或可整手合法出完时会提前返回，实际决策子步骤数可能更少。
+
+GGML 镜像只编译标准 54 张牌的原生接口，复用上游的动作编码、模拟和残局求解。同档各桌串行复用推理会话，每次请求先重置缓存，再重放本座位可见历史。服务最多同时处理 8 个连接，超额连接直接关闭。推理排队超过 3 秒返回 HTTP 503，Go 对仍有效的回合使用规则出牌。L6 推理和残局各配置一个线程，每手约 4 秒搜索预算包含排队时间。镜像应用 `scripts/ggml-deadline.patch`，在每批残局样本前检查截止时间。单次原生调用可能跨过截止时间，Go 端保留 5 秒超时。L0–L5 共用一条队列，L6 单独排队。
+
 ## HTTP 协议
 
 `POST /decide_play` 接收现有请求字段：`position`、`hand`、`bottom_cards`、`card_play_action_seq`、`num_cards_left`、`last_move`、`last_move_position`、`must_play` 和各席位的 `played_cards_*`。历史记录包含 PASS；手牌、底牌及历史必须相互一致。
@@ -46,7 +80,7 @@ docker compose build ai
 
 成功响应为 `{"action":[3]}`，PASS 为 `{"action":[]}`。请求大小错误返回 HTTP 400 和 `error`；解析、模型或非法动作错误保持 HTTP 500、空 `action` 和 `error`。
 
-`GET /health` 保留 `status`、`backend`、`agents`、`models`，以及模型已有的文件、摘要、架构和迭代元数据。`models.yomi` 提供文件名和 `loaded` 状态，加载后附带 SHA-256 与架构。
+`GET /health` 保留 `status`、`backend`、`agents`、`models`，以及MARVEL 模型已有的文件、摘要、架构和迭代元数据。`models.yomi` 提供文件名和 `loaded` 状态，加载后附带 SHA-256 与架构。
 
 ## 检查与回归
 

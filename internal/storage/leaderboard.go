@@ -1,19 +1,11 @@
 package storage
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
-
-	"github.com/redis/go-redis/v9"
 )
 
 const (
-	// Old keys include bot games, clamped role bonuses and lifetime scores on
-	// period boards. None can be converted into net all-human settlement scores.
-	playerStatsKey    = "player:stats:v2:"
 	leaderboardKey    = "leaderboard:v2:score"
 	dailyLeaderboard  = "leaderboard:v2:daily:"
 	weeklyLeaderboard = "leaderboard:v2:weekly:"
@@ -66,39 +58,6 @@ type LeaderboardEntry struct {
 	WinRate    float64 `json:"win_rate"`
 }
 
-// LeaderboardManager 排行榜管理器
-type LeaderboardManager struct {
-	redis *redis.Client
-}
-
-// NewLeaderboardManager 创建排行榜管理器
-func NewLeaderboardManager(client *redis.Client) *LeaderboardManager {
-	return &LeaderboardManager{redis: client}
-}
-
-// IsReady 检查 Redis 客户端是否可用
-func (lm *LeaderboardManager) IsReady() bool {
-	return lm != nil && lm.redis != nil
-}
-
-// GetPlayerStats 获取玩家统计
-func (lm *LeaderboardManager) GetPlayerStats(ctx context.Context, playerID string) (*PlayerStats, error) {
-	key := playerStatsKey + playerID
-	data, err := lm.redis.Get(ctx, key).Bytes()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return nil, nil
-		}
-		return nil, err
-	}
-
-	var stats PlayerStats
-	if err := json.Unmarshal(data, &stats); err != nil {
-		return nil, err
-	}
-	return &stats, nil
-}
-
 // NormalizeLeaderboardType 归一化排行榜周期类型，未知或空值回退为 total。
 func NormalizeLeaderboardType(leaderboardType string) string {
 	switch leaderboardType {
@@ -109,17 +68,7 @@ func NormalizeLeaderboardType(leaderboardType string) string {
 	}
 }
 
-// GetLeaderboard 获取排行榜（支持 total/daily/weekly 周期与分页偏移）
-func (lm *LeaderboardManager) GetLeaderboard(ctx context.Context, leaderboardType string, offset, limit int) ([]*LeaderboardEntry, error) {
-	leaderboardType = NormalizeLeaderboardType(leaderboardType)
-	if offset < 0 {
-		offset = 0
-	}
-	if limit <= 0 {
-		return []*LeaderboardEntry{}, nil
-	}
-
-	// 确定使用哪个排行榜
+func boardKey(leaderboardType string) string {
 	key := leaderboardKey
 	switch leaderboardType {
 	case "daily":
@@ -128,81 +77,5 @@ func (lm *LeaderboardManager) GetLeaderboard(ctx context.Context, leaderboardTyp
 		_, key = periodKeys(time.Now())
 	}
 
-	// 获取排行榜（从高到低）
-	results, err := lm.redis.ZRevRangeWithScores(ctx, key, int64(offset), int64(offset+limit-1)).Result()
-	if err != nil {
-		return nil, err
-	}
-
-	entries := make([]*LeaderboardEntry, 0, len(results))
-	if len(results) == 0 {
-		return entries, nil
-	}
-	// Pipeline GET/HGET so missing keys and wrong Redis types keep their original
-	// semantics, while the page costs one detail round trip instead of one per seat.
-	commands := make([]*redis.StringCmd, len(results))
-	_, err = lm.redis.Pipelined(ctx, func(pipe redis.Pipeliner) error {
-		for i, result := range results {
-			playerID := result.Member.(string)
-			if key == leaderboardKey {
-				commands[i] = pipe.Get(ctx, playerStatsKey+playerID)
-			} else {
-				commands[i] = pipe.HGet(ctx, key+":counts", playerID)
-			}
-		}
-		return nil
-	})
-	if err != nil && !errors.Is(err, redis.Nil) {
-		return nil, err
-	}
-	for i, result := range results {
-		playerID := result.Member.(string)
-		data, err := commands[i].Bytes()
-		if key == leaderboardKey && errors.Is(err, redis.Nil) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		var counts struct {
-			Name        string
-			Wins, Games int
-		}
-		if key == leaderboardKey {
-			var stats PlayerStats
-			if err := json.Unmarshal(data, &stats); err != nil {
-				return nil, err
-			}
-			counts.Name, counts.Wins, counts.Games = stats.PlayerName, stats.Wins, stats.TotalGames
-		} else if err := json.Unmarshal(data, &counts); err != nil {
-			return nil, err
-		}
-		winRate := 0.0
-		if counts.Games > 0 {
-			winRate = float64(counts.Wins) / float64(counts.Games) * 100
-		}
-
-		entries = append(entries, &LeaderboardEntry{
-			Rank:       offset + i + 1,
-			PlayerID:   playerID,
-			PlayerName: counts.Name,
-			Score:      int(result.Score),
-			Wins:       counts.Wins,
-			WinRate:    winRate,
-		})
-	}
-
-	return entries, nil
-}
-
-// GetPlayerRank 获取玩家排名
-func (lm *LeaderboardManager) GetPlayerRank(ctx context.Context, playerID string) (int64, error) {
-	rank, err := lm.redis.ZRevRank(ctx, leaderboardKey, playerID).Result()
-	if err != nil {
-		if errors.Is(err, redis.Nil) {
-			return -1, nil // 未上榜
-		}
-		return -1, err
-	}
-	return rank + 1, nil // Redis 排名从 0 开始
+	return key
 }

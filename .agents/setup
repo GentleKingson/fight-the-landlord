@@ -58,7 +58,7 @@ download() {
 
 step 'Checking system packages'
 missing=()
-for package in ca-certificates curl unzip xz-utils build-essential redis-server redis-tools shellcheck; do
+for package in ca-certificates curl unzip xz-utils build-essential shellcheck; do
   if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true) != 'install ok installed' ]]; then
     missing+=("$package")
   fi

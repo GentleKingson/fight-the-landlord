@@ -66,6 +66,50 @@ func (x *PingPayload) GetTimestamp() int64 {
 	return 0
 }
 
+type PracticeMatchPayload struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tier          string                 `protobuf:"bytes,1,opt,name=tier,proto3" json:"tier,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PracticeMatchPayload) Reset() {
+	*x = PracticeMatchPayload{}
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PracticeMatchPayload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PracticeMatchPayload) ProtoMessage() {}
+
+func (x *PracticeMatchPayload) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PracticeMatchPayload.ProtoReflect.Descriptor instead.
+func (*PracticeMatchPayload) Descriptor() ([]byte, []int) {
+	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PracticeMatchPayload) GetTier() string {
+	if x != nil {
+		return x.Tier
+	}
+	return ""
+}
+
 // JoinRoomPayload 加入房间请求
 type JoinRoomPayload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -76,7 +120,7 @@ type JoinRoomPayload struct {
 
 func (x *JoinRoomPayload) Reset() {
 	*x = JoinRoomPayload{}
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[1]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -88,7 +132,7 @@ func (x *JoinRoomPayload) String() string {
 func (*JoinRoomPayload) ProtoMessage() {}
 
 func (x *JoinRoomPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[1]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -101,7 +145,7 @@ func (x *JoinRoomPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinRoomPayload.ProtoReflect.Descriptor instead.
 func (*JoinRoomPayload) Descriptor() ([]byte, []int) {
-	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{1}
+	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *JoinRoomPayload) GetRoomCode() string {
@@ -122,7 +166,7 @@ type BidPayload struct {
 
 func (x *BidPayload) Reset() {
 	*x = BidPayload{}
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[2]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -134,7 +178,7 @@ func (x *BidPayload) String() string {
 func (*BidPayload) ProtoMessage() {}
 
 func (x *BidPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[2]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -147,7 +191,7 @@ func (x *BidPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BidPayload.ProtoReflect.Descriptor instead.
 func (*BidPayload) Descriptor() ([]byte, []int) {
-	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{2}
+	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *BidPayload) GetBidToken() string {
@@ -175,7 +219,7 @@ type PlayCardsPayload struct {
 
 func (x *PlayCardsPayload) Reset() {
 	*x = PlayCardsPayload{}
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[3]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -187,7 +231,7 @@ func (x *PlayCardsPayload) String() string {
 func (*PlayCardsPayload) ProtoMessage() {}
 
 func (x *PlayCardsPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[3]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -200,7 +244,7 @@ func (x *PlayCardsPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayCardsPayload.ProtoReflect.Descriptor instead.
 func (*PlayCardsPayload) Descriptor() ([]byte, []int) {
-	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{3}
+	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PlayCardsPayload) GetTurnToken() string {
@@ -229,7 +273,7 @@ type GetLeaderboardPayload struct {
 
 func (x *GetLeaderboardPayload) Reset() {
 	*x = GetLeaderboardPayload{}
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[4]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -241,7 +285,7 @@ func (x *GetLeaderboardPayload) String() string {
 func (*GetLeaderboardPayload) ProtoMessage() {}
 
 func (x *GetLeaderboardPayload) ProtoReflect() protoreflect.Message {
-	mi := &file_internal_protocol_proto_client_proto_msgTypes[4]
+	mi := &file_internal_protocol_proto_client_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -254,7 +298,7 @@ func (x *GetLeaderboardPayload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLeaderboardPayload.ProtoReflect.Descriptor instead.
 func (*GetLeaderboardPayload) Descriptor() ([]byte, []int) {
-	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{4}
+	return file_internal_protocol_proto_client_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetLeaderboardPayload) GetType() string {
@@ -284,7 +328,9 @@ const file_internal_protocol_proto_client_proto_rawDesc = "" +
 	"\n" +
 	"$internal/protocol/proto/client.proto\x12\bprotocol\x1a$internal/protocol/proto/common.proto\"+\n" +
 	"\vPingPayload\x12\x1c\n" +
-	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\".\n" +
+	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\"*\n" +
+	"\x14PracticeMatchPayload\x12\x12\n" +
+	"\x04tier\x18\x01 \x01(\tR\x04tier\".\n" +
 	"\x0fJoinRoomPayload\x12\x1b\n" +
 	"\troom_code\x18\x01 \x01(\tR\broomCode\";\n" +
 	"\n" +
@@ -312,17 +358,18 @@ func file_internal_protocol_proto_client_proto_rawDescGZIP() []byte {
 	return file_internal_protocol_proto_client_proto_rawDescData
 }
 
-var file_internal_protocol_proto_client_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_internal_protocol_proto_client_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_internal_protocol_proto_client_proto_goTypes = []any{
 	(*PingPayload)(nil),           // 0: protocol.PingPayload
-	(*JoinRoomPayload)(nil),       // 1: protocol.JoinRoomPayload
-	(*BidPayload)(nil),            // 2: protocol.BidPayload
-	(*PlayCardsPayload)(nil),      // 3: protocol.PlayCardsPayload
-	(*GetLeaderboardPayload)(nil), // 4: protocol.GetLeaderboardPayload
-	(*CardInfo)(nil),              // 5: protocol.CardInfo
+	(*PracticeMatchPayload)(nil),  // 1: protocol.PracticeMatchPayload
+	(*JoinRoomPayload)(nil),       // 2: protocol.JoinRoomPayload
+	(*BidPayload)(nil),            // 3: protocol.BidPayload
+	(*PlayCardsPayload)(nil),      // 4: protocol.PlayCardsPayload
+	(*GetLeaderboardPayload)(nil), // 5: protocol.GetLeaderboardPayload
+	(*CardInfo)(nil),              // 6: protocol.CardInfo
 }
 var file_internal_protocol_proto_client_proto_depIdxs = []int32{
-	5, // 0: protocol.PlayCardsPayload.cards:type_name -> protocol.CardInfo
+	6, // 0: protocol.PlayCardsPayload.cards:type_name -> protocol.CardInfo
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -342,7 +389,7 @@ func file_internal_protocol_proto_client_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_protocol_proto_client_proto_rawDesc), len(file_internal_protocol_proto_client_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

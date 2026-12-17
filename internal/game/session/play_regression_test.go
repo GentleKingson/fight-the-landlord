@@ -44,7 +44,7 @@ func TestForgedColorCannotChangeHandOrTrainingRecord(t *testing.T) {
 
 func TestRejectedLeaveKeepsRedealAndRecordingUsable(t *testing.T) {
 	cfg := config.GameConfig{BidTimeout: 600, TurnTimeout: 600, CollectTrainingData: true, TrainingDataDir: t.TempDir()}
-	rm := room.NewRoomManager(nil, cfg)
+	rm := room.NewRoomManager(cfg)
 	clients := []*testutil.SimpleClient{testutil.NewSimpleClient("a", "A"), testutil.NewSimpleClient("b", "B"), testutil.NewSimpleClient("c", "C")}
 	r, err := rm.CreateRoom(clients[0])
 	require.NoError(t, err)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"time"
 
@@ -221,13 +222,7 @@ func (b *BotClient) handleLandlord(msg *protocol.Message) {
 	b.state.bottomCards = convert.InfosToCards(payload.BottomCards)
 
 	// 确定本机器人的 DouZero 位置
-	landlordSeat := -1
-	for seat, pid := range b.state.seatPlayerIDs {
-		if pid == payload.PlayerID {
-			landlordSeat = seat
-			break
-		}
-	}
+	landlordSeat := slices.Index(b.state.seatPlayerIDs[:], b.state.landlordID)
 	if landlordSeat >= 0 {
 		b.state.douzeroPos = seatToDouZeroPos(b.state.seat, landlordSeat)
 	}
@@ -238,22 +233,15 @@ func (b *BotClient) playerIDToDouZeroPos(playerID string) string {
 	if b.state.landlordID == "" {
 		return ""
 	}
-	landlordSeat := -1
-	for seat, pid := range b.state.seatPlayerIDs {
-		if pid == b.state.landlordID {
-			landlordSeat = seat
-			break
-		}
-	}
+	landlordSeat := slices.Index(b.state.seatPlayerIDs[:], b.state.landlordID)
 	if landlordSeat < 0 {
 		return ""
 	}
-	for seat, pid := range b.state.seatPlayerIDs {
-		if pid == playerID {
-			return seatToDouZeroPos(seat, landlordSeat)
-		}
+	seat := slices.Index(b.state.seatPlayerIDs[:], playerID)
+	if seat < 0 {
+		return ""
 	}
-	return ""
+	return seatToDouZeroPos(seat, landlordSeat)
 }
 
 // seatToDouZeroPos 根据座位号计算 DouZero 位置名称
@@ -485,13 +473,7 @@ func (b *BotClient) buildNumCardsLeft() map[string]int {
 	if b.state.landlordID == "" {
 		return m
 	}
-	landlordSeat := -1
-	for seat, pid := range b.state.seatPlayerIDs {
-		if pid == b.state.landlordID {
-			landlordSeat = seat
-			break
-		}
-	}
+	landlordSeat := slices.Index(b.state.seatPlayerIDs[:], b.state.landlordID)
 	if landlordSeat < 0 {
 		return m
 	}
