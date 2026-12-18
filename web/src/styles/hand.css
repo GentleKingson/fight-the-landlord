@@ -58,7 +58,10 @@
   display: grid;
   justify-items: center;
   gap: calc(var(--face-h) * .035);
-  font: bold var(--index-size)/1 Georgia, 'Times New Roman', serif;
+  font-size: var(--index-size);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.06em;
 }
 
 .hand .card__index--top i {

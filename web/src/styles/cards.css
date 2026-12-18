@@ -18,7 +18,8 @@
     #fff;
   color: var(--black-card);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 7px 15px rgba(0, 0, 0, .22);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: lining-nums;
   font-weight: 900;
   user-select: none;
 }
