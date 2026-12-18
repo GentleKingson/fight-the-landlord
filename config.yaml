@@ -15,6 +15,11 @@ server:
 sqlite_path: ""
 
 game:
+  casual:
+    calibration_games: 20
+    calibration_step: 3 # 积分单位为 0.1 级
+    normal_step: 2
+    threshold: 6 # 与当前等级相差 0.6 级时调整
   offline_wait_timeout: 30 # 当前回合断线后等待重连，随后托管（秒）
   offline_room_retention: 600 # 所有真人离线后保留房间（秒）
   result_retention: 120 # 结束后保留结算（秒），独立于离线房间保留期

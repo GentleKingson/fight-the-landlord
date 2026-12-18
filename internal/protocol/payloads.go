@@ -8,7 +8,8 @@ type PingPayload struct {
 }
 
 type PracticeMatchPayload struct {
-	Tier string `json:"tier,omitempty"`
+	Casual bool   `json:"casual,omitempty"`
+	Tier   string `json:"tier,omitempty"`
 }
 
 // JoinRoomPayload 加入房间请求
@@ -46,6 +47,7 @@ type ConnectedPayload struct {
 
 // ReconnectedPayload 重连成功响应
 type ReconnectedPayload struct {
+	Casual       bool          `json:"casual,omitempty"`
 	PracticeTier string        `json:"practice_tier,omitempty"`
 	PlayerID     string        `json:"player_id"`
 	PlayerName   string        `json:"player_name"`

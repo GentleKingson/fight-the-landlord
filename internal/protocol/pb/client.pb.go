@@ -69,6 +69,7 @@ func (x *PingPayload) GetTimestamp() int64 {
 type PracticeMatchPayload struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tier          string                 `protobuf:"bytes,1,opt,name=tier,proto3" json:"tier,omitempty"`
+	Casual        bool                   `protobuf:"varint,2,opt,name=casual,proto3" json:"casual,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -108,6 +109,13 @@ func (x *PracticeMatchPayload) GetTier() string {
 		return x.Tier
 	}
 	return ""
+}
+
+func (x *PracticeMatchPayload) GetCasual() bool {
+	if x != nil {
+		return x.Casual
+	}
+	return false
 }
 
 // JoinRoomPayload 加入房间请求
@@ -328,9 +336,10 @@ const file_internal_protocol_proto_client_proto_rawDesc = "" +
 	"\n" +
 	"$internal/protocol/proto/client.proto\x12\bprotocol\x1a$internal/protocol/proto/common.proto\"+\n" +
 	"\vPingPayload\x12\x1c\n" +
-	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\"*\n" +
+	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\"B\n" +
 	"\x14PracticeMatchPayload\x12\x12\n" +
-	"\x04tier\x18\x01 \x01(\tR\x04tier\".\n" +
+	"\x04tier\x18\x01 \x01(\tR\x04tier\x12\x16\n" +
+	"\x06casual\x18\x02 \x01(\bR\x06casual\".\n" +
 	"\x0fJoinRoomPayload\x12\x1b\n" +
 	"\troom_code\x18\x01 \x01(\tR\broomCode\";\n" +
 	"\n" +

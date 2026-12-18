@@ -3,6 +3,7 @@ package session
 import (
 	"time"
 
+	"github.com/palemoky/fight-the-landlord/internal/apperrors"
 	"github.com/palemoky/fight-the-landlord/internal/game/card"
 	"github.com/palemoky/fight-the-landlord/internal/game/room"
 	"github.com/palemoky/fight-the-landlord/internal/game/rule"
@@ -16,6 +17,9 @@ import (
 func (gs *GameSession) ReconnectClient(manager *room.RoomManager, client types.ClientInterface, sessions *SessionManager, payload *protocol.ReconnectedPayload) error {
 	gs.mu.Lock()
 	defer gs.mu.Unlock()
+	if gs.stopped {
+		return apperrors.ErrNotInRoom
+	}
 	if gs.pending != nil {
 		if err := gs.commitPendingLocked(); err != nil {
 			return err
@@ -28,7 +32,10 @@ func (gs *GameSession) ReconnectClient(manager *room.RoomManager, client types.C
 	if gs.pending != nil {
 		return ErrPersistenceUnavailable
 	}
-	payload.PracticeTier = gs.PracticeTier
+	payload.Casual = gs.CasualPlayer != ""
+	if !payload.Casual {
+		payload.PracticeTier = gs.PracticeTier
+	}
 	payload.RoomCode = gs.room.Code
 	payload.GameState = gs.buildGameStateDTOLocked(client.GetID(), sessions)
 	client.SendMessage(codec.MustNewMessage(protocol.MsgReconnected, *payload))

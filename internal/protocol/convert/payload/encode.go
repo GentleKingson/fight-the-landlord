@@ -40,7 +40,8 @@ func encodeClientRequests(msgType protocol.MessageType, payload any) (proto.Mess
 			Timestamp: p.Timestamp,
 		}, true
 	case protocol.MsgPracticeMatch:
-		return &pb.PracticeMatchPayload{Tier: payload.(protocol.PracticeMatchPayload).Tier}, true
+		p := payload.(protocol.PracticeMatchPayload)
+		return &pb.PracticeMatchPayload{Tier: p.Tier, Casual: p.Casual}, true
 	case protocol.MsgJoinRoom:
 		p := payload.(protocol.JoinRoomPayload)
 		return &pb.JoinRoomPayload{
@@ -89,11 +90,11 @@ func encodeServerSystemMessages(msgType protocol.MessageType, payload any) (prot
 			gameState = convert.GameStateDTOToProto(p.GameState)
 		}
 		return &pb.ReconnectedPayload{
-			PracticeTier: p.PracticeTier,
-			PlayerId:     p.PlayerID,
-			PlayerName:   p.PlayerName,
-			RoomCode:     p.RoomCode,
-			GameState:    gameState,
+			Casual: p.Casual, PracticeTier: p.PracticeTier,
+			PlayerId:   p.PlayerID,
+			PlayerName: p.PlayerName,
+			RoomCode:   p.RoomCode,
+			GameState:  gameState,
 		}, true
 	case protocol.MsgPong:
 		p := payload.(protocol.PongPayload)

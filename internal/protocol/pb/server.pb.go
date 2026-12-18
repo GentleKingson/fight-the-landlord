@@ -90,6 +90,7 @@ type ReconnectedPayload struct {
 	RoomCode      string                 `protobuf:"bytes,3,opt,name=room_code,json=roomCode,proto3" json:"room_code,omitempty"`
 	GameState     *GameStateDTO          `protobuf:"bytes,4,opt,name=game_state,json=gameState,proto3" json:"game_state,omitempty"`
 	PracticeTier  string                 `protobuf:"bytes,5,opt,name=practice_tier,json=practiceTier,proto3" json:"practice_tier,omitempty"`
+	Casual        bool                   `protobuf:"varint,6,opt,name=casual,proto3" json:"casual,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,6 +158,13 @@ func (x *ReconnectedPayload) GetPracticeTier() string {
 		return x.PracticeTier
 	}
 	return ""
+}
+
+func (x *ReconnectedPayload) GetCasual() bool {
+	if x != nil {
+		return x.Casual
+	}
+	return false
 }
 
 // PongPayload 心跳响应
@@ -778,7 +786,7 @@ const file_internal_protocol_proto_server_proto_rawDesc = "" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
 	"playerName\x12!\n" +
-	"\fdefault_tier\x18\x04 \x01(\tR\vdefaultTierJ\x04\b\x03\x10\x04R\x0freconnect_token\"\xcb\x01\n" +
+	"\fdefault_tier\x18\x04 \x01(\tR\vdefaultTierJ\x04\b\x03\x10\x04R\x0freconnect_token\"\xe3\x01\n" +
 	"\x12ReconnectedPayload\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1f\n" +
 	"\vplayer_name\x18\x02 \x01(\tR\n" +
@@ -786,7 +794,8 @@ const file_internal_protocol_proto_server_proto_rawDesc = "" +
 	"\troom_code\x18\x03 \x01(\tR\broomCode\x125\n" +
 	"\n" +
 	"game_state\x18\x04 \x01(\v2\x16.protocol.GameStateDTOR\tgameState\x12#\n" +
-	"\rpractice_tier\x18\x05 \x01(\tR\fpracticeTier\"c\n" +
+	"\rpractice_tier\x18\x05 \x01(\tR\fpracticeTier\x12\x16\n" +
+	"\x06casual\x18\x06 \x01(\bR\x06casual\"c\n" +
 	"\vPongPayload\x12)\n" +
 	"\x10client_timestamp\x18\x01 \x01(\x03R\x0fclientTimestamp\x12)\n" +
 	"\x10server_timestamp\x18\x02 \x01(\x03R\x0fserverTimestamp\"n\n" +

@@ -50,6 +50,7 @@ func (gs *GameSession) transition(action func() error) error {
 			record.Results = gs.committed.Results // Reconnect must not replace an outstanding legacy settlement.
 		} else {
 			record.Results = gs.settlementResults()
+			record.Casual = gs.casualResult()
 		}
 	} else if !gs.allOfflineAt.IsZero() {
 		record.ExpiresAt = gs.allOfflineAt.Add(gs.gameConfig.OfflineRoomRetentionDuration())

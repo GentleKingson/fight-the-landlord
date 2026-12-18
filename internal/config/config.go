@@ -67,17 +67,18 @@ type ServerConfig struct {
 
 // GameConfig 游戏配置
 type GameConfig struct {
-	OfflineRoomRetention  int    `yaml:"offline_room_retention"` // 全部真人离线后的房间保留期（秒）
-	ResultRetention       int    `yaml:"result_retention"`       // 结算保留期（秒）
-	CollectTrainingData   bool   `yaml:"collect_training_data"`
-	TrainingDataDir       string `yaml:"training_data_dir"`
-	TurnTimeout           int    `yaml:"turn_timeout"`            // 出牌超时（秒）
-	BidTimeout            int    `yaml:"bid_timeout"`             // 叫地主超时（秒）
-	RoomTimeout           int    `yaml:"room_timeout"`            // 房间等待超时（分钟）
-	ShutdownTimeout       int    `yaml:"shutdown_timeout"`        // 优雅关闭超时（分钟）
-	ShutdownCheckInterval int    `yaml:"shutdown_check_interval"` // 优雅关闭检测间隔（秒）
-	RoomCleanupDelay      int    `yaml:"room_cleanup_delay"`      // 游戏结束后服务器关闭延迟（秒）
-	OfflineWaitTimeout    int    `yaml:"offline_wait_timeout"`    // 玩家离线等待超时（秒）
+	Casual                CasualConfig `yaml:"casual"`
+	OfflineRoomRetention  int          `yaml:"offline_room_retention"` // 全部真人离线后的房间保留期（秒）
+	ResultRetention       int          `yaml:"result_retention"`       // 结算保留期（秒）
+	CollectTrainingData   bool         `yaml:"collect_training_data"`
+	TrainingDataDir       string       `yaml:"training_data_dir"`
+	TurnTimeout           int          `yaml:"turn_timeout"`            // 出牌超时（秒）
+	BidTimeout            int          `yaml:"bid_timeout"`             // 叫地主超时（秒）
+	RoomTimeout           int          `yaml:"room_timeout"`            // 房间等待超时（分钟）
+	ShutdownTimeout       int          `yaml:"shutdown_timeout"`        // 优雅关闭超时（分钟）
+	ShutdownCheckInterval int          `yaml:"shutdown_check_interval"` // 优雅关闭检测间隔（秒）
+	RoomCleanupDelay      int          `yaml:"room_cleanup_delay"`      // 游戏结束后服务器关闭延迟（秒）
+	OfflineWaitTimeout    int          `yaml:"offline_wait_timeout"`    // 玩家离线等待超时（秒）
 }
 
 // SecurityConfig 安全配置

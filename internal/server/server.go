@@ -79,6 +79,9 @@ func newBotEngine(cfg config.BotConfig) bot.DecisionEngine {
 
 // NewServer 创建服务器实例
 func NewServer(cfg *config.Config) (*Server, error) {
+	if !cfg.Game.Casual.Valid() {
+		return nil, fmt.Errorf("invalid game.casual settings")
+	}
 	if cfg.BOT.DefaultTier != "" && !config.ValidTier(cfg.BOT.DefaultTier) {
 		return nil, fmt.Errorf("GGML_DEFAULT_TIER must be L0 through L6")
 	}

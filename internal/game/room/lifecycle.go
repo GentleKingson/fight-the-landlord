@@ -212,3 +212,15 @@ func (r *Room) WithReadLock(serialize func()) {
 	defer r.mu.RUnlock()
 	serialize()
 }
+
+// RemoveEnded releases the exact table, even if its code has since been reused.
+func (rm *RoomManager) RemoveEnded(r *Room) {
+	rm.mu.Lock()
+	if rm.rooms[r.Code] != r || r.GetState() != RoomStateEnded {
+		rm.mu.Unlock()
+		return
+	}
+	delete(rm.rooms, r.Code)
+	rm.mu.Unlock()
+	rm.finishRemoval(r)
+}

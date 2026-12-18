@@ -75,6 +75,21 @@ func (h *Handler) handleJoinRoom(client types.ClientInterface, msg *protocol.Mes
 
 // handleLeaveRoom 处理离开房间
 func (h *Handler) handleLeaveRoom(client types.ClientInterface) {
+	code := client.GetRoom()
+	if gs := h.GetGameSession(code); gs != nil && gs.CasualPlayer != "" {
+		r := h.roomManager.GetRoom(code)
+		if r == nil || !gs.BelongsToRoom(r) {
+			rejectRoomAction(client, protocol.MsgLeaveRoom, apperrors.ErrNotInRoom)
+			return
+		}
+		if err := gs.LeaveCasual(client); err != nil {
+			rejectRoomAction(client, protocol.MsgLeaveRoom, err)
+			return
+		}
+		h.roomManager.RemoveEnded(r)
+		client.SendMessage(codec.MustNewMessage(protocol.MsgPlayerLeft, protocol.PlayerLeftPayload{PlayerID: client.GetID(), PlayerName: client.GetName()}))
+		return
+	}
 	h.leaveWaitingRoom(client, protocol.MsgLeaveRoom)
 }
 
@@ -118,14 +133,15 @@ func (h *Handler) handlePracticeMatch(client types.ClientInterface, msg *protoco
 
 	payload, err := codec.ParsePayload[protocol.PracticeMatchPayload](msg)
 	tier := h.matcher.DefaultTier()
-	if err != nil || (payload.Tier != "" && (tier == "" || !config.ValidTier(payload.Tier))) {
+	if err != nil || (payload.Casual && (tier == "" || payload.Tier != "")) ||
+		(payload.Tier != "" && (tier == "" || !config.ValidTier(payload.Tier))) {
 		client.SendMessage(codec.NewRequestError(protocol.MsgPracticeMatch, protocol.ErrCodeInvalidMsg, "当前服务不支持该练习难度"))
 		return
 	}
 	if payload.Tier != "" {
 		tier = payload.Tier
 	}
-	h.matcher.PracticeMatch(client, tier)
+	h.matcher.PracticeMatch(client, tier, payload.Casual)
 }
 
 // handleReady 处理准备

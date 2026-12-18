@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { MsgType, type PlayerInfo } from '../../protocol/types';
 import type { LeaderboardPeriod, LobbyPanel } from '../../stores/types';
 import type { GameSocket } from '../../transport/wsClient';
-import { sendMatch, useAppStore } from '../../stores/appStore';
+import { CasualDetails } from './CasualDetails';
+import { selectPracticeTier, sendMatch, useAppStore } from '../../stores/appStore';
 import { SoundToggle } from '../../audio/SoundToggle';
 import { Card } from '../../shared/cards/Card';
 import { Icon } from '../../shared/ui/Icon';
@@ -214,20 +215,22 @@ function LobbyHome({ socket }: LobbyProps) {
           <button className="entry-tile" disabled={Boolean(pending)} onClick={() => startMatch('practice')}>
             <Icon name="bot" />
             <strong>人机练习</strong>
-            <span>不计战绩与积分</span>
+            <span>{practiceTier === 'casual' ? '推荐 · 自动调级' : '不计战绩与积分'}</span>
           </button>
           {defaultTier && (
             <select
               aria-label="人机难度"
               disabled={Boolean(pending)}
               value={practiceTier}
-              onChange={(event) => useAppStore.setState({ practiceTier: event.target.value })}
+              onChange={(event) => selectPracticeTier(event.target.value)}
             >
+              <option value="casual">休闲模式</option>
               {tierNames.map((name, level) => (
                 <option key={name} value={`L${level}`}>L{level} {name}</option>
               ))}
             </select>
           )}
+          {defaultTier && practiceTier === 'casual' && <CasualDetails />}
         </div>
       </div>
 

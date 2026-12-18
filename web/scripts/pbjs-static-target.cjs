@@ -38,7 +38,7 @@ const optionalFields = {
     ...timing, 'bid_history', 'game_id', 'state_version', 'turn_token', 'multiplier',
     'public_plays', 'last_action_token', 'turn_deadline', 'turn_paused', 'last_hand_type'
   ],
-  ReconnectedPayload: ['practice_tier', 'room_code', 'game_state'],
+  ReconnectedPayload: ['casual', 'practice_tier', 'room_code', 'game_state'],
   ConnectedPayload: ['default_tier'],
   RoomCreatedPayload: ['owner_id'],
   RoomJoinedPayload: ['owner_id'],

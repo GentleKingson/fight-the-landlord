@@ -1,6 +1,7 @@
 package match
 
 import (
+	"context"
 	"log"
 	"slices"
 	"sync"
@@ -69,7 +70,7 @@ func (m *Matcher) AddToQueue(client types.ClientInterface) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if m.queueIndexLocked(client.GetID()) >= 0 {
+	if m.practicePending[client.GetID()] || m.queueIndexLocked(client.GetID()) >= 0 {
 		return
 	}
 
@@ -141,13 +142,13 @@ func (m *Matcher) tryMatch() {
 	m.queue = m.queue[3:]
 
 	// 创建房间
-	go m.createMatchRoom(players, "")
+	go m.createMatchRoom(players, "", "")
 }
 
 // createMatchRoom 创建匹配房间
-func (m *Matcher) createMatchRoom(players []types.ClientInterface, tier string) {
+func (m *Matcher) createMatchRoom(players []types.ClientInterface, tier, casualPlayer string) {
 	if m.withClients != nil {
-		if !m.withClients(players, func() { m.createMatchRoomLocked(players, tier) }) {
+		if !m.withClients(players, func() { m.createMatchRoomLocked(players, tier, casualPlayer) }) {
 			for _, p := range players {
 				if p.IsBot() {
 					p.Close()
@@ -158,10 +159,10 @@ func (m *Matcher) createMatchRoom(players []types.ClientInterface, tier string) 
 		}
 		return
 	}
-	m.createMatchRoomLocked(players, tier)
+	m.createMatchRoomLocked(players, tier, casualPlayer)
 }
 
-func (m *Matcher) createMatchRoomLocked(players []types.ClientInterface, tier string) {
+func (m *Matcher) createMatchRoomLocked(players []types.ClientInterface, tier, casualPlayer string) {
 	// Reserve all seats and send the lobby/start messages in one room transaction.
 	room, err := m.roomManager.CreateMatchedRoom(players)
 	if err != nil {
@@ -181,6 +182,7 @@ func (m *Matcher) createMatchRoomLocked(players []types.ClientInterface, tier st
 	// 创建游戏会话并开始
 	gs := session.NewGameSession(room, m.store, m.gameConfig)
 	gs.PracticeTier = tier
+	gs.CasualPlayer = casualPlayer
 
 	// 将 session 注入机器人（BotClient 通过 SessionInterface 回调出牌）
 	for _, client := range players {
@@ -205,11 +207,29 @@ func (m *Matcher) DefaultTier() string {
 }
 
 // PracticeMatch 人机练习：立即为玩家创建含 2 个机器人的房间
-func (m *Matcher) PracticeMatch(client types.ClientInterface, tier string) {
+func (m *Matcher) PracticeMatch(client types.ClientInterface, tier string, casual bool) {
+	var casualPlayer string
+	if casual {
+		casualPlayer = client.GetID()
+		if m.store == nil || casualPlayer == "" || client.IsBot() || m.DefaultTier() == "" {
+			client.SendMessage(codec.NewRequestError(protocol.MsgPracticeMatch, protocol.ErrCodeInvalidMsg, "休闲模式不可用"))
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		var err error
+		tier, err = m.store.CasualTier(ctx, casualPlayer)
+		if err != nil {
+			client.SendMessage(codec.NewRequestError(protocol.MsgPracticeMatch, protocol.ErrCodeUnknown, "读取休闲战绩失败，请稍后重试"))
+			return
+		}
+	}
+
 	m.mu.Lock()
 	id := client.GetID()
-	if m.practicePending[id] || client.GetRoom() != "" {
+	if m.practicePending[id] || client.GetRoom() != "" || m.queueIndexLocked(id) >= 0 {
 		m.mu.Unlock()
+		client.SendMessage(codec.NewRequestError(protocol.MsgPracticeMatch, protocol.ErrCodeInvalidMsg, "已在匹配或对局中"))
 		return
 	}
 	m.practicePending[id] = true
@@ -227,7 +247,7 @@ func (m *Matcher) PracticeMatch(client types.ClientInterface, tier string) {
 			delete(m.practicePending, id)
 			m.mu.Unlock()
 		}()
-		m.createMatchRoom([]types.ClientInterface{client, bot1, bot2}, tier)
+		m.createMatchRoom([]types.ClientInterface{client, bot1, bot2}, tier, casualPlayer)
 	}()
 }
 

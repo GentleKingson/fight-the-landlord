@@ -25,6 +25,10 @@ CREATE INDEX IF NOT EXISTS guest_expiry ON guests(expires);
 CREATE TABLE IF NOT EXISTS secrets(name TEXT PRIMARY KEY,value BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS games(id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data BLOB NOT NULL,pending INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS finish_order ON games(pending);
+CREATE TABLE IF NOT EXISTS casual_results(
+ game TEXT PRIMARY KEY, player TEXT NOT NULL, games INTEGER NOT NULL, tier TEXT NOT NULL,
+ won INTEGER NOT NULL, landlord INTEGER NOT NULL, previous INTEGER NOT NULL, points INTEGER NOT NULL,
+ level INTEGER NOT NULL CHECK(level BETWEEN 0 AND 5), ended INTEGER NOT NULL, UNIQUE(player,games));
 CREATE TABLE IF NOT EXISTS awards(game TEXT,player TEXT,credited INTEGER NOT NULL,PRIMARY KEY(game,player));
 CREATE TABLE IF NOT EXISTS standings(
  board TEXT, player TEXT, name TEXT NOT NULL, score INTEGER NOT NULL, games INTEGER NOT NULL,
@@ -160,6 +164,11 @@ func (s *SQLiteStore) SaveGame(ctx context.Context, r *GameRecord) error {
  revision=excluded.revision,data=excluded.data`, r.ID, r.Revision, data)
 	if err != nil {
 		return err
+	}
+	if r.Casual != nil {
+		if err := saveCasual(ctx, tx, r); err != nil {
+			return err
+		}
 	}
 	if ranked {
 		_, err = tx.ExecContext(ctx, `UPDATE games SET pending=(SELECT max(pending)+1 FROM games) WHERE id=? AND pending=0`, r.ID)

@@ -12,6 +12,7 @@ export interface GameResultProps {
 /** Displays round settlement scores, outcome summary, and rematch/review actions. */
 export function GameResult({ socket }: GameResultProps) {
   const matchMode = useAppStore((state) => state.matchMode);
+  const casual = useAppStore((state) => state.matchMode === 'practice' && state.practiceTier === 'casual');
   const snapshot = useAppStore((state) => state.endSnapshot);
   const reviewEndTable = useAppStore((state) => state.reviewEndTable);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -49,7 +50,7 @@ export function GameResult({ socket }: GameResultProps) {
           <p role="status">
             {winnerName || '获胜玩家'}出完手牌 · {snapshot.ranked ? (
               snapshot.gameId ? <PointsStatus key={snapshot.gameId} gameId={snapshot.gameId} /> : '正式局 · 暂无法确认到账'
-            ) : '练习局，不计入战绩和积分'}
+            ) : casual ? '休闲模式 · 不计入排行榜' : '练习局，不计入战绩和积分'}
           </p>
         </header>
         <section className="result-breakdown" aria-label="计分明细">

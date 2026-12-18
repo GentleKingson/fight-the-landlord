@@ -17,9 +17,30 @@ import type { GameSocket } from '../transport/wsClient';
 export function sendMatch(socket: GameSocket, mode: 'online' | 'practice') {
   if (mode === 'online') return socket.send(MsgType.QuickMatch);
   const { defaultTier, practiceTier } = useAppStore.getState();
+  if (defaultTier && practiceTier === 'casual') return socket.send(MsgType.PracticeMatch, { casual: true });
   return defaultTier
     ? socket.send(MsgType.PracticeMatch, { tier: practiceTier || defaultTier })
     : socket.send(MsgType.PracticeMatch);
+}
+
+function savedTier(player: string) {
+  try {
+    const saved = localStorage.getItem('ddz_practice_' + player);
+    if (saved && /^L[0-6]$/.test(saved)) return saved;
+  } catch {
+    // Storage is optional in private browsing.
+  }
+  return 'casual';
+}
+
+export function selectPracticeTier(tier: string) {
+  const player = useAppStore.getState().playerId;
+  useAppStore.setState({ practiceTier: tier });
+  try {
+    localStorage.setItem('ddz_practice_' + player, tier);
+  } catch {
+    // The in-memory selection remains usable.
+  }
 }
 
 const MATCH_MODE_STORAGE_KEY = 'ddz_match_mode';
@@ -159,7 +180,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             : {}),
           connected: true,
           defaultTier: payload.default_tier ?? '',
-          practiceTier: payload.default_tier ? (samePlayer && state.practiceTier) || payload.default_tier : '',
+          practiceTier: payload.default_tier ? (samePlayer && state.practiceTier) || savedTier(payload.player_id) : '',
           ...(!['pending', 'unknown'].includes(state.submission)
             ? ({ submission: 'idle', submissionMessage: '' } as const)
             : {}),
@@ -194,13 +215,16 @@ export const useAppStore = create<AppState>((set, get) => ({
           break;
         }
         if (payload.game_state) {
+          const restoredTier = payload.casual ? 'casual' : payload.practice_tier;
           set({
             ownerId: '',
             playerId: payload.player_id,
             playerName: payload.player_name,
             roomCode: payload.room_code ?? '',
             ...restoreSnapshot(payload.game_state),
-            ...(payload.practice_tier ? { matchMode: 'practice' as const, practiceTier: payload.practice_tier } : {})
+            ...(restoredTier
+              ? { matchMode: 'practice' as const, practiceTier: restoredTier }
+              : state.defaultTier ? { matchMode: 'online' as const } : {})
           });
         } else {
           const keepWaitingPlayers = Boolean(

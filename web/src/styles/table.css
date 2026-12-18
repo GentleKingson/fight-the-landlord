@@ -758,3 +758,14 @@
   .action-bar { --action-control-min: 24px; gap: 1px 5px; }
   .action-bar .primary-action, .action-bar .secondary-action { font-size: 12px; }
 }
+
+.casual-leave {
+  min-height: 32px;
+  padding: 0 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--gold-hi);
+  background: transparent;
+  border: 1px solid #d0ac6b88;
+  border-radius: 8px;
+}

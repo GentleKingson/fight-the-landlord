@@ -63,6 +63,8 @@ type GameSession struct {
 	room            *room.Room
 	gameConfig      config.GameConfig
 	PracticeTier    string
+	CasualPlayer    string
+	autoTurns       int
 	publicPlays     []protocol.PublicPlay     // Only accepted, public play/pass actions; no training/private data.
 	lastResult      *protocol.GameOverPayload // Immutable settlement for replay, recording and ranking.
 	state           GameState

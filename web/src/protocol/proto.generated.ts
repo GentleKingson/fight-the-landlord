@@ -568,10 +568,12 @@ export function decodePingPayload(input: ProtoReader | Uint8Array, length?: numb
 
 export interface PracticeMatchPayload {
   tier: string;
+  casual: boolean;
 }
 
 export function encodePracticeMatchPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
   wStr(w, 10, msg.tier);
+  wBool(w, 16, msg.casual);
   return w;
 }
 
@@ -580,11 +582,13 @@ export function decodePracticeMatchPayload(input: ProtoReader | Uint8Array, leng
   const end = length === undefined ? r.len : r.pos + length;
   const out: MsgRecord = {
     tier: '',
+    casual: false,
   };
   while (r.pos < end) {
     const tag = r.uint32();
     switch (tag) {
       case 10: out.tier = r.string(); break;
+      case 16: out.casual = r.bool(); break;
       default: r.skipType(tag & 7); break;
     }
   }
@@ -746,6 +750,7 @@ export interface ReconnectedPayload {
   room_code?: string;
   game_state?: GameStateDto;
   practice_tier?: string;
+  casual?: boolean;
 }
 
 export function encodeReconnectedPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -754,6 +759,7 @@ export function encodeReconnectedPayload(msg: MsgRecord, w: ProtoWriter = Writer
   wStr(w, 26, msg.room_code);
   wMsg(w, 34, msg.game_state, encodeGameStateDTO);
   wStr(w, 42, msg.practice_tier);
+  wBool(w, 48, msg.casual);
   return w;
 }
 
@@ -766,6 +772,7 @@ export function decodeReconnectedPayload(input: ProtoReader | Uint8Array, length
     room_code: '',
     game_state: null as Record<string, unknown> | null,
     practice_tier: '',
+    casual: false,
   };
   while (r.pos < end) {
     const tag = r.uint32();
@@ -775,6 +782,7 @@ export function decodeReconnectedPayload(input: ProtoReader | Uint8Array, length
       case 26: out.room_code = r.string(); break;
       case 34: out.game_state = decodeGameStateDTO(r, r.uint32()); break;
       case 42: out.practice_tier = r.string(); break;
+      case 48: out.casual = r.bool(); break;
       default: r.skipType(tag & 7); break;
     }
   }

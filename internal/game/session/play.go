@@ -71,6 +71,9 @@ func (gs *GameSession) handlePlayCardsLocked(playerID string, cardInfos []protoc
 		return apperrors.ErrCannotBeat
 	}
 
+	if gs.CasualPlayer == playerID && source != "" {
+		gs.autoTurns++
+	}
 	gs.recordDecision("play", currentPlayer, cards, false, source)
 
 	// 所有验证通过后才取消计时器
@@ -149,6 +152,9 @@ func (gs *GameSession) handlePassLocked(playerID, source string) error {
 		return apperrors.ErrMustPlay
 	}
 
+	if gs.CasualPlayer == playerID && source != "" {
+		gs.autoTurns++
+	}
 	gs.recordDecision("pass", currentPlayer, nil, false, source)
 
 	// 取消超时计时器

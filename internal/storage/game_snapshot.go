@@ -14,6 +14,7 @@ var ErrStaleGame = errors.New("game snapshot revision conflict")
 // GameRecord is never a wire payload: State contains every player's private hand.
 // Revision fences delayed writers; ID remains stable across deals and restarts.
 type GameRecord struct {
+	Casual    *CasualResult   `json:"-"`
 	Version   int             `json:"version"`
 	ID        string          `json:"id"`
 	RoomCode  string          `json:"room_code"`

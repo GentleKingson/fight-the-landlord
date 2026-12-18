@@ -19,6 +19,8 @@ type SnapshotPlayer struct {
 
 // Snapshot is the private, versioned authority. Never use it as a client DTO.
 type Snapshot struct {
+	CasualPlayer                                                      string `json:",omitempty"`
+	AutoTurns                                                         int    `json:",omitempty"`
 	PracticeTier                                                      string `json:",omitempty"`
 	ActionReceipts                                                    map[string]string
 	Players                                                           []SnapshotPlayer
@@ -52,6 +54,7 @@ func (gs *GameSession) snapshotLocked() Snapshot {
 		players[i] = SnapshotPlayer{GamePlayer: *p, IsBot: gs.room.IsPlayerBot(p.ID)}
 	}
 	return Snapshot{
+		CasualPlayer: gs.CasualPlayer, AutoTurns: gs.autoTurns,
 		ActionReceipts: gs.actionReceipts,
 		PracticeTier:   gs.PracticeTier,
 		Players:        players, State: gs.state, Config: gs.gameConfig, CreatedAt: gs.room.CreatedAt,
@@ -76,6 +79,7 @@ func (gs *GameSession) loadSnapshot(s Snapshot) {
 		gs.players[i] = &s.Players[i].GamePlayer
 	}
 	gs.PracticeTier = s.PracticeTier
+	gs.CasualPlayer, gs.autoTurns = s.CasualPlayer, s.AutoTurns
 	gs.state, gs.gameConfig = s.State, s.Config
 	gs.allOfflineAt, gs.endedAt = s.AllOfflineAt, s.EndedAt
 	gs.deck, gs.bottomCards = s.Deck, s.BottomCards
@@ -109,6 +113,19 @@ func DecodeSnapshot(record *storage.GameRecord) (Snapshot, error) {
 	}
 	if err := record.ValidateSettlement(); err != nil {
 		return s, fmt.Errorf("invalid settlement %s: %w", record.ID, err)
+	}
+	if s.CasualPlayer != "" {
+		humans := 0
+		for _, p := range s.Players {
+			if !p.IsBot && p.ID == s.CasualPlayer {
+				humans++
+			} else if !p.IsBot {
+				return s, fmt.Errorf("unexpected casual seat")
+			}
+		}
+		if humans != 1 || s.PracticeTier == "" || s.PracticeTier == "L6" || !s.Config.Casual.Valid() || s.AutoTurns < 0 || s.AutoTurns > playerTurns(s.PublicPlays, s.CasualPlayer) {
+			return s, fmt.Errorf("invalid casual snapshot %s", record.ID)
+		}
 	}
 	if err := validateSnapshotSeats(s); err != nil {
 		return s, err

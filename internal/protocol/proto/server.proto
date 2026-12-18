@@ -24,6 +24,7 @@ message ReconnectedPayload {
   string room_code = 3;
   GameStateDTO game_state = 4;
   string practice_tier = 5;
+  bool casual = 6;
 }
 
 // PongPayload 心跳响应

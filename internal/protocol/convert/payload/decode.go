@@ -47,7 +47,7 @@ func decodeClientPayload(msgType protocol.MessageType, data []byte, target any) 
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PracticeMatchPayload) = protocol.PracticeMatchPayload{Tier: pbMsg.Tier}
+		*target.(*protocol.PracticeMatchPayload) = protocol.PracticeMatchPayload{Tier: pbMsg.Tier, Casual: pbMsg.Casual}
 		return true, nil
 	case protocol.MsgJoinRoom:
 		var pbMsg pb.JoinRoomPayload
@@ -127,11 +127,11 @@ func decodeConnectionMessages(msgType protocol.MessageType, data []byte, target 
 			gameState = convert.ProtoToGameStateDTO(pbMsg.GameState)
 		}
 		*target.(*protocol.ReconnectedPayload) = protocol.ReconnectedPayload{
-			PracticeTier: pbMsg.PracticeTier,
-			PlayerID:     pbMsg.PlayerId,
-			PlayerName:   pbMsg.PlayerName,
-			RoomCode:     pbMsg.RoomCode,
-			GameState:    gameState,
+			Casual: pbMsg.Casual, PracticeTier: pbMsg.PracticeTier,
+			PlayerID:   pbMsg.PlayerId,
+			PlayerName: pbMsg.PlayerName,
+			RoomCode:   pbMsg.RoomCode,
+			GameState:  gameState,
 		}
 		return true, nil
 	case protocol.MsgError:

@@ -15,6 +15,7 @@ message PingPayload {
 
 message PracticeMatchPayload {
   string tier = 1;
+  bool casual = 2;
 }
 
 // JoinRoomPayload 加入房间请求
