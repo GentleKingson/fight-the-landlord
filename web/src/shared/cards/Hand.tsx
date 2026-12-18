@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,6 +14,7 @@ import { cardKey } from './cardModel';
 /** Props for the interactive player hand component. */
 export interface HandProps {
   cards: CardInfo[];
+  turnToken?: string;
   visibleCount?: number;
   selected: Set<string>;
   disabled?: boolean;
@@ -26,24 +28,14 @@ export interface HandCardLayout {
   key: string;
   index: number;
   groupIndex: number;
-  groupSize: number;
-  groupOffset: number;
-  groupPosition: number;
   row: number;
-  rowIndex: number;
-  rowCount: number;
   singleX: number;
-  compactX: number;
   rowX: number;
-}
-
-interface HandGroup {
-  cards: CardInfo[];
-  startIndex: number;
 }
 
 interface CardSlotRect {
   index: number;
+  row: number;
   rect: DOMRect;
 }
 
@@ -76,6 +68,7 @@ const ARROW_TO_DIRECTION: Record<string, SpatialDirection> = {
 /** Interactive multi-selectable hand listbox supporting drag range selection and 2D arrow navigation. */
 export function Hand({
   cards,
+  turnToken,
   visibleCount = cards.length,
   selected,
   disabled = false,
@@ -85,12 +78,12 @@ export function Hand({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const lastPointerDownIndex = useRef<number | null>(null);
   const sameCardPointerDown = useRef(false);
-  const selectionAtStart = useRef<Set<string>>(new Set());
-  const dragRects = useRef<CardSlotRect[]>([]);
-  const lastHitIndexRef = useRef<number | null>(null);
-  const [dragStart, setDragStart] = useState<number | null>(null);
-  const [dragMoved, setDragMoved] = useState(false);
-  const [dragKeys, setDragKeys] = useState<Set<string>>(new Set());
+  const spaceKey = useRef<string | null>(null);
+  const drag = useRef<{
+    id: number; start: number; end: number; moved: boolean;
+    row: number; x: number; y: number; slots: CardSlotRect[];
+  } | null>(null);
+  const [preview, setPreview] = useState<Set<string> | null>(null);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [fallbackIndex, setFallbackIndex] = useState(0);
   const [width, setWidth] = useState(280);
@@ -108,8 +101,18 @@ export function Hand({
     };
   }, []);
   const layout = useMemo(() => buildHandLayout(cards, width), [cards, width]);
+  const metrics = handMetrics(width);
   const keys = useMemo(() => layout.map((item) => item.key), [layout]);
   const exposedCount = Math.max(0, Math.min(layout.length, visibleCount));
+
+  // A snapshot can replace the hand with identical cards in a different turn.
+  useLayoutEffect(() => {
+    spaceKey.current = null;
+    lastPointerDownIndex.current = null;
+    sameCardPointerDown.current = false;
+    drag.current = null;
+    setPreview(null);
+  }, [disabled, cards, turnToken, exposedCount, width]);
 
   const resolvedActiveIndex = useMemo(() => {
     if (exposedCount === 0) return -1;
@@ -127,39 +130,37 @@ export function Hand({
     setFallbackIndex(index);
   }
 
-  function indexFromPoint(clientX: number, clientY: number): number {
-    if (dragStart !== null) {
-      return (
-        dragRects.current.find(
-          ({ rect }) =>
-            clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
-        )?.index ?? -1
-      );
+  function updateDrag(clientX: number, clientY: number) {
+    const gesture = drag.current;
+    if (!gesture) return;
+    const inside = ({ rect }: CardSlotRect) => clientX >= rect.left && clientX < rect.right &&
+      clientY >= rect.top && clientY < rect.bottom;
+    let hit = gesture.slots.find(inside);
+    if (!hit) return;
+    if (!gesture.moved && Math.hypot(clientX - gesture.x, clientY - gesture.y) < 5) return;
+    // Stay on the current row through small vertical slips and the overlapping edges.
+    if (hit.row !== gesture.row) {
+      if (Math.abs(clientY - gesture.y) > Math.max(16, hit.rect.height * .24) &&
+          clientY > hit.rect.top + 8 && clientY < hit.rect.bottom - 8) {
+        gesture.row = hit.row;
+        gesture.y = clientY;
+      } else {
+        hit = gesture.slots.find(slot => slot.row === gesture.row && inside(slot));
+      }
     }
-    const target = document.elementFromPoint(clientX, clientY);
-    return indexFromTarget(target);
+    if (!hit || hit.index === gesture.end) return;
+    gesture.end = hit.index;
+    gesture.moved = true;
   }
 
-  function indexFromTarget(target: EventTarget | Element | null): number {
-    const element = (target as HTMLElement | null)?.closest?.('[data-card-index]');
-    return element ? Number((element as HTMLElement).dataset.cardIndex) : -1;
-  }
-
-  function applyRange(endIndex: number) {
-    if (dragStart === null || endIndex < 0) return;
-    // A click may contain pointer jitter; only crossing cards starts a range.
-    if (!dragMoved && endIndex === dragStart) return;
-    lastHitIndexRef.current = endIndex;
-    if (endIndex !== dragStart) setDragMoved(true);
-    const min = Math.min(dragStart, endIndex);
-    const max = Math.max(dragStart, endIndex);
-    const rangedKeys = keys.slice(min, max + 1);
-    setDragKeys(new Set(rangedKeys));
-    onRangeSelect(Array.from(new Set([...selectionAtStart.current, ...rangedKeys])));
+  function rangeKeys(start: number, end: number) {
+    return keys.slice(Math.min(start, end), Math.max(start, end) + 1);
   }
 
   function selectGroup(groupIndex: number) {
-    const groupKeys = layout.filter((item) => item.groupIndex === groupIndex).map((item) => item.key);
+    const groupKeys = layout
+      .filter((item) => item.index < exposedCount && item.groupIndex === groupIndex)
+      .map((item) => item.key);
     if (!groupKeys.length) return;
     const allSelected = groupKeys.every((key) => selected.has(key));
     const next = new Set(selected);
@@ -242,71 +243,71 @@ export function Hand({
   return (
     <div
       ref={rootRef}
-      className={`hand ${cards.length <= 6 ? 'hand--short' : ''} ${disabled ? 'is-disabled' : ''} ${dragStart !== null ? 'is-dragging' : ''}`}
-      style={{ '--hand-count': cards.length } as CSSProperties}
+      className={`hand ${cards.length <= 9 ? 'hand--short' : ''} ${disabled ? 'is-disabled' : ''} ${preview ? 'is-dragging' : ''}`}
+      style={{
+        '--portrait-width': `${metrics.portraitWidth}px`,
+        '--portrait-step': `${metrics.portraitStep}px`,
+        '--landscape-width': `${metrics.landscapeWidth}px`,
+        '--landscape-step': `${metrics.landscapeStep}px`
+      } as CSSProperties}
       role={exposedCount > 0 ? 'listbox' : 'group'}
       aria-label="手牌"
       aria-multiselectable={exposedCount > 0 ? true : undefined}
       aria-disabled={disabled || undefined}
       onKeyDown={handleSpatialKeyDown}
+      onBlur={() => { spaceKey.current = null; }}
       onPointerDown={(event) => {
-        if (disabled || !event.isPrimary || event.button !== 0) return;
-        const index = indexFromTarget(event.target);
+        if (disabled || !event.isPrimary || event.button !== 0 || drag.current) return;
+        const target = (event.target as Element).closest<HTMLElement>('[data-card-index]');
+        if (!target) return;
+        const index = Number(target.dataset.cardIndex);
         if (index >= 0 && index < exposedCount) {
           setRovingFocus(index);
           sameCardPointerDown.current = lastPointerDownIndex.current === index;
           lastPointerDownIndex.current = index;
-          selectionAtStart.current = new Set(selected);
-          const root = rootRef.current;
-          dragRects.current = root
-            ? Array.from(root.querySelectorAll<HTMLElement>('[data-card-index]'))
-                .map((slot) => ({
-                  index: Number(slot.dataset.cardIndex),
-                  rect: slot.getBoundingClientRect()
-                }))
-                .reverse()
-            : [];
-          setDragStart(index);
-          setDragMoved(false);
-          lastHitIndexRef.current = index;
-          setDragKeys(new Set([keys[index]]));
-          root?.setPointerCapture(event.pointerId);
+          const landscape = window.matchMedia?.('(orientation: landscape)').matches;
+          const slots = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-card-index]'))
+            .slice(0, exposedCount)
+            .map((slot, i) => ({ index: i, row: landscape ? 0 : layout[i].row, rect: slot.getBoundingClientRect() }));
+          // Freeze geometry before the selection lift, in front-to-back hit order.
+          drag.current = {
+            id: event.pointerId, start: index, end: index, moved: false,
+            row: slots[index].row, x: event.clientX, y: event.clientY, slots: slots.reverse()
+          };
+          setPreview(new Set([keys[index]]));
+          target.setPointerCapture(event.pointerId);
         }
       }}
       onPointerMove={(event) => {
-        if (disabled || !event.isPrimary || dragStart === null) return;
+        const gesture = drag.current;
+        if (!gesture || gesture.id !== event.pointerId) return;
         event.preventDefault();
-        const index = indexFromPoint(event.clientX, event.clientY);
-        applyRange(index);
+        const previous = gesture.end;
+        updateDrag(event.clientX, event.clientY);
+        if (previous !== gesture.end) setPreview(new Set(rangeKeys(gesture.start, gesture.end)));
       }}
       onPointerUp={(event) => {
-        if (disabled || !event.isPrimary) return;
-        const index = indexFromPoint(event.clientX, event.clientY);
-        const hitIndex = index >= 0 ? index : lastHitIndexRef.current;
-        if (dragStart !== null && !dragMoved && hitIndex === dragStart) onToggle(keys[dragStart]);
-        setDragStart(null);
-        setDragMoved(false);
-        lastHitIndexRef.current = null;
-        setDragKeys(new Set());
-        try {
-          rootRef.current?.releasePointerCapture(event.pointerId);
-        } catch {
-          // Pointer capture may already be released by the browser.
+        const gesture = drag.current;
+        if (!gesture || gesture.id !== event.pointerId) return;
+        updateDrag(event.clientX, event.clientY);
+        if (gesture.moved) {
+          onRangeSelect([...new Set([...selected, ...rangeKeys(gesture.start, gesture.end)])]);
+        } else {
+          onToggle(keys[gesture.start]);
         }
+        drag.current = null;
+        setPreview(null);
       }}
       onPointerCancel={(event) => {
-        if (!event.isPrimary) return;
-        if (dragStart !== null) onRangeSelect([...selectionAtStart.current]);
-        setDragStart(null);
-        setDragMoved(false);
-        lastHitIndexRef.current = null;
-        setDragKeys(new Set());
+        if (drag.current?.id !== event.pointerId) return;
+        drag.current = null;
+        setPreview(null);
       }}
     >
       {layout.map((item) => {
         const pending = item.index >= visibleCount;
         const isOptionDisabled = disabled || pending;
-        const isSelected = selected.has(item.key) || dragKeys.has(item.key);
+        const isSelected = selected.has(item.key) || !!preview?.has(item.key);
         const tabIndex = isOptionDisabled ? -1 : item.index === resolvedActiveIndex ? 0 : -1;
         return (
           <div
@@ -314,20 +315,11 @@ export function Hand({
             role="none"
             className={`hand__slot ${pending ? 'is-pending' : ''} ${isSelected ? 'is-selected' : ''}`}
             data-card-index={item.index}
-            data-group-index={item.groupIndex}
             data-row={item.row}
             style={
               {
-                '--i': item.index,
-                '--group': item.groupIndex,
-                '--group-offset': item.groupOffset,
-                '--group-position': item.groupPosition,
-                '--group-size': item.groupSize,
                 '--row': item.row,
-                '--row-index': item.rowIndex,
-                '--row-count': item.rowCount,
                 '--single-x': `${item.singleX}px`,
-                '--compact-x': `${item.compactX}px`,
                 '--row-x': `${item.rowX}px`,
                 zIndex: item.index + (item.row === 1 ? 40 : 0)
               } as CSSProperties
@@ -354,17 +346,18 @@ export function Hand({
                 if (isOptionDisabled || event.altKey || event.ctrlKey || event.metaKey) return;
                 if (event.key === 'Enter') {
                   event.preventDefault();
-                  onToggle(item.key);
+                  if (!event.repeat) onToggle(item.key);
                 } else if (event.key === ' ') {
-                  // Prevent page scrolling on Spacebar keydown; activation occurs on keyup.
                   event.preventDefault();
+                  if (!event.repeat) spaceKey.current = item.key;
                 }
               }}
               onKeyUp={(event) => {
                 if (isOptionDisabled || event.altKey || event.ctrlKey || event.metaKey) return;
                 if (event.key === ' ') {
                   event.preventDefault();
-                  onToggle(item.key);
+                  if (spaceKey.current === item.key) onToggle(item.key);
+                  spaceKey.current = null;
                 }
               }}
             />
@@ -476,128 +469,59 @@ export function pickSpatialCandidate<T>(
   return valid[0].element;
 }
 
-/** Computes responsive single-row, compact, and two-row layout coordinates for a hand. */
+/** Computes landscape and portrait coordinates for a hand. */
 export function buildHandLayout(cards: CardInfo[], width = 280): HandCardLayout[] {
-  const groups = buildGroups(cards);
-  // Keep ranks together, choosing the boundary closest to half the actual cards.
-  let splitAt = 0;
-  let count = 0;
-  let best = Infinity;
-  groups.forEach((group, index) => {
-    count += group.cards.length;
-    const difference = Math.abs(cards.length - 2 * count);
-    if (difference < best) {
-      best = difference;
-      splitAt = index + 1;
+  const { portraitStep, landscapeStep } = handMetrics(width);
+  const count = cards.length;
+  let split = count;
+  if (count > 9) {
+    // Move the break by one card to keep a run together, but never split a rank if avoidable.
+    const counts = new Map<number, number>();
+    for (const { rank } of cards) counts.set(rank, (counts.get(rank) ?? 0) + 1);
+    split = Math.floor(count / 2);
+    let best = Infinity;
+    for (let i = Math.max(1, count - 10); i <= Math.min(10, count - 1); i++) {
+      const high = cards[i - 1].rank;
+      const low = cards[i].rank;
+      if (high === low) continue;
+      const inRun = high < 15 && high === low + 1 && counts.get(high) === counts.get(low) && counts.get(high) !== 4;
+      const score = Math.abs(count - 2 * i) + (inRun ? 3 : 0);
+      if (score < best) {
+        split = i;
+        best = score;
+      }
     }
-  });
-  // Preserve rank groups unless that leaves a row more than two cards denser.
-  const splitIndex =
-    best <= 2
-      ? groups.slice(0, splitAt).reduce((sum, group) => sum + group.cards.length, 0)
-      : Math.ceil(cards.length / 2);
-  const rowGroups = [
-    buildGroups(cards.slice(0, splitIndex)),
-    buildGroups(cards.slice(splitIndex)).map((group) => ({ ...group, startIndex: group.startIndex + splitIndex }))
-  ];
-  const singlePositions = buildFittedPositions(groups, width, 72, 32, 8);
-  const compactPositions = buildFittedPositions(groups, width, 58, 25, 5);
-  const rowPositions = new Map<number, number>();
-
-  rowGroups.forEach((row) => {
-    for (const [index, x] of buildFittedPositions(row, width, 58, 30, 7)) {
-      rowPositions.set(index, x);
-    }
-  });
-
-  const items: HandCardLayout[] = [];
-
-  rowGroups.forEach((row, rowIndex) => {
-    const rowCards = row.flatMap((group) => group.cards);
-    let cursor = 0;
-    row.forEach((group, groupPosition) => {
-      const groupIndex = groups.findIndex(
-        (original) =>
-          group.startIndex >= original.startIndex &&
-          group.startIndex < original.startIndex + original.cards.length
-      );
-      group.cards.forEach((card, groupOffset) => {
-        const index = group.startIndex + groupOffset;
-        items.push({
-          card,
-          key: cardKey(card),
-          index,
-          groupIndex,
-          groupSize: group.cards.length,
-          groupOffset,
-          groupPosition,
-          row: rowIndex,
-          rowIndex: cursor,
-          rowCount: rowCards.length,
-          singleX: singlePositions.get(index) ?? 0,
-          compactX: compactPositions.get(index) ?? 0,
-          rowX: rowPositions.get(index) ?? 0
-        });
-        cursor += 1;
-      });
-    });
-  });
-
-  return items.sort((a, b) => a.index - b.index);
-}
-
-function buildGroups(cards: CardInfo[]): HandGroup[] {
-  const groups: HandGroup[] = [];
-  cards.forEach((card, index) => {
-    const current = groups[groups.length - 1];
-    if (!current || current.cards[0].rank !== card.rank) {
-      groups.push({ cards: [card], startIndex: index });
-    } else {
-      current.cards.push(card);
-    }
-  });
-  return groups;
-}
-
-// Fit every layout variant to the measured container, including single-row landscape hands.
-function buildFittedPositions(
-  groups: HandGroup[],
-  width: number,
-  cardWidth: number,
-  maxStep: number,
-  groupGap: number
-): Map<number, number> {
-  const count = groups.reduce((sum, group) => sum + group.cards.length, 0);
-  const available = Math.max(0, width - cardWidth - 8);
-  const gap = Math.min(groupGap, Math.max(0, available - (count - 1) * 24) / Math.max(1, groups.length - 1));
-  const step = Math.min(
-    maxStep,
-    Math.max(0, (available - Math.max(0, groups.length - 1) * gap) / Math.max(1, count - 1))
-  );
-  return buildCenteredPositions(groups, step, gap);
-}
-
-function buildCenteredPositions(
-  groups: HandGroup[],
-  cardStep: number,
-  groupGap: number
-): Map<number, number> {
-  const positions = new Map<number, number>();
-  let cursor = 0;
-
-  groups.forEach((group, groupIndex) => {
-    group.cards.forEach((_, groupOffset) => {
-      positions.set(group.startIndex + groupOffset, cursor);
-      cursor += cardStep;
-    });
-    if (groupIndex < groups.length - 1) cursor += groupGap;
-  });
-
-  const values = [...positions.values()];
-  if (!values.length) return positions;
-  const center = (Math.min(...values) + Math.max(...values)) / 2;
-  for (const [index, x] of positions) {
-    positions.set(index, Math.round(x - center));
   }
-  return positions;
+
+  let groupIndex = -1;
+  return cards.map((card, index) => {
+    // A forced split still shares one group for double-click selection.
+    if (index === 0 || cards[index - 1].rank !== card.rank) groupIndex++;
+    const row = index < split ? 0 : 1;
+    const rowIndex = row === 0 ? index : index - split;
+    const rowCount = row === 0 ? split : count - split;
+    const singleX = (index - (count - 1) / 2) * landscapeStep;
+    return {
+      card,
+      key: cardKey(card),
+      index,
+      groupIndex,
+      row,
+      singleX,
+      rowX: (rowIndex - (rowCount - 1) / 2) * portraitStep
+    };
+  });
+}
+
+function handMetrics(width: number) {
+  // Restore the two 6px table gutters. Pitch is independent of the remaining card count.
+  const table = width + 12;
+  const portraitWidth = Math.min(80, table * .166);
+  const landscapeWidth = table * .081;
+  return {
+    portraitWidth,
+    landscapeWidth,
+    portraitStep: Math.min(36, Math.max(table * .067, 27), table * .088, (width - portraitWidth) / 9),
+    landscapeStep: Math.min(Math.max(table * .0395, 24), table * .046, (width - landscapeWidth) / 19)
+  };
 }

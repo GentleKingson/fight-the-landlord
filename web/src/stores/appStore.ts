@@ -216,12 +216,20 @@ export const useAppStore = create<AppState>((set, get) => ({
         }
         if (payload.game_state) {
           const restoredTier = payload.casual ? 'casual' : payload.practice_tier;
+          const game = payload.game_state;
+          const sameOwnTurn =
+            samePlayer && !!state.playerId &&
+            !!state.roomCode && state.roomCode === payload.room_code &&
+            !!state.roundId && state.roundId === game.deal_id &&
+            state.phase === 'playing' && game.phase === 'playing' &&
+            state.currentTurn === state.playerId && game.current_turn === state.playerId &&
+            !!state.turnToken && state.turnToken === game.turn_token;
           set({
             ownerId: '',
             playerId: payload.player_id,
             playerName: payload.player_name,
             roomCode: payload.room_code ?? '',
-            ...restoreSnapshot(payload.game_state),
+            ...restoreSnapshot(game, sameOwnTurn ? state.selectedCards : undefined),
             ...(restoredTier
               ? { matchMode: 'practice' as const, practiceTier: restoredTier }
               : state.defaultTier ? { matchMode: 'online' as const } : {})
@@ -373,7 +381,8 @@ export const useAppStore = create<AppState>((set, get) => ({
                 tableMessage: ''
               }
             : {}),
-          roundId: payload.deal_id ?? state.roundId,
+          // The landlord's hand refresh omits deal_id, which protobuf decodes as ''.
+          roundId: payload.deal_id || state.roundId,
           baseScore: payload.base_score ?? 0,
           multiplier: payload.multiplier ?? 0,
           hand,
@@ -645,7 +654,7 @@ function bidLabel(bid: boolean, isGrab: boolean): string {
   return bid ? (isGrab ? '抢地主' : '叫地主') : isGrab ? '不抢' : '不叫';
 }
 
-function restoreSnapshot(dto: GameStateDto): Partial<AppState> {
+function restoreSnapshot(dto: GameStateDto, selection?: ReadonlySet<string>): Partial<AppState> {
   const isPlaying = dto.phase === 'playing' || dto.phase === 'ended';
   const hasLandlord = (dto.players ?? []).some((player) => player.is_landlord);
   const hand = sortCards(dto.hand ?? []);
@@ -694,7 +703,7 @@ function restoreSnapshot(dto: GameStateDto): Partial<AppState> {
     isGrabTurn: dto.phase === 'bidding' && bids.some((entry) => entry.bid),
     ...turnTiming({ ...dto, timeout: 0, turn_deadline: dto.turn_paused ? 0 : dto.turn_deadline }),
     deal: dto.phase === 'dealing' ? restoreDeal(dto) : null,
-    selectedCards: new Set(),
+    selectedCards: new Set(hand.map(cardKey).filter((key) => selection?.has(key))),
     phase:
       dto.phase === 'dealing'
         ? 'dealing'

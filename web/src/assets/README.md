@@ -12,19 +12,20 @@ magick web/src/assets/landlord-logo.png -filter Lanczos -resize 176x176 -strip -
 
 The runtime asset is 26,300 bytes versus 1,073,837 bytes for the source (97.6% smaller). The browser regression test enforces a 32 KiB payload budget and checks its decoded dimensions and responsive layout.
 
-## Neo-Chinese scene backgrounds
+## 晴空小镇 scene backgrounds
 
-The outer `.app-shell` switches `data-scene` automatically across all web screens so every stage of a match has a dedicated Neo-Chinese atmosphere while preserving the opaque playing cards, clean green `.table-arena` felt, and zero-scroll responsive layouts:
+The outer `.app-shell` switches `data-scene` with the game phase:
 
-- **`lobby` (`scene-lobby-*`) — 暖灯茶馆大厅**: carved rosewood lattice screens, warm silk palace lanterns with crimson tassels, and misty bamboo beyond the windows. Used across lobby home, leaderboard, personal stats, rules, matchmaking, and room waiting (`connecting | lobby | matching | waiting`), with fallback `#162921`.
-- **`table` (`scene-table-*`) — 竹庭夜景牌桌**: moonlit emerald bamboo stalks, carved ebony pavilion eaves with antique gold fretwork, and soft warm lantern bokeh framing the card table during dealing, bidding, and active play (`dealing | bidding | playing`), with fallback `#082820`.
-- **`settlement` (`scene-settlement-*`) — 祥云金辉结算**: sculpted golden ruyi clouds, crimson-and-gold festival palace lanterns, and imperial emerald brocade used for end-of-round hand reveal, unlimited board review, and victory/defeat score settlement (`game_over`), with fallback `#17261f`.
+- `lobby`: sunny bay for the lobby, leaderboard, stats, rules and matchmaking.
+- `waiting`: striped terrace awning while waiting for other players.
+- `table`: muted blue water and a sailboat throughout dealing, bidding and play.
+- `settlement`: sunset terrace for hand reveal, review and results.
 
 Each scene provides three metadata-free lossy VP8 WebP runtime variants:
 
-- `scene-*-960.webp`: 960 × 540 (~29–37 KiB, 40 KiB budget), for landscape viewports up to 960 CSS pixels wide.
-- `scene-*-1600.webp`: 1600 × 900 (~55–68 KiB, 72 KiB budget), for wider desktop/landscape viewports.
-- `scene-*-portrait-900.webp`: 900 × 1600 (~39–56 KiB, 60 KiB budget), for portrait viewports (`orientation: portrait`).
+- `scene-*-960.webp`: 960 × 540 (40 KiB budget), for landscape viewports up to 960 CSS pixels wide.
+- `scene-*-1600.webp`: 1600 × 900 (72 KiB budget), for wider desktop/landscape viewports.
+- `scene-*-portrait-900.webp`: 900 × 1600 (60 KiB budget), for portrait viewports (`orientation: portrait`).
 
 `.app-shell::before` adds an isolated, non-interactive (`pointer-events: none; z-index: -1`) edge-contrast veil behind content so headers, navigation bars, and panels remain legible across aspect ratios without layout boxes or input interception. Each viewport requests only the single variant matching the active scene and orientation; Vite emits hashed `/assets/` URLs compatible with the Go static server.
 
@@ -36,7 +37,7 @@ convert "$LANDSCAPE_SRC" -filter Lanczos -resize 1600x900^ -gravity center -exte
 convert "$PORTRAIT_SRC" -filter Lanczos -resize 900x1600^ -gravity center -extent 900x1600 -strip -quality 80 -define webp:method=6 web/src/assets/scene-NAME-portrait-900.webp
 ```
 
-`tests/backgroundAssets.test.ts` checks VP8 headers, decoded dimensions, payload budgets, and scene selection. Browser and device-specific presentation remains part of manual acceptance.
+Check decoded dimensions, payload budgets and scene selection when replacing artwork. Browser and device-specific presentation remains part of manual acceptance.
 
 ## Bot portraits
 

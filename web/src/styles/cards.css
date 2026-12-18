@@ -157,7 +157,7 @@
   transform: rotate(180deg);
 }
 
-.card__joker-star {
+.card__joker-art {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -165,6 +165,23 @@
   font-size: min(calc(var(--w) * .36), calc(var(--h) * .28));
   line-height: 1;
 }
+
+.live-table :is(.bottom-cards, .played-cards) .card__joker-art {
+  width: 70%;
+  height: 70%;
+  font-size: 0;
+  background: url('../assets/joker.svg') center / contain no-repeat;
+}
+
+.live-table .card--black .card__joker-art { filter: grayscale(1); }
+.live-table .played-cards .card__joker-word {
+  text-orientation: upright;
+  font: 900 calc(var(--w) * .12)/1 Arial, sans-serif;
+  letter-spacing: -.12em;
+}
+
+.live-table :is(.hand, .played-cards, .bottom-cards) .card--red { color: #da1129; }
+.live-table :is(.hand, .played-cards, .bottom-cards) .card--black { color: #141823; }
 
 /* ---------- Card Back & Placeholders ---------- */
 .card-back-stack {

@@ -1,5 +1,7 @@
 import { UtilityDrawerPanel } from './UtilityDrawer';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import farmer from '../../assets/farmer.svg';
+import lord from '../../assets/lord.svg';
 import { SoundToggle } from '../../audio/SoundToggle';
 import { MsgType, type CardInfo, type PlayerInfo } from '../../protocol/types';
 import type { Phase, UtilityDrawer } from '../../stores/types';
@@ -50,7 +52,7 @@ interface SeatPanelProps {
   avatarSrc?: string;
   side: 'left' | 'right';
   active: boolean;
-  showTurn: boolean;
+  played: boolean;
   action?: SeatAction;
 }
 
@@ -79,29 +81,10 @@ interface ArrangedSeats {
   right?: PlayerInfo;
 }
 
-const landscape = window.matchMedia?.('(orientation: landscape)');
-
-function subscribeOrientation(update: () => void): () => void {
-  landscape?.addEventListener('change', update);
-  return () => {
-    landscape?.removeEventListener('change', update);
-  };
-}
-
-function isLandscape(): boolean {
-  return landscape?.matches ?? false;
-}
-
 function selectTargetPlayerId(state: AppState): string {
   return state.phase === 'playing' && !state.mustPlay && state.lastPlayed.length > 0
     ? state.lastPlayedBy
     : '';
-}
-
-function hasSeatPlay(player: PlayerInfo | undefined, seatActions: Record<string, SeatAction>): boolean {
-  if (!player) return false;
-  const action = seatActions[player.id];
-  return Boolean(action?.type === 'play' && action.cards?.length);
 }
 
 function seatActionLabel(action?: SeatAction): string {
@@ -114,6 +97,7 @@ export function GameTable({ socket }: GameTableProps) {
   const players = useAppStore((state) => state.players);
   const phase = useAppStore((state) => state.phase);
   const currentTurn = useAppStore((state) => state.currentTurn);
+  const turnToken = useAppStore((state) => state.turnToken);
   const hand = useAppStore((state) => state.hand);
   const deal = useAppStore((state) => state.deal);
   const presentation = useDealPresentation(phase === 'dealing' ? deal : null, hand.length);
@@ -134,64 +118,25 @@ export function GameTable({ socket }: GameTableProps) {
   const toggleCard = useAppStore((state) => state.toggleCard);
   const setSelection = useAppStore((state) => state.setSelection);
   const isMyTurn = (phase === 'bidding' || phase === 'playing') && currentTurn === playerId;
-  const landscapeView = useSyncExternalStore(subscribeOrientation, isLandscape);
-  const useTurnColumn = landscapeView && (phase === 'dealing' || phase === 'bidding' || phase === 'playing');
   const seats = useMemo(() => arrangeSeats(players, playerId), [players, playerId]);
   const botAvatars = useMemo(() => assignBotAvatars(players), [players]);
-  const showSeatPlays = phase === 'playing' || phase === 'game_over';
-  const leftHasPlay = showSeatPlays && hasSeatPlay(seats.left, seatActions);
-  const rightHasPlay = showSeatPlays && hasSeatPlay(seats.right, seatActions);
-  const meHasPlay = showSeatPlays && hasSeatPlay(seats.me, seatActions);
-  const hasOpponentAction = Boolean(
-    (seats.left && seatActionLabel(seatActions[seats.left.id])) ||
-    (seats.right && seatActionLabel(seatActions[seats.right.id]))
-  );
-  const focusPlayerId = useMemo(() => {
-    if (!showSeatPlays) return '';
-    if (
-      targetPlayerId &&
-      seatActions[targetPlayerId]?.type === 'play' &&
-      seatActions[targetPlayerId]?.cards?.length
-    ) {
-      return targetPlayerId;
-    }
-    if (
-      lastPlayedBy &&
-      seatActions[lastPlayedBy]?.type === 'play' &&
-      seatActions[lastPlayedBy]?.cards?.length
-    ) {
-      return lastPlayedBy;
-    }
-    for (const candidate of [seats.left, seats.right, seats.me]) {
-      if (candidate && hasSeatPlay(candidate, seatActions)) {
-        return candidate.id;
-      }
-    }
-    return '';
-  }, [showSeatPlays, targetPlayerId, lastPlayedBy, seatActions, seats.left, seats.right, seats.me]);
-
-  const feltTableClassName = [
-    'felt-table',
-    showSeatPlays ? 'felt-table--seats' : '',
-    leftHasPlay && !rightHasPlay ? 'felt-table--only-left' : '',
-    rightHasPlay && !leftHasPlay ? 'felt-table--only-right' : '',
-    meHasPlay ? 'felt-table--has-me' : '',
-    focusPlayerId ? 'felt-table--has-focus' : ''
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const mustPlay = useAppStore((state) => state.mustPlay);
+  const isGrabTurn = useAppStore((state) => state.isGrabTurn);
+  const focusPlayerId = phase === 'game_over' ? lastPlayedBy : targetPlayerId;
+  const isBidding = phase === 'bidding' || phase === 'dealing';
 
   return (
-    <main className="table-screen">
+    <main className="table-screen live-table">
       <header className="table-topbar" aria-label="牌桌状态">
         <div className="table-brand">
           <span className="table-brand__logo">{tier === 'casual' ? '休闲模式' : tier ? `练习局 ${tier}` : players.some((p) => p.is_bot) ? '练习局' : '斗地主'}</span>
-          {roomCode && <span>房间号 {roomCode}</span>}
+          {roomCode && <span aria-label={`房间号 ${roomCode}`}><span className="room-prefix">房间号 </span>{roomCode}</span>}
         </div>
         <div className="table-score-strip">
           <span>底分 {baseScore || '—'}</span>
           <strong>倍数 {multiplier ? `x${multiplier}` : '—'}</strong>
         </div>
+        <BottomCards cards={bottomCards} revealed={bottomCardsRevealed} />
         <div className={`table-network ${connected ? '' : 'is-offline'}`} role="status">
           <span className="network-dot" />
           <span>{!connected ? '连接中断' : latency ? `${latency}ms` : '已连接'}</span>
@@ -211,31 +156,28 @@ export function GameTable({ socket }: GameTableProps) {
         </div>
       </header>
 
-      <section
-        className={`table-arena${hasOpponentAction ? ' table-arena--has-opp-action' : ''}`}
-        aria-label="斗地主牌桌"
-      >
+      <section className="live-arena" aria-label="斗地主牌桌">
         <div className="opponent-row">
           <SeatPanel
             player={seats.left}
             avatarSrc={seats.left ? botAvatars.get(seats.left.id) : undefined}
             side="left"
-            showTurn={useTurnColumn && phase !== 'dealing'}
+            played={focusPlayerId === seats.left?.id}
             active={currentTurn === seats.left?.id}
             action={seats.left ? seatActions[seats.left.id] : undefined}
           />
-          <BottomCards cards={bottomCards} revealed={bottomCardsRevealed} />
+          <TurnBanner />
           <SeatPanel
             player={seats.right}
             avatarSrc={seats.right ? botAvatars.get(seats.right.id) : undefined}
             side="right"
-            showTurn={useTurnColumn && phase !== 'dealing'}
+            played={focusPlayerId === seats.right?.id}
             active={currentTurn === seats.right?.id}
             action={seats.right ? seatActions[seats.right.id] : undefined}
           />
         </div>
 
-        <div className={feltTableClassName}>
+        <div className="felt-table">
           {phase === 'dealing' ? (
             <div className="deal-origin">
               <span className="deal-animation__label">
@@ -243,9 +185,10 @@ export function GameTable({ socket }: GameTableProps) {
               </span>
             </div>
           ) : phase === 'bidding' ? (
-            <div className="table-center-hint">等待叫抢地主</div>
+            <div className="table-center-hint">{isMyTurn ? '轮到你' : '等待其他玩家'}{isGrabTurn ? '抢' : '叫'}地主</div>
           ) : (
             <>
+              {mustPlay && <div className="table-center-hint">{isMyTurn ? '请首出' : '等待首出'}</div>}
               <SeatPlayedCards
                 player={seats.left}
                 action={seats.left ? seatActions[seats.left.id] : undefined}
@@ -267,28 +210,19 @@ export function GameTable({ socket }: GameTableProps) {
             </>
           )}
         </div>
-        <div className={useTurnColumn ? 'table-controls table-controls--with-turn' : 'table-controls'}>
-          {(!useTurnColumn || phase === 'dealing' || isMyTurn) && <TurnBanner />}
-          <ActionBar socket={socket} isMyTurn={isMyTurn} phase={phase} />
-        </div>
       </section>
 
+      <div className={`hand-heading${isMyTurn ? ' is-active' : ''}${focusPlayerId === playerId ? ' has-played' : ''}`}>
+        <PlayerAvatar name={seats.me?.name || '我'} src={!isBidding && seats.me?.is_landlord ? lord : farmer} />
+        <strong>{seats.me?.name || '我'} · {isBidding ? '待定' : seats.me?.is_landlord ? '地主' : '农民'}</strong>
+        <span className={phase === 'playing' && hand.length <= 2 ? 'cards-warning' : undefined}>
+          {phase === 'playing' && hand.length <= 2 ? '⚠ ' : ''}手牌 {presentation.visibleCount} 张
+        </span>
+      </div>
       <section className="hand-zone">
-        <div className="hand-heading">
-          <strong>
-            {seats.me?.name || '我'} ·{' '}
-            {phase === 'dealing' || phase === 'bidding'
-              ? '等待定地主'
-              : seats.me?.is_landlord
-                ? '地主'
-                : '农民'}
-          </strong>
-          <span className={phase === 'playing' && hand.length <= 2 ? 'cards-warning' : undefined}>
-            {phase === 'playing' && hand.length <= 2 ? '⚠ ' : ''}手牌 {presentation.visibleCount} 张
-          </span>
-        </div>
         <Hand
           cards={hand}
+          turnToken={turnToken}
           visibleCount={presentation.visibleCount}
           selected={selectedCards}
           disabled={phase !== 'playing'}
@@ -297,6 +231,7 @@ export function GameTable({ socket }: GameTableProps) {
         />
       </section>
 
+      <ActionBar socket={socket} isMyTurn={isMyTurn} phase={phase} />
       {phase === 'dealing' && <DealAnimation deal={deal} count={hand.length} {...presentation} />}
       <UtilityDrawerPanel
         key={roomCode}
@@ -374,14 +309,13 @@ function ToolButton({ drawer, label, icon }: ToolButtonProps) {
   );
 }
 
-function SeatPanel({ player, avatarSrc, side, active, action, showTurn }: SeatPanelProps) {
+function SeatPanel({ player, avatarSrc, side, active, action, played }: SeatPanelProps) {
   if (!player) {
     return <aside className={`seat-panel seat-panel--${side}`} aria-hidden="true" />;
   }
   return (
-    <aside className={`seat-panel seat-panel--${side} ${active ? 'is-active' : ''}`}>
+    <aside className={`seat-panel seat-panel--${side} ${played ? 'has-played' : ''}`}>
       <PlayerBadge player={player} avatarSrc={avatarSrc} active={active} action={action} />
-      {showTurn && active && <TurnBanner />}
     </aside>
   );
 }
@@ -393,7 +327,7 @@ function PlayerBadge({ player, avatarSrc, active, action }: PlayerBadgeProps) {
   const actionLabel = seatActionLabel(action);
   return (
     <div className={`player-badge ${active ? 'is-active' : ''} ${player.is_landlord ? 'is-landlord' : ''}`}>
-      <PlayerAvatar name={player.name} src={avatarSrc} />
+      <PlayerAvatar name={player.name} src={avatarSrc ?? (!pendingRole && player.is_landlord ? lord : farmer)} />
       <div className="player-info">
         <div className="player-identity">
           <strong title={player.name}>{player.name}</strong>
@@ -592,15 +526,6 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
         {isMyTurn ? (
           <>
             <button
-              className="primary-action"
-              disabled={blocked}
-              onClick={() => {
-                socket.send(MsgType.Bid, { bid: true, bid_token: useAppStore.getState().bidToken });
-              }}
-            >
-              {isGrabTurn ? '抢地主' : '叫地主'}
-            </button>
-            <button
               className="secondary-action secondary-action--muted"
               disabled={blocked}
               onClick={() => {
@@ -608,6 +533,15 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
               }}
             >
               {isGrabTurn ? '不抢' : '不叫'}
+            </button>
+            <button
+              className="primary-action"
+              disabled={blocked}
+              onClick={() => {
+                socket.send(MsgType.Bid, { bid: true, bid_token: useAppStore.getState().bidToken });
+              }}
+            >
+              {isGrabTurn ? '抢地主' : '叫地主'}
             </button>
           </>
         ) : (
@@ -627,15 +561,15 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
       >
         不出
       </button>
-      <button className="secondary-action secondary-action--green" disabled={!isMyTurn} onClick={hint}>
-        提示
-      </button>
       <button
         className="secondary-action secondary-action--muted"
         disabled={!selectedCards.size}
         onClick={clearSelection}
       >
         重选
+      </button>
+      <button className="secondary-action secondary-action--green" disabled={!isMyTurn} onClick={hint}>
+        提示
       </button>
       <button
         className="primary-action"

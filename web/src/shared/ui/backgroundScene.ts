@@ -2,13 +2,14 @@ import type { PlayerScore } from '../../protocol/types';
 import type { Phase } from '../../stores/types';
 
 /** Visual backdrop scene identifier for the app shell. */
-export type BackgroundScene = 'lobby' | 'table' | 'settlement';
+export type BackgroundScene = 'lobby' | 'waiting' | 'table' | 'settlement';
 
 /** Outcome mood for settlement styling. */
 export type SettlementOutcome = 'victory' | 'defeat' | 'neutral';
 
 /** Maps the current application phase to its corresponding background scene. */
 export function resolveBackgroundScene(phase: Phase): BackgroundScene {
+  if (phase === 'waiting') return 'waiting';
   if (phase === 'game_over') return 'settlement';
   if (phase === 'dealing' || phase === 'bidding' || phase === 'playing') return 'table';
   return 'lobby';
