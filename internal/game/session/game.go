@@ -56,6 +56,7 @@ type GameSession struct {
 	stopped         bool
 	timerMode       string
 	offlineDeadline time.Time
+	offlineUsed     time.Duration
 	allOfflineAt    time.Time
 	endedAt         time.Time
 	playToken       string

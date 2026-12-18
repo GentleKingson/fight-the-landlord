@@ -127,7 +127,7 @@ func (h *Handler) initHandlers() {
 		// 游戏操作
 		protocol.MsgBid:       h.handleBid,
 		protocol.MsgPlayCards: h.handlePlayCards,
-		protocol.MsgPass:      func(c types.ClientInterface, msg *protocol.Message) { h.handlePass(c, msg) },
+		protocol.MsgPass:      h.handlePlayCards,
 
 		// 信息查询
 		protocol.MsgGetStats:             func(c types.ClientInterface, _ *protocol.Message) { h.handleGetStats(c) },

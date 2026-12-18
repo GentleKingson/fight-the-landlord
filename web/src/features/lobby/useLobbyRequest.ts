@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MsgType, type MessageType } from '../../protocol/types';
-import { useAppStore } from '../../stores/appStore';
+import { isReady, useAppStore } from '../../stores/appStore';
 import type { LeaderboardPeriod } from '../../stores/types';
 import type { GameSocket } from '../../transport/wsClient';
 
@@ -28,7 +28,7 @@ export function useLobbyRequest(
   period?: LeaderboardPeriod
 ): LobbyRequestResult {
   const isDemo = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
-  const connected = useAppStore((state) => state.connected);
+  const connected = useAppStore(isReady);
   const [status, setStatus] = useState(immediate && !isDemo ? '正在加载…' : '');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

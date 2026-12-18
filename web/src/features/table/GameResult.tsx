@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { springFeedback } from '../../shared/resultPresentation';
 import { resolveSettlementOutcome } from '../../shared/ui/backgroundScene';
-import { sendMatch, useAppStore } from '../../stores/appStore';
+import { isReady, sendMatch, useAppStore } from '../../stores/appStore';
 import type { GameSocket } from '../../transport/wsClient';
 
 /** Props for the round settlement view. */
@@ -11,6 +11,7 @@ export interface GameResultProps {
 
 /** Displays round settlement scores, outcome summary, and rematch/review actions. */
 export function GameResult({ socket }: GameResultProps) {
+  const ready = useAppStore(isReady);
   const matchMode = useAppStore((state) => state.matchMode);
   const casual = useAppStore((state) => state.matchMode === 'practice' && state.practiceTier === 'casual');
   const snapshot = useAppStore((state) => state.endSnapshot);
@@ -74,7 +75,7 @@ export function GameResult({ socket }: GameResultProps) {
             ))}
         </div>
         <div className="result-actions">
-          <button className="primary-action" onClick={playAgain}>
+          <button className="primary-action" disabled={!ready} onClick={playAgain}>
             {matchMode === 'practice' ? '再练一局' : '重新匹配'}
           </button>
           <div className="room-actions">

@@ -14,11 +14,11 @@ import (
 )
 
 const (
-	closeReplaced  = 4001                // Private WebSocket close code: identity claimed by another connection.
-	writeWait      = 10 * time.Second    // 写入超时
-	pongWait       = 60 * time.Second    // 读取超时（pong 等待时间）
-	pingPeriod     = (pongWait * 9) / 10 // ping 发送间隔（必须小于 pongWait）
-	maxMessageSize = 4096                // 消息最大大小
+	closeReplaced  = 4001             // Private WebSocket close code: identity claimed by another connection.
+	writeWait      = 5 * time.Second  // 写入超时
+	pingPeriod     = 10 * time.Second // ping 发送间隔
+	pongWait       = 3 * pingPeriod   // 允许连续两次心跳未响应
+	maxMessageSize = 4096             // 消息最大大小
 )
 
 // 昵称词库

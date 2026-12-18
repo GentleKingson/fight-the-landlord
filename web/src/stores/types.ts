@@ -17,6 +17,8 @@ interface ConnectionSlice {
   submission: 'idle' | 'pending' | 'unknown' | 'confirmed' | 'rejected';
   submissionMessage: string;
   connected: boolean;
+  syncing: boolean;
+  probing: boolean;
   sessionReplaced: boolean;
   playerId: string;
   playerName: string;
@@ -71,6 +73,7 @@ export interface TableSlice {
   baseScore: number;
   multiplier: number;
   isGrabTurn: boolean;
+  turnPaused: boolean;
   timeout: number;
   timerStart: number;
   serverDeadline: number;

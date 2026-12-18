@@ -28,7 +28,7 @@ func (gs *GameSession) ReconnectClient(manager *room.RoomManager, client types.C
 	if err := manager.ReconnectPlayer(client, client); err != nil {
 		return err
 	}
-	gs.playerOnlineLocked(client.GetID())
+	gs.playerOnlineLocked(client.GetID(), time.Now())
 	if gs.pending != nil {
 		return ErrPersistenceUnavailable
 	}
@@ -163,17 +163,34 @@ func (gs *GameSession) snapshotPhaseAndTurnLocked() (phase, currentTurn string) 
 func (gs *GameSession) snapshotTurnTiming() (deadline int64, paused bool) {
 	gs.timerMu.Lock()
 	defer gs.timerMu.Unlock()
-	if gs.turnTimer != nil {
+	// Commit effects run before the physical timers are armed.
+	if gs.timerMode == "turn" {
 		deadline = gs.timerStartTime.Add(gs.remainingTime).UnixMilli()
 	}
-	return deadline, gs.offlineWaitTimer != nil
+	return deadline, gs.timerMode == "offline"
+}
+
+func (gs *GameSession) syncObserverTimers(actorID string) {
+	turn := gs.turnID
+	gs.effect(func() {
+		if turn != gs.turnID {
+			return // A queued presence change superseded this timer before commit.
+		}
+		for _, client := range gs.room.GetClients() {
+			if client.GetID() != actorID && !client.IsBot() {
+				gs.resendTurnToLocked(client)
+			}
+		}
+	})
 }
 
 // ResendTurnTo 在重连后向指定玩家补发"当前回合"通知（叫地主/出牌），携带计时器的剩余时间。它只向单个客户端发送、不广播、不重启计时器，用于恢复重连玩家的操作提示（按钮、倒计时、叫/抢区分）。
 func (gs *GameSession) ResendTurnTo(client types.ClientInterface) {
 	gs.mu.RLock()
 	defer gs.mu.RUnlock()
-
+	if gs.pending != nil || gs.stopped {
+		return
+	}
 	gs.resendTurnToLocked(client)
 }
 
@@ -215,10 +232,10 @@ func (gs *GameSession) remainingTurnSeconds(fallback int) int {
 	gs.timerMu.Lock()
 	defer gs.timerMu.Unlock()
 
-	if gs.offlineWaitTimer != nil {
+	if gs.timerMode == "offline" {
 		return 0
 	}
-	if gs.turnTimer == nil || gs.timerStartTime.IsZero() {
+	if gs.timerMode != "turn" || gs.timerStartTime.IsZero() {
 		return fallback
 	}
 	remaining := time.Until(gs.timerStartTime.Add(gs.remainingTime))

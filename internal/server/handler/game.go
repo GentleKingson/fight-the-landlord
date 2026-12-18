@@ -3,19 +3,34 @@ package handler
 import (
 	"errors"
 
+	"github.com/palemoky/fight-the-landlord/internal/apperrors"
+	"github.com/palemoky/fight-the-landlord/internal/game/session"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/types"
-
-	"github.com/palemoky/fight-the-landlord/internal/apperrors"
 )
 
-// sendGameError 统一处理游戏错误并发送给客户端
-func sendGameError(client types.ClientInterface, err error) {
-	if gameErr, ok := errors.AsType[*apperrors.GameError](err); ok {
-		client.SendMessage(codec.NewErrorMessage(gameErr.Code))
-	} else {
-		client.SendMessage(codec.NewErrorMessageWithText(protocol.ErrCodeUnknown, err.Error()))
+func (h *Handler) turnSession(client types.ClientInterface, request protocol.MessageType) *session.GameSession {
+	if h.roomManager == nil {
+		rejectRoomAction(client, request, apperrors.ErrGameNotStart)
+		return nil
+	}
+	room := h.roomManager.GetRoom(client.GetRoom())
+	if room == nil {
+		rejectRoomAction(client, request, apperrors.ErrNotInRoom)
+		return nil
+	}
+	gameSession := h.GetGameSession(room.Code)
+	if gameSession == nil {
+		rejectRoomAction(client, request, apperrors.ErrGameNotStart)
+	}
+	return gameSession
+}
+
+func rejectTurn(client types.ClientInterface, request protocol.MessageType, gs *session.GameSession, err error) {
+	rejectRoomAction(client, request, err)
+	if errors.Is(err, apperrors.ErrNotYourTurn) {
+		gs.ResendTurnTo(client)
 	}
 }
 
@@ -23,91 +38,35 @@ func sendGameError(client types.ClientInterface, err error) {
 func (h *Handler) handleBid(client types.ClientInterface, msg *protocol.Message) {
 	payload, err := codec.ParsePayload[protocol.BidPayload](msg)
 	if err != nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeInvalidMsg))
+		client.SendMessage(codec.NewRequestError(msg.Type, protocol.ErrCodeInvalidMsg, protocol.ErrorMessages[protocol.ErrCodeInvalidMsg]))
 		return
 	}
-
-	if h.roomManager == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeGameNotStart))
+	gs := h.turnSession(client, msg.Type)
+	if gs == nil {
 		return
 	}
-
-	room := h.roomManager.GetRoom(client.GetRoom())
-	if room == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeNotInRoom))
-		return
-	}
-
-	gameSession := h.GetGameSession(room.Code)
-	if gameSession == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeGameNotStart))
-		return
-	}
-
-	if err := gameSession.HandleBidTurn(client.GetID(), payload.Bid, payload.BidToken); err != nil {
-		sendGameError(client, err)
+	if err := gs.HandleBidTurn(client.GetID(), payload.Bid, payload.BidToken); err != nil {
+		rejectTurn(client, msg.Type, gs, err)
 	}
 }
 
-// handlePlayCards 处理出牌
+// 出牌和不出共用回合令牌。
 func (h *Handler) handlePlayCards(client types.ClientInterface, msg *protocol.Message) {
 	payload, err := codec.ParsePayload[protocol.PlayCardsPayload](msg)
 	if err != nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeInvalidMsg))
+		client.SendMessage(codec.NewRequestError(msg.Type, protocol.ErrCodeInvalidMsg, protocol.ErrorMessages[protocol.ErrCodeInvalidMsg]))
 		return
 	}
-
-	if h.roomManager == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeGameNotStart))
-		return
-	}
-
-	room := h.roomManager.GetRoom(client.GetRoom())
-	if room == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeNotInRoom))
-		return
-	}
-
-	gameSession := h.GetGameSession(room.Code)
+	gameSession := h.turnSession(client, msg.Type)
 	if gameSession == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeGameNotStart))
 		return
 	}
-
-	if err := gameSession.HandlePlayCardsTurn(client.GetID(), payload.Cards, payload.TurnToken); err != nil {
-		sendGameError(client, err)
+	if msg.Type == protocol.MsgPass {
+		err = gameSession.HandlePassTurn(client.GetID(), payload.TurnToken)
+	} else {
+		err = gameSession.HandlePlayCardsTurn(client.GetID(), payload.Cards, payload.TurnToken)
 	}
-}
-
-// handlePass 处理不出
-func (h *Handler) handlePass(client types.ClientInterface, messages ...*protocol.Message) {
-	var payload protocol.PlayCardsPayload
-	if len(messages) > 0 {
-		parsed, err := codec.ParsePayload[protocol.PlayCardsPayload](messages[0])
-		if err != nil {
-			client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeInvalidMsg))
-			return
-		}
-		payload = *parsed
-	}
-	if h.roomManager == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeGameNotStart))
-		return
-	}
-
-	room := h.roomManager.GetRoom(client.GetRoom())
-	if room == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeNotInRoom))
-		return
-	}
-
-	gameSession := h.GetGameSession(room.Code)
-	if gameSession == nil {
-		client.SendMessage(codec.NewErrorMessage(protocol.ErrCodeGameNotStart))
-		return
-	}
-
-	if err := gameSession.HandlePassTurn(client.GetID(), payload.TurnToken); err != nil {
-		sendGameError(client, err)
+	if err != nil {
+		rejectTurn(client, msg.Type, gameSession, err)
 	}
 }

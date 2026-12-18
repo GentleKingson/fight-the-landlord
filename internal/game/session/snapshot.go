@@ -47,6 +47,7 @@ type Snapshot struct {
 	TimerStartTime                                                    time.Time
 	RemainingTime                                                     time.Duration
 	OfflineDeadline                                                   time.Time
+	OfflineUsed                                                       time.Duration `json:",omitempty"`
 }
 
 func (gs *GameSession) snapshotLocked() Snapshot {
@@ -69,7 +70,7 @@ func (gs *GameSession) snapshotLocked() Snapshot {
 		LastPlayedHand: gs.lastPlayedHand, DealID: gs.dealID, BidToken: gs.bidToken, PlayToken: gs.playToken,
 		DealStartAt: gs.dealStartAt, DealEndAt: gs.dealEndAt, TurnID: gs.turnID,
 		TimerMode: gs.timerMode, TimerStartTime: gs.timerStartTime, RemainingTime: gs.remainingTime,
-		OfflineDeadline: gs.offlineDeadline,
+		OfflineDeadline: gs.offlineDeadline, OfflineUsed: gs.offlineUsed,
 	}
 }
 
@@ -95,7 +96,7 @@ func (gs *GameSession) loadSnapshot(s Snapshot) {
 	gs.dealID, gs.bidToken, gs.playToken = s.DealID, s.BidToken, s.PlayToken
 	gs.dealStartAt, gs.dealEndAt, gs.turnID = s.DealStartAt, s.DealEndAt, s.TurnID
 	gs.timerMode, gs.timerStartTime, gs.remainingTime = s.TimerMode, s.TimerStartTime, s.RemainingTime
-	gs.offlineDeadline = s.OfflineDeadline
+	gs.offlineDeadline, gs.offlineUsed = s.OfflineDeadline, s.OfflineUsed
 }
 
 func DecodeSnapshot(record *storage.GameRecord) (Snapshot, error) {

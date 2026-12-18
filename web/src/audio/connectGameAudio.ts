@@ -1,9 +1,8 @@
 import { MsgType, type IncomingPayloadMap } from '../protocol/types';
 import { useAppStore } from '../stores/appStore';
+import { warningSeconds } from '../transport/clock';
 import type { GameSocket } from '../transport/wsClient';
 import { gameAudio, type GameAudio } from './gameAudio';
-
-const WARNING_SECONDS = 5;
 
 /**
  * Connects live socket messages and page lifecycle events to game sound effects.
@@ -98,7 +97,7 @@ export function connectGameAudio(socket: GameSocket, audio: GameAudio = gameAudi
             endTurn();
             return;
           }
-          if (!warned && remaining <= WARNING_SECONDS * 1000) {
+          if (!warned && remaining <= warningSeconds(current.latency) * 1000) {
             warned = true;
             audio.turn(true, deadline);
           }

@@ -14,6 +14,10 @@ import { observeClock, serverNow, turnTiming } from '../transport/clock';
 import { captureEndSnapshot, END_REVEAL_DURATION_MS } from './endGame';
 import type { GameSocket } from '../transport/wsClient';
 
+export function isReady(state: AppState) {
+  return state.connected && !state.syncing;
+}
+
 export function sendMatch(socket: GameSocket, mode: 'online' | 'practice') {
   if (mode === 'online') return socket.send(MsgType.QuickMatch);
   const { defaultTier, practiceTier } = useAppStore.getState();
@@ -66,6 +70,7 @@ const INITIAL_TABLE: TableSlice = {
   baseScore: 0,
   multiplier: 0,
   isGrabTurn: false,
+  turnPaused: false,
   timeout: 0,
   timerStart: 0,
   serverDeadline: 0,
@@ -80,6 +85,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   submission: 'idle',
   submissionMessage: '',
   connected: false,
+  syncing: false,
+  probing: false,
   sessionReplaced: false,
   playerId: '',
   playerName: '',
@@ -109,7 +116,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setConnected: (connected) => {
     set({
       connected,
-      ...(!connected ? { latency: 0, cancellingMatch: false, roomRequest: null } : {}),
+      ...(!connected ? { syncing: false, probing: false, latency: 0, cancellingMatch: false, roomRequest: null } : {}),
       ...(!connected && get().phase === 'matching' ? { phase: 'lobby' as const } : {})
     });
   },
@@ -253,9 +260,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
       case MsgType.Pong: {
         const payload = message.payload as IncomingPayloadMap['pong'];
-        observeClock(payload.client_timestamp, payload.server_timestamp);
+        const latency = observeClock(payload.client_timestamp, payload.server_timestamp);
         set({
-          latency: Date.now() - (payload.client_timestamp || Date.now()),
+          probing: false,
+          latency,
           ...(state.serverDeadline && ['bidding', 'playing'].includes(state.phase)
             ? turnTiming({ turn_deadline: state.serverDeadline, server_time: state.serverTimestamp })
             : {})
@@ -411,6 +419,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           currentTurn: payload.player_id,
           isGrabTurn: payload.is_grab,
           multiplier: payload.multiplier,
+          turnPaused: Boolean(payload.server_time && !payload.turn_deadline && !payload.timeout),
           ...turnTiming(payload),
           tableMessage: ''
         });
@@ -460,6 +469,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           currentTurn: payload.player_id,
           mustPlay: payload.must_play,
           canBeat: payload.can_beat,
+          turnPaused: Boolean(payload.server_time && !payload.turn_deadline && !payload.timeout),
           ...turnTiming(payload),
           tableMessage: ''
         });
@@ -512,6 +522,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           label: '不出'
         };
         set({
+          ...(payload.player_id === state.playerId ? { selectedCards: new Set<string>() } : {}),
           recentActions: pushAction(state.recentActions, action),
           seatActions: setSeatAction(state.seatActions, action)
         });
@@ -533,6 +544,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           endView: 'reveal',
           revealDeadline: Date.now() + END_REVEAL_DURATION_MS,
           currentTurn: '',
+          turnPaused: false,
           timeout: 0,
           timerStart: 0,
           mustPlay: false,
@@ -701,6 +713,7 @@ function restoreSnapshot(dto: GameStateDto, selection?: ReadonlySet<string>): Pa
     baseScore: dto.base_score ?? 0,
     multiplier: dto.multiplier ?? 0,
     isGrabTurn: dto.phase === 'bidding' && bids.some((entry) => entry.bid),
+    turnPaused: Boolean(dto.turn_paused),
     ...turnTiming({ ...dto, timeout: 0, turn_deadline: dto.turn_paused ? 0 : dto.turn_deadline }),
     deal: dto.phase === 'dealing' ? restoreDeal(dto) : null,
     selectedCards: new Set(hand.map(cardKey).filter((key) => selection?.has(key))),

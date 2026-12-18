@@ -11,7 +11,7 @@ import { GameEnd } from './features/table/GameEnd';
 import { GameResult } from './features/table/GameResult';
 import { GameTable } from './features/table/GameTable';
 import { resolveBackgroundScene } from './shared/ui/backgroundScene';
-import { useAppStore } from './stores/appStore';
+import { isReady, useAppStore } from './stores/appStore';
 import { createGameSocket, type GameSocket } from './transport/wsClient';
 
 const ERROR_TOAST_DURATION_MS = 5000;
@@ -46,7 +46,8 @@ export function App({ demo = null }: AppProps) {
   const socket = useMemo<GameSocket>(() => createGameSocket(), []);
   const phase = useAppStore((state) => state.phase);
   const endView = useAppStore((state) => state.endView);
-  const connected = useAppStore((state) => state.connected);
+  const connected = useAppStore(isReady);
+  const syncing = useAppStore((state) => state.syncing);
   const sessionReplaced = useAppStore((state) => state.sessionReplaced);
   const error = useAppStore((state) => state.error);
   const submission = useAppStore((state) => state.submission);
@@ -144,12 +145,12 @@ export function App({ demo = null }: AppProps) {
         </div>
       ) : null}
       {maintenance ? <div className="maintenance-banner">服务器维护中，暂时无法开始新对局</div> : null}
-      {!connected && !demo ? (
+      {!connected && !demo && (sessionReplaced || !['bidding', 'playing'].includes(phase)) ? (
         <ConnectionState
           error={
             sessionReplaced
               ? '此账号已在另一个页面继续游戏，本页面已停止重连。如需在此继续，请重新加载页面。'
-              : error
+              : syncing ? '正在同步游戏状态…' : error
           }
         />
       ) : null}

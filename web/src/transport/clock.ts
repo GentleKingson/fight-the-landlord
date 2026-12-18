@@ -17,17 +17,31 @@ export interface TurnTimingResult {
 
 let offset: number | null = null;
 let rtt = 0;
+const samples: { elapsed: number; offset: number }[] = [];
 
-/** Updates the estimated clock offset and round-trip time from a pong sample. */
-export function observeClock(sent: number, server: number): void {
-  const elapsed = Date.now() - sent;
-  if (!server || elapsed < 0 || elapsed > MAX_CLOCK_SAMPLE_RTT_MS) return;
-  rtt = elapsed;
-  offset = server + elapsed / 2 - Date.now();
+/** Use typical RTT for feedback, but only low-queueing samples for clock alignment. */
+export function observeClock(sent: number, server: number): number {
+  const now = Date.now();
+  const elapsed = now - sent;
+  if (!server || elapsed < 0 || elapsed > MAX_CLOCK_SAMPLE_RTT_MS) return rtt;
+  const estimate = server + elapsed / 2 - now;
+  if (offset !== null && Math.abs(estimate - offset) > MAX_CLOCK_SAMPLE_RTT_MS) resetClock();
+  samples.push({ elapsed, offset: estimate });
+  if (samples.length > 5) samples.shift();
+  const sorted = [...samples].sort((a, b) => a.elapsed - b.elapsed);
+  rtt = sorted[Math.floor(sorted.length / 2)].elapsed;
+  const fast = sorted.filter((sample) => sample.elapsed <= sorted[0].elapsed + 100);
+  offset = fast.reduce((sum, sample) => sum + sample.offset, 0) / fast.length;
+  return rtt;
+}
+
+export function warningSeconds(latency: number): number {
+  return latency >= 1000 ? 8 : latency >= 500 ? 7 : latency >= 250 ? 6 : 5;
 }
 
 /** Clears cached clock offset and RTT estimates on reconnect. */
 export function resetClock(): void {
+  samples.length = 0;
   offset = null;
   rtt = 0;
 }

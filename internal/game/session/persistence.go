@@ -95,7 +95,7 @@ func (gs *GameSession) commitPendingLocked() error {
 		return gs.transition(func() error {
 			for _, change := range changes {
 				if change.online {
-					gs.playerOnlineLocked(change.id)
+					gs.playerOnlineLocked(change.id, change.at)
 				} else {
 					gs.playerOfflineLocked(change.id, change.at)
 				}

@@ -477,6 +477,10 @@
 
 .table-network.is-offline { color: #ffe2ba; }
 .table-network.is-offline .network-dot { background: #eb8c58; box-shadow: none; }
+.table-network.is-fair { color: #ffda78; }
+.table-network.is-slow { color: #ffae65; }
+.table-network.is-poor { color: #ff8d85; }
+.table-network:is(.is-fair, .is-slow, .is-poor) .network-dot { background: currentColor; box-shadow: none; }
 .tool-button, .bottom-cards, .entry-tile { border-color: rgba(216, 231, 220, .22); }
 .counter-grid .is-zero { background: transparent; color: #a7b7ae; border: 1px dashed #778b80; }
 .counter-grid .is-zero strong { color: inherit; }

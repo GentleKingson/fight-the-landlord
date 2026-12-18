@@ -18,6 +18,7 @@ func (gs *GameSession) startBidTimer() {
 	bidTimeout := gs.gameConfig.BidTimeoutDuration()
 	gs.timerStartTime = time.Now()
 	gs.remainingTime = bidTimeout
+	gs.offlineUsed = 0
 	turnID := gs.turnID
 	gs.timerMode = "turn"
 	if !gs.inTransition {
@@ -32,6 +33,7 @@ func (gs *GameSession) startPlayTimer() {
 	turnTimeout := gs.gameConfig.TurnTimeoutDuration()
 	gs.timerStartTime = time.Now()
 	gs.remainingTime = turnTimeout
+	gs.offlineUsed = 0
 	turnID := gs.turnID
 	gs.timerMode = "turn"
 	if !gs.inTransition {
@@ -175,33 +177,32 @@ func (gs *GameSession) playerOfflineLocked(playerID string, observedAt time.Time
 	isBidding := gs.state == GameStateBidding && gs.currentBidder == playerIdx
 	isPlaying := gs.state == GameStatePlaying && gs.currentPlayer == playerIdx
 
-	if !isBidding && !isPlaying {
-		return // 不是当前回合，无需暂停
+	if (!isBidding && !isPlaying) || gs.timerMode != "turn" {
+		return
 	}
 
+	remaining := gs.timerStartTime.Add(gs.remainingTime).Sub(observedAt)
+	if remaining <= 0 {
+		return // A disconnect cannot extend an expired turn.
+	}
+	defer gs.syncObserverTimers(playerID)
 	gs.timerMu.Lock()
 	defer gs.timerMu.Unlock()
 
-	// 暂停计时器，计算剩余时间
-	if gs.turnTimer != nil || gs.timerMode == "turn" {
-		if gs.turnTimer != nil {
-			gs.turnTimer.Stop()
-		}
-		gs.remainingTime = gs.timerStartTime.Add(gs.remainingTime).Sub(observedAt)
-		if gs.remainingTime < 0 {
-			gs.remainingTime = 0
-		}
+	if gs.turnTimer != nil {
+		gs.turnTimer.Stop()
 		gs.turnTimer = nil
 	}
+	gs.remainingTime = remaining
 
 	gs.turnID++ // Invalidate a turn timeout that raced with pause.
 	gs.cancelBotTurn()
 	// 启动离线等待计时器
-	offlineTimeout := gs.gameConfig.OfflineWaitTimeoutDuration()
+	offlineTimeout := max(0, gs.gameConfig.OfflineWaitTimeoutDuration()-gs.offlineUsed)
 	turnID := gs.turnID
 	gs.timerMode, gs.offlineDeadline = "offline", observedAt.Add(offlineTimeout)
 	if !gs.inTransition {
-		gs.offlineWaitTimer = time.AfterFunc(offlineTimeout, func() { gs.handleTurnTimeout(turnID, "offline") })
+		gs.offlineWaitTimer = time.AfterFunc(time.Until(gs.offlineDeadline), func() { gs.handleTurnTimeout(turnID, "offline") })
 	}
 
 	log.Printf("⏸️ 玩家 %s 离线，暂停计时等待重连 (%v)", gs.players[playerIdx].Name, offlineTimeout)
@@ -212,25 +213,22 @@ func (gs *GameSession) PlayerOnline(playerID string) {
 	gs.mu.Lock()
 	defer gs.mu.Unlock()
 
-	gs.playerOnlineLocked(playerID)
+	gs.playerOnlineLocked(playerID, time.Now())
 }
 
-func (gs *GameSession) playerOnlineLocked(playerID string) {
+func (gs *GameSession) playerOnlineLocked(playerID string, observedAt time.Time) {
 	if gs.pending != nil {
-		gs.presence = append(gs.presence, presenceChange{id: playerID, online: true})
+		gs.presence = append(gs.presence, presenceChange{id: playerID, online: true, at: observedAt})
 		return
 	}
 	if gs.store != nil && !gs.inTransition {
-		_ = gs.transition(func() error { gs.playerOnlineLocked(playerID); return nil })
+		_ = gs.transition(func() error { gs.playerOnlineLocked(playerID, observedAt); return nil })
 		return
 	}
 	playerIdx := gs.markPlayerOnline(playerID)
 	if playerIdx == -1 {
 		return
 	}
-
-	gs.timerMu.Lock()
-	defer gs.timerMu.Unlock()
 
 	// 检查是否是当前回合玩家，如果是则恢复计时器
 	isBidding := gs.state == GameStateBidding && gs.currentBidder == playerIdx
@@ -240,9 +238,15 @@ func (gs *GameSession) playerOnlineLocked(playerID string) {
 		return
 	}
 
-	if gs.timerMode != "offline" {
+	if gs.timerMode != "offline" || !observedAt.Before(gs.offlineDeadline) {
 		return
 	}
+
+	defer gs.syncObserverTimers(playerID)
+	gs.timerMu.Lock()
+	defer gs.timerMu.Unlock()
+	// The deadline already excludes time spent offline earlier in this turn.
+	gs.offlineUsed = gs.gameConfig.OfflineWaitTimeoutDuration() - gs.offlineDeadline.Sub(observedAt)
 
 	// 取消离线等待计时器
 	if gs.offlineWaitTimer != nil {
@@ -254,15 +258,13 @@ func (gs *GameSession) playerOnlineLocked(playerID string) {
 	gs.cancelBotTurn()
 
 	// 恢复计时器
-	if gs.remainingTime >= 0 {
-		gs.timerStartTime = time.Now()
-		turnID := gs.turnID
-		gs.timerMode = "turn"
-		if !gs.inTransition {
-			gs.turnTimer = time.AfterFunc(gs.remainingTime, func() { gs.handleTurnTimeout(turnID, "timeout") })
-		}
-		log.Printf("▶️ 玩家 %s 重连，恢复计时 (剩余 %v)", gs.players[playerIdx].Name, gs.remainingTime)
+	gs.timerStartTime = observedAt
+	turnID := gs.turnID
+	gs.timerMode = "turn"
+	if !gs.inTransition {
+		gs.turnTimer = time.AfterFunc(time.Until(observedAt.Add(gs.remainingTime)), func() { gs.handleTurnTimeout(turnID, "timeout") })
 	}
+	log.Printf("▶️ 玩家 %s 重连，恢复计时 (剩余 %v)", gs.players[playerIdx].Name, gs.remainingTime)
 }
 
 // handleOfflineTimeout 离线超时处理

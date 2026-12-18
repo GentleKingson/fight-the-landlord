@@ -145,7 +145,7 @@ function LobbyHome({ socket }: LobbyProps) {
   const setRoomCodeInput = useAppStore((state) => state.setRoomCodeInput);
   const setError = useAppStore((state) => state.setError);
   const imeEnter = useImeSafeEnter();
-  const pending = useAppStore((state) => state.roomRequest);
+  const pending = useAppStore((state) => state.roomRequest || state.syncing);
 
   function joinRoom() {
     const roomCode = roomCodeInput.trim();
@@ -397,6 +397,7 @@ function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
   const ownerId = useAppStore((state) => state.ownerId);
   const me = players.find((player) => player.id === playerId);
   const pending = useAppStore((state) => state.roomRequest);
+  const syncing = useAppStore((state) => state.syncing);
   const codeRef = useRef<HTMLElement | null>(null);
   const startButtonRef = useRef<HTMLButtonElement | null>(null);
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -439,10 +440,10 @@ function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
   }, []);
 
   useEffect(() => {
-    if (confirmOpen && (!canStart || pending)) {
+    if (confirmOpen && (!canStart || pending || syncing)) {
       setConfirmOpen(false);
     }
-  }, [canStart, confirmOpen, pending]);
+  }, [canStart, confirmOpen, pending, syncing]);
 
   const closeConfirm = useCallback(() => {
     setConfirmOpen(false);
@@ -636,7 +637,7 @@ function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
               ref={startButtonRef}
               type="button"
               className="primary-action"
-              disabled={!canStart || Boolean(pending)}
+              disabled={!canStart || syncing || Boolean(pending)}
               aria-haspopup="dialog"
               aria-expanded={confirmOpen}
               onClick={() => {
@@ -649,7 +650,7 @@ function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
             <button
               type="button"
               className="primary-action"
-              disabled={Boolean(pending)}
+              disabled={syncing || Boolean(pending)}
               onClick={() => {
                 submitRoomRequest(socket, me?.ready ? MsgType.CancelReady : MsgType.Ready);
               }}
@@ -660,7 +661,7 @@ function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
           <button
             type="button"
             className="secondary-action"
-            disabled={Boolean(pending)}
+            disabled={syncing || Boolean(pending)}
             onClick={() => {
               if (socket.send(MsgType.LeaveRoom)) {
                 useAppStore.getState().leaveLocalRoom();

@@ -9,7 +9,8 @@ import { PlayedCards } from '../../shared/cards/PlayedCards';
 import { cardKey, generateSimpleSuggestions, summarizeHand } from '../../shared/cards/cardModel';
 import { canBeat, handSignature, parseHand } from '../../shared/cards/rules';
 import { Icon } from '../../shared/ui/Icon';
-import { useAppStore } from '../../stores/appStore';
+import { isReady, useAppStore } from '../../stores/appStore';
+import { warningSeconds } from '../../transport/clock';
 import type { AppState, SeatAction } from '../../stores/types';
 import type { GameSocket } from '../../transport/wsClient';
 import { DealAnimation } from './DealAnimation';
@@ -104,11 +105,15 @@ export function GameTable({ socket }: GameTableProps) {
   const multiplier = useAppStore((state) => state.multiplier);
   const tier = useAppStore((state) => state.matchMode === 'practice' && state.defaultTier && state.practiceTier);
   const roomCode = useAppStore((state) => state.roomCode);
-  const connected = useAppStore((state) => state.connected);
+  const connected = useAppStore(isReady);
+  const syncing = useAppStore((state) => state.syncing);
+  const probing = useAppStore((state) => state.probing);
   const latency = useAppStore((state) => state.latency);
+  const quality = !connected ? 'offline' : probing || latency >= 1000 ? 'poor' : latency >= 500 ? 'slow' : latency >= 250 ? 'fair' : 'good';
   const drawer = useAppStore((state) => state.drawer);
   const setDrawer = useAppStore((state) => state.setDrawer);
-  const isMyTurn = (phase === 'bidding' || phase === 'playing') && currentTurn === playerId;
+  const turnPaused = useAppStore((state) => state.turnPaused);
+  const isMyTurn = !turnPaused && (phase === 'bidding' || phase === 'playing') && currentTurn === playerId;
   const seats = useMemo(() => arrangeSeats(players, playerId), [players, playerId]);
   const mustPlay = useAppStore((state) => state.mustPlay);
   const isGrabTurn = useAppStore((state) => state.isGrabTurn);
@@ -127,9 +132,9 @@ export function GameTable({ socket }: GameTableProps) {
           <strong>倍数 {multiplier ? `x${multiplier}` : '—'}</strong>
         </div>
         <BottomCards cards={bottomCards} revealed={bottomCardsRevealed} />
-        <div className={`table-network ${connected ? '' : 'is-offline'}`} role="status">
+        <div className={`table-network is-${quality}`} role="status">
           <span className="network-dot" />
-          <span>{!connected ? '连接中断' : latency ? `${latency}ms` : '已连接'}</span>
+          <span>{syncing ? '同步牌局' : !connected ? '连接中断' : probing ? '检测网络' : latency ? `${latency}ms` : '已连接'}</span>
         </div>
         <div className="table-tools">
           {tier === 'casual' && phase !== 'game_over' && (
@@ -152,7 +157,7 @@ export function GameTable({ socket }: GameTableProps) {
             player={seats.left}
             side="left"
             played={focusPlayerId === seats.left?.id}
-            active={currentTurn === seats.left?.id}
+            active={!turnPaused && currentTurn === seats.left?.id}
             action={seats.left ? seatActions[seats.left.id] : undefined}
           />
           <TurnBanner />
@@ -160,7 +165,7 @@ export function GameTable({ socket }: GameTableProps) {
             player={seats.right}
             side="right"
             played={focusPlayerId === seats.right?.id}
-            active={currentTurn === seats.right?.id}
+            active={!turnPaused && currentTurn === seats.right?.id}
             action={seats.right ? seatActions[seats.right.id] : undefined}
           />
         </div>
@@ -368,7 +373,9 @@ function TurnBanner() {
   const players = useAppStore((state) => state.players);
   const currentTurn = useAppStore((state) => state.currentTurn);
   const timeout = useAppStore((state) => state.timeout);
+  const paused = useAppStore((state) => state.turnPaused);
   const timerStart = useAppStore((state) => state.timerStart);
+  const warning = useAppStore((state) => warningSeconds(state.latency));
   const phase = useAppStore((state) => state.phase);
   const isGrabTurn = useAppStore((state) => state.isGrabTurn);
   const recentActions = useAppStore((state) => state.recentActions);
@@ -419,13 +426,13 @@ function TurnBanner() {
 
   return (
     <div
-      className={`turn-banner ${isMe ? 'is-mine' : ''} ${isMe && remaining > 0 && remaining <= 5 ? 'is-urgent' : ''}`}
+      className={`turn-banner ${isMe ? 'is-mine' : ''} ${isMe && remaining > 0 && remaining <= warning ? 'is-urgent' : ''}`}
     >
-      {phase !== 'dealing' ? <time>{remaining || 0}</time> : null}
+      {phase !== 'dealing' && !paused ? <time>{remaining || 0}</time> : null}
       <div className="turn-banner__copy" role="status" aria-atomic="true">
-        <strong>{phase === 'dealing' ? '准备叫地主' : title}</strong>
+        <strong>{paused ? `等待${actor?.name || '玩家'}重连` : phase === 'dealing' ? '准备叫地主' : title}</strong>
         <span className={phase === 'playing' ? 'turn-banner__play-hint' : undefined}>
-          {phase === 'dealing' ? '发牌结束后开始叫地主' : subtitle}
+          {paused ? '回合计时已暂停' : phase === 'dealing' ? '发牌结束后开始叫地主' : subtitle}
         </span>
       </div>
     </div>
@@ -443,9 +450,12 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
   const selected = hand.filter((card) => selectedCards.has(cardKey(card)));
   const summary = summarizeHand(selected);
   const parsedHand = parseHand(selected);
-  const connected = useAppStore((state) => state.connected);
+  const connected = useAppStore(isReady);
+  const syncing = useAppStore((state) => state.syncing);
+  // The server sends the bid token in bid_turn immediately after the snapshot.
+  const waitingForBid = useAppStore((state) => phase === 'bidding' && isMyTurn && !state.bidToken);
   const submission = useAppStore((state) => state.submission);
-  const blocked = !connected || submission === 'pending' || submission === 'unknown';
+  const blocked = !connected || waitingForBid || submission === 'pending' || submission === 'unknown';
   const target = parseHand(lastPlayed);
   const reason =
     submission === 'unknown'
@@ -453,7 +463,7 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
       : submission === 'pending'
         ? '等待服务器确认，请勿重复提交'
         : !connected
-          ? '网络已断开，请等待连接恢复'
+          ? syncing ? '正在恢复牌局，请稍候' : '网络已断开，请等待连接恢复'
           : !isMyTurn
             ? '未轮到自己，可提前选牌'
             : !selected.length
@@ -480,9 +490,7 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
       useAppStore.setState({ tableMessage: '本轮必须出牌' });
       return;
     }
-    if (socket.send(MsgType.Pass, { turn_token: useAppStore.getState().turnToken })) {
-      clearSelection();
-    }
+    socket.send(MsgType.Pass, { turn_token: useAppStore.getState().turnToken });
   }
 
   function hint() {
@@ -553,7 +561,8 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
         ) : (
           <span>等待其他玩家{isGrabTurn ? '抢地主' : '叫地主'}...</span>
         )}
-        <ActionSummary selectedCount={0} summary="" />
+        <ActionSummary selectedCount={0} summary="" blocked={blocked}
+          reason={connected && waitingForBid ? '等待叫地主通知…' : blocked ? reason : ''} />
       </section>
     );
   }
