@@ -131,7 +131,7 @@ def main():
     else:
         raise ValueError(f"Unknown AI_BACKEND: {BACKEND}")
     server_type = InferenceServer if BACKEND == "ggml" else HTTPServer
-    server = server_type(("0.0.0.0", PORT), Handler)
+    server = server_type((os.environ.get("DOUZERO_HOST", "0.0.0.0"), PORT), Handler)
     print(f"\nDouZero service listening on port {PORT}")
     try:
         server.serve_forever()

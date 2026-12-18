@@ -1,0 +1,24 @@
+build: bash scripts/build-box.sh
+source: false
+artifacts: [bin/landlord]
+services:
+  web:
+    cwd: bin/landlord
+    command: >-
+      SERVER_PORT="$PORT" SECURITY_ALLOWED_ORIGINS="${AMP_DEPLOYMENT_URL%/}"
+      SQLITE_PATH="$AMP_DEPLOYMENT_DATA_DIRECTORY/game.sqlite"
+      TRAINING_DATA_DIR="$AMP_DEPLOYMENT_DATA_DIRECTORY/games" exec ./server
+    env:
+      WEB_DIR: web
+      COOKIE_SECURE: "true"
+      DOUZERO_URL: http://127.0.0.1:2021
+      GGML_DEFAULT_TIER: L5
+  ai:
+    cwd: bin/landlord/ai
+    command: PORT=2021 exec python3.12 -Bu server.py
+    env:
+      DOUZERO_HOST: 127.0.0.1
+      AI_BACKEND: ggml
+      AI_MULTI_TIER: "1"
+      AI_TIER: L5
+      OPENBLAS_NUM_THREADS: "1"
