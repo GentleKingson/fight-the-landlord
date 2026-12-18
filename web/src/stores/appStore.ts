@@ -218,7 +218,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           samePlayer &&
           (sameEndedRound || (!payload.game_state && !payload.room_code))
         ) {
-          set({ playerName: payload.player_name });
+          set({ connected: true, playerName: payload.player_name });
           break;
         }
         if (payload.game_state) {
@@ -232,6 +232,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             state.currentTurn === state.playerId && game.current_turn === state.playerId &&
             !!state.turnToken && state.turnToken === game.turn_token;
           set({
+            connected: true,
             ownerId: '',
             playerId: payload.player_id,
             playerName: payload.player_name,
@@ -247,6 +248,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           );
           set({
             ...INITIAL_TABLE,
+            connected: true,
             players: keepWaitingPlayers ? state.players : [],
             selectedCards: new Set(),
             ownerId: payload.room_code ? state.ownerId : '',
