@@ -58,15 +58,10 @@
   display: grid;
   justify-items: center;
   gap: calc(var(--face-h) * .035);
-  font-size: var(--index-size);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -.06em;
 }
 
 .hand .card__index--top i {
   margin: 0;
-  font-size: var(--index-suit-size);
 }
 
 .hand .card__joker-word--top {
@@ -74,10 +69,7 @@
   top: 6%;
   left: 0;
   width: var(--pitch);
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  font: 800 calc(var(--face-h) * .109)/var(--pitch) Arial, sans-serif;
-  letter-spacing: -.13em;
+  font-size: calc(var(--face-h) * .176);
 }
 
 .hand .card__index--bottom,
@@ -106,6 +98,11 @@
 .hand .card[role="option"]:focus-visible { outline-offset: -3px; }
 
 @media (orientation: portrait) {
+  /* Leave room for the second row even when its cards are lifted. */
+  .hand:not(.hand--short) .hand__slot[data-row="0"] .card__joker-word--top {
+    font-size: calc(var(--face-h) * .118);
+  }
+
   .hand__slot[data-row="1"].is-selected { transform: translateY(calc(var(--face-w) * -.14)); }
 }
 
@@ -118,5 +115,4 @@
   }
 
   .hand__slot { left: calc(50% + var(--single-x) - var(--face-w) / 2); }
-  .hand .card__joker-word--top { font-size: calc(var(--face-h) * .15); }
 }

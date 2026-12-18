@@ -358,8 +358,6 @@
   color: transparent;
 }
 
-.card__joker-word { font-family: var(--font-display), Georgia, serif; }
-
 /* Card backs share one red-and-gold lattice design. */
 .card-back {
   background: var(--card-back);

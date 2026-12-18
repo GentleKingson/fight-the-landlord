@@ -1,6 +1,7 @@
 import type { CSSProperties, FocusEventHandler, KeyboardEventHandler, MouseEventHandler } from 'react';
 import type { CardInfo } from '../../protocol/types';
 import { normalizeCard, type CardSuit } from './cardModel';
+import { JOKER_PATH, RANK_PATHS } from './rankPaths';
 
 const SUIT_PATHS: Record<Exclude<CardSuit, 'joker'>, string> = {
   spade: 'M12 2C9 6 3 9 3 14a5 5 0 0 0 8 4c0 2-1 3-3 4h8c-2-1-3-2-3-4a5 5 0 0 0 8-4c0-5-6-8-9-12Z',
@@ -63,27 +64,34 @@ export function Card({
     face.isJoker ? 'is-joker' : ''
   ].filter(Boolean).join(' ');
 
+  const index = face.isJoker ? (
+    <svg viewBox="0 0 1000 4950" focusable="false">
+      <path d={JOKER_PATH} />
+    </svg>
+  ) : (
+    <>
+      <svg className="card__rank" viewBox="0 0 900 1000" focusable="false">
+        <path d={RANK_PATHS[face.rankLabel]} />
+      </svg>
+      <i><SuitIcon suit={face.suit} /></i>
+    </>
+  );
+
   const content = face.isJoker ? (
     <>
-      <span className="card__joker-word card__joker-word--top" aria-hidden="true">JOKER</span>
+      <span className="card__joker-word card__joker-word--top" aria-hidden="true">{index}</span>
       {size !== 'hand' && (
         <>
           <span className="card__joker-art" aria-hidden="true">{face.suitSymbol}</span>
-          <span className="card__joker-word card__joker-word--bottom" aria-hidden="true">JOKER</span>
+          <span className="card__joker-word card__joker-word--bottom" aria-hidden="true">{index}</span>
         </>
       )}
     </>
   ) : (
     <>
-      <span className="card__index card__index--top" aria-hidden="true">
-        <b>{face.rankLabel}</b>
-        <i><SuitIcon suit={face.suit} /></i>
-      </span>
+      <span className="card__index card__index--top" aria-hidden="true">{index}</span>
       <span className="card__pip" aria-hidden="true"><SuitIcon suit={face.suit} /></span>
-      <span className="card__index card__index--bottom" aria-hidden="true">
-        <b>{face.rankLabel}</b>
-        <i><SuitIcon suit={face.suit} /></i>
-      </span>
+      <span className="card__index card__index--bottom" aria-hidden="true">{index}</span>
     </>
   );
 

@@ -18,9 +18,6 @@
     #fff;
   color: var(--black-card);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 7px 15px rgba(0, 0, 0, .22);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
   user-select: none;
 }
 
@@ -98,20 +95,21 @@
   display: grid;
   justify-items: center;
   gap: 0;
-  line-height: .9;
-  font-size: var(--index-size);
+  font-size: calc(var(--index-size) * 1.05);
 }
 
-.card__index b {
+.card__rank {
   display: block;
-  font-style: normal;
+  width: .9em;
+  height: 1em;
+  overflow: visible; /* Q descends below the em box. */
+  fill: currentColor;
 }
 
 .card__index i {
   display: block;
   margin-top: 1px;
-  font-style: normal;
-  font-size: var(--index-suit-size);
+  font-size: calc(var(--index-suit-size) * .9);
 }
 
 .card__index--top {
@@ -140,11 +138,15 @@
 /* Symmetric corner JOKER labels flank the centered emblem across card sizes. */
 .card__joker-word {
   position: absolute;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  letter-spacing: .04em;
   font-size: min(calc(var(--w) * .16), calc(var(--h) * .13));
-  line-height: 1;
+}
+
+.card__joker-word svg {
+  display: block;
+  width: 1em;
+  height: 4.95em;
+  margin: auto;
+  fill: currentColor;
 }
 
 .card__joker-word--top {
@@ -176,9 +178,7 @@
 
 .live-table .card--black .card__joker-art { filter: grayscale(1); }
 .live-table .played-cards .card__joker-word {
-  text-orientation: upright;
-  font: 900 calc(var(--w) * .12)/1 Arial, sans-serif;
-  letter-spacing: -.12em;
+  font-size: calc(var(--w) * .12);
 }
 
 .live-table :is(.hand, .played-cards, .bottom-cards) .card--red { color: #da1129; }

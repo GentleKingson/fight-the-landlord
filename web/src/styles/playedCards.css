@@ -112,7 +112,6 @@
 .played-cards .card__index--top {
   left: 0;
   width: 52%;
-  letter-spacing: -.05em;
 }
 
 .played-cards .card__index--bottom,
