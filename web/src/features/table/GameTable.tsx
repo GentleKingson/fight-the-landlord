@@ -379,7 +379,7 @@ function TurnBanner() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (phase === 'game_over' || phase === 'dealing') return;
+    if (phase === 'game_over') return;
     const id = window.setInterval(() => {
       setNow(Date.now());
     }, 400);
