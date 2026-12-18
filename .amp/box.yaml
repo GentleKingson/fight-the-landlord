@@ -5,7 +5,7 @@ services:
   web:
     cwd: bin/landlord
     command: >-
-      SERVER_PORT="$PORT" SECURITY_ALLOWED_ORIGINS="${AMP_DEPLOYMENT_URL%/}"
+      SERVER_PORT="$PORT" SECURITY_ALLOWED_ORIGINS="$(echo "$AMP_DEPLOYMENT_URL" | sed 's:/$::')"
       SQLITE_PATH="$AMP_DEPLOYMENT_DATA_DIRECTORY/game.sqlite"
       TRAINING_DATA_DIR="$AMP_DEPLOYMENT_DATA_DIRECTORY/games" exec ./server
     env:
