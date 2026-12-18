@@ -2,7 +2,6 @@ package bot
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"math/rand/v2"
 	"slices"
@@ -63,10 +62,9 @@ type botState struct {
 
 // NewBotClient 创建机器人客户端
 func NewBotClient(engine DecisionEngine) *BotClient {
-	name := fmt.Sprintf("🤖%s", botNames[rand.IntN(len(botNames))])
 	return &BotClient{
 		id:     uuid.New().String(),
-		name:   name,
+		name:   botNames[rand.IntN(len(botNames))],
 		engine: engine,
 		state: botState{
 			cardCounts: make(map[string]int),

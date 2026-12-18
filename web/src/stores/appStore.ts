@@ -10,7 +10,7 @@ import {
   type StatsResultPayload
 } from '../protocol/types';
 import { cardKey, deductCounter, initialCounter, sortCards } from '../shared/cards/cardModel';
-import { observeClock, turnTiming } from '../transport/clock';
+import { observeClock, serverNow, turnTiming } from '../transport/clock';
 import { captureEndSnapshot, END_REVEAL_DURATION_MS } from './endGame';
 import type { GameSocket } from '../transport/wsClient';
 
@@ -369,7 +369,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       case MsgType.DealCards: {
         const payload = message.payload as IncomingPayloadMap['deal_cards'];
         const hand = sortCards(payload.cards ?? []);
-        const deal = restoreDeal(payload);
+        const deal = restoreDeal(payload, true);
         if (deal && state.deal?.id === deal.id) break;
         set({
           ...(deal
@@ -738,12 +738,17 @@ function restoreSnapshot(dto: GameStateDto, selection?: ReadonlySet<string>): Pa
  * Translates server deal timing to local timestamps once on receipt so
  * wall-clock differences do not restart deals.
  */
-export function restoreDeal(timing: DealTiming): DealStage | null {
+export function restoreDeal(timing: DealTiming, fresh = false): DealStage | null {
   if (!timing.deal_id || !timing.deal_start_at || !timing.deal_end_at || !timing.server_time) {
     return null;
   }
-  const offset = Date.now() - timing.server_time;
-  return { id: timing.deal_id, startAt: timing.deal_start_at + offset, endAt: timing.deal_end_at + offset };
+  const now = Date.now();
+  const offset = now - serverNow(timing.server_time, now);
+  const endAt = timing.deal_end_at + offset;
+  const startAt = timing.deal_start_at + offset;
+  // Seek like a reconnect rather than racing through a whole hand at over 1.5×.
+  const compress = fresh && endAt - now >= (endAt - startAt) / 1.5;
+  return { id: timing.deal_id, startAt: compress ? Math.max(startAt, now) : startAt, endAt };
 }
 
 function pushAction(actions: TableAction[], action: TableAction): TableAction[] {

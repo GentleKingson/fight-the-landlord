@@ -104,6 +104,9 @@ export function Hand({
   const metrics = handMetrics(width);
   const keys = useMemo(() => layout.map((item) => item.key), [layout]);
   const exposedCount = Math.max(0, Math.min(layout.length, visibleCount));
+  const readOnlyFaces = useMemo(() => disabled ? layout.map(({ card, key }) => (
+    <Card key={key} as="option" card={card} selected={selected.has(key)} disabled tabIndex={-1} />
+  )) : null, [disabled, layout, selected]);
 
   // A snapshot can replace the hand with identical cards in a different turn.
   useLayoutEffect(() => {
@@ -330,7 +333,8 @@ export function Hand({
               if (!disabled && sameCardPointerDown.current) selectGroup(item.groupIndex);
             }}
           >
-            <Card
+            {readOnlyFaces ? readOnlyFaces[item.index] : <Card
+              key={item.key}
               as="option"
               card={item.card}
               selected={isSelected}
@@ -360,7 +364,7 @@ export function Hand({
                   spaceKey.current = null;
                 }
               }}
-            />
+            />}
           </div>
         );
       })}

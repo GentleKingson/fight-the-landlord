@@ -246,7 +246,8 @@ export class GameAudio {
       }
       // Queueing, downloading and decoding all share this hand's deadline.
       if (Date.now() > expiresAt) return false;
-      const offset = startAt === undefined ? 0 : Math.max(0, (Date.now() - startAt) / 1000);
+      const rate = startAt === undefined ? 1 : Math.max(1, buffer.duration * 1000 / (expiresAt - startAt));
+      const offset = startAt === undefined ? 0 : Math.max(0, (Date.now() - startAt) / 1000) * rate;
       if (offset >= buffer.duration) return false;
       const clipSource = context.createBufferSource();
       source = clipSource;
@@ -273,7 +274,8 @@ export class GameAudio {
         if (startAt === undefined) {
           clipSource.start();
         } else {
-          clipSource.start(0, offset, Math.max(0, (expiresAt - Date.now()) / 1000));
+          if (rate > 1) clipSource.playbackRate.value = rate;
+          clipSource.start(0, offset, Math.max(0, (expiresAt - Date.now()) / 1000) * rate);
         }
       });
       return true;

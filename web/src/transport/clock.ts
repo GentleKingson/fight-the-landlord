@@ -32,6 +32,13 @@ export function resetClock(): void {
   rtt = 0;
 }
 
+/** Reject implausible transit times after a local clock change. */
+export function serverNow(sentAt: number, now: number): number {
+  if (offset === null) return sentAt;
+  const transit = now + offset - sentAt;
+  return transit > 0 && transit <= MAX_CLOCK_SAMPLE_RTT_MS ? now + offset : sentAt;
+}
+
 /** Computes local countdown timing aligned to the server's authoritative deadline. */
 export function turnTiming(timing: TurnTimingInput): TurnTimingResult {
   const now = Date.now();

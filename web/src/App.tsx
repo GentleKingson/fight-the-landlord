@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { preload } from 'react-dom';
+import tableSmall from './assets/scene-table-960.webp';
+import tableWide from './assets/scene-table-1600.webp';
+import tablePortrait from './assets/scene-table-portrait-900.webp';
+import { cardSoundUrls } from './audio/cardSounds';
 import { connectBackgroundMusic } from './audio/backgroundMusic';
 import { connectGameAudio } from './audio/connectGameAudio';
 import { Lobby } from './features/lobby/Lobby';
@@ -48,6 +53,14 @@ export function App({ demo = null }: AppProps) {
   const submissionMessage = useAppStore((state) => state.submissionMessage);
   const maintenance = useAppStore((state) => state.maintenance);
   const scene = resolveBackgroundScene(phase);
+
+  useEffect(() => {
+    if (demo || (scene !== 'lobby' && scene !== 'waiting')) return;
+    const table = window.matchMedia?.('(orientation: portrait)').matches ? tablePortrait
+      : window.innerWidth >= 961 ? tableWide : tableSmall;
+    preload(table, { as: 'image', fetchPriority: 'low' });
+    preload(cardSoundUrls.deal, { as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low' });
+  }, [demo, scene]);
 
   useEffect(() => connectGameAudio(socket), [socket]);
   useEffect(() => connectBackgroundMusic(), []);

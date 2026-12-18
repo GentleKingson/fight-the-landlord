@@ -3,6 +3,7 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/palemoky/fight-the-landlord/internal/config"
@@ -132,6 +133,33 @@ func DecodeSnapshot(record *storage.GameRecord) (Snapshot, error) {
 	}
 	if err := validateSnapshotCards(s); err != nil {
 		return s, err
+	}
+	// Older snapshots copied the bot prefix into both seat names and public events.
+	for i, p := range s.Players {
+		if !p.IsBot || !strings.HasPrefix(p.Name, "🤖") {
+			continue
+		}
+		s.Players[i].Name = strings.TrimPrefix(p.Name, "🤖")
+		updateName := func(id string, name *string) {
+			if id == p.ID {
+				*name = s.Players[i].Name
+			}
+		}
+		for j := range s.Bids {
+			updateName(s.Bids[j].PlayerID, &s.Bids[j].PlayerName)
+		}
+		for j := range s.PublicPlays {
+			updateName(s.PublicPlays[j].PlayerID, &s.PublicPlays[j].PlayerName)
+		}
+		if result := s.LastResult; result != nil {
+			updateName(result.WinnerID, &result.WinnerName)
+			for j := range result.Scores {
+				updateName(result.Scores[j].PlayerID, &result.Scores[j].PlayerName)
+			}
+			for j := range result.PlayerHands {
+				updateName(result.PlayerHands[j].PlayerID, &result.PlayerHands[j].PlayerName)
+			}
+		}
 	}
 	return s, nil
 }

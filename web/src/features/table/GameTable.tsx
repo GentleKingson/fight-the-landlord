@@ -1,7 +1,5 @@
 import { UtilityDrawerPanel } from './UtilityDrawer';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import farmer from '../../assets/farmer.svg';
-import lord from '../../assets/lord.svg';
 import { SoundToggle } from '../../audio/SoundToggle';
 import { MsgType, type CardInfo, type PlayerInfo } from '../../protocol/types';
 import type { Phase, UtilityDrawer } from '../../stores/types';
@@ -16,8 +14,10 @@ import type { AppState, SeatAction } from '../../stores/types';
 import type { GameSocket } from '../../transport/wsClient';
 import { DealAnimation } from './DealAnimation';
 import { PlayerAvatar } from './PlayerAvatar';
-import { assignBotAvatars } from './botAvatars';
+import { BOT_AVATARS } from './botAvatars';
 import { useDealPresentation } from './useDealPresentation';
+
+const [farmer, lord] = BOT_AVATARS;
 
 /** Props for the main live game table view. */
 export interface GameTableProps {
@@ -49,7 +49,6 @@ interface ToolButtonProps {
 
 interface SeatPanelProps {
   player?: PlayerInfo;
-  avatarSrc?: string;
   side: 'left' | 'right';
   active: boolean;
   played: boolean;
@@ -58,7 +57,6 @@ interface SeatPanelProps {
 
 interface PlayerBadgeProps {
   player: PlayerInfo;
-  avatarSrc?: string;
   active: boolean;
   action?: SeatAction;
 }
@@ -97,11 +95,6 @@ export function GameTable({ socket }: GameTableProps) {
   const players = useAppStore((state) => state.players);
   const phase = useAppStore((state) => state.phase);
   const currentTurn = useAppStore((state) => state.currentTurn);
-  const turnToken = useAppStore((state) => state.turnToken);
-  const hand = useAppStore((state) => state.hand);
-  const deal = useAppStore((state) => state.deal);
-  const presentation = useDealPresentation(phase === 'dealing' ? deal : null, hand.length);
-  const selectedCards = useAppStore((state) => state.selectedCards);
   const bottomCards = useAppStore((state) => state.bottomCards);
   const bottomCardsRevealed = useAppStore((state) => state.bottomCardsRevealed);
   const seatActions = useAppStore((state) => state.seatActions);
@@ -115,11 +108,8 @@ export function GameTable({ socket }: GameTableProps) {
   const latency = useAppStore((state) => state.latency);
   const drawer = useAppStore((state) => state.drawer);
   const setDrawer = useAppStore((state) => state.setDrawer);
-  const toggleCard = useAppStore((state) => state.toggleCard);
-  const setSelection = useAppStore((state) => state.setSelection);
   const isMyTurn = (phase === 'bidding' || phase === 'playing') && currentTurn === playerId;
   const seats = useMemo(() => arrangeSeats(players, playerId), [players, playerId]);
-  const botAvatars = useMemo(() => assignBotAvatars(players), [players]);
   const mustPlay = useAppStore((state) => state.mustPlay);
   const isGrabTurn = useAppStore((state) => state.isGrabTurn);
   const focusPlayerId = phase === 'game_over' ? lastPlayedBy : targetPlayerId;
@@ -160,7 +150,6 @@ export function GameTable({ socket }: GameTableProps) {
         <div className="opponent-row">
           <SeatPanel
             player={seats.left}
-            avatarSrc={seats.left ? botAvatars.get(seats.left.id) : undefined}
             side="left"
             played={focusPlayerId === seats.left?.id}
             active={currentTurn === seats.left?.id}
@@ -169,7 +158,6 @@ export function GameTable({ socket }: GameTableProps) {
           <TurnBanner />
           <SeatPanel
             player={seats.right}
-            avatarSrc={seats.right ? botAvatars.get(seats.right.id) : undefined}
             side="right"
             played={focusPlayerId === seats.right?.id}
             active={currentTurn === seats.right?.id}
@@ -179,11 +167,7 @@ export function GameTable({ socket }: GameTableProps) {
 
         <div className="felt-table">
           {phase === 'dealing' ? (
-            <div className="deal-origin">
-              <span className="deal-animation__label">
-                {presentation.finished ? '等待叫地主通知…' : '正在发牌…'}
-              </span>
-            </div>
+            <div className="deal-origin" />
           ) : phase === 'bidding' ? (
             <div className="table-center-hint">{isMyTurn ? '轮到你' : '等待其他玩家'}{isGrabTurn ? '抢' : '叫'}地主</div>
           ) : (
@@ -212,9 +196,39 @@ export function GameTable({ socket }: GameTableProps) {
         </div>
       </section>
 
-      <div className={`hand-heading${isMyTurn ? ' is-active' : ''}${focusPlayerId === playerId ? ' has-played' : ''}`}>
+      <PlayerHand phase={phase} active={isMyTurn} played={focusPlayerId === playerId}>
         <PlayerAvatar name={seats.me?.name || '我'} src={!isBidding && seats.me?.is_landlord ? lord : farmer} />
         <strong>{seats.me?.name || '我'} · {isBidding ? '待定' : seats.me?.is_landlord ? '地主' : '农民'}</strong>
+      </PlayerHand>
+      {phase !== 'dealing' && <ActionBar socket={socket} isMyTurn={isMyTurn} phase={phase} />}
+      <UtilityDrawerPanel
+        key={roomCode}
+        drawer={drawer}
+        onClose={() => {
+          setDrawer('none');
+        }}
+      />
+    </main>
+  );
+}
+
+function PlayerHand({ phase, active, played, children }: {
+  phase: Phase;
+  active: boolean;
+  played: boolean;
+  children: React.ReactNode;
+}) {
+  const turnToken = useAppStore((state) => state.turnToken);
+  const hand = useAppStore((state) => state.hand);
+  const deal = useAppStore((state) => state.deal);
+  const presentation = useDealPresentation(phase === 'dealing' ? deal : null, hand.length);
+  const selectedCards = useAppStore((state) => state.selectedCards);
+  const toggleCard = useAppStore((state) => state.toggleCard);
+  const setSelection = useAppStore((state) => state.setSelection);
+  return (
+    <>
+      <div className={`hand-heading${active ? ' is-active' : ''}${played ? ' has-played' : ''}`}>
+        {children}
         <span className={phase === 'playing' && hand.length <= 2 ? 'cards-warning' : undefined}>
           {phase === 'playing' && hand.length <= 2 ? '⚠ ' : ''}手牌 {presentation.visibleCount} 张
         </span>
@@ -231,16 +245,15 @@ export function GameTable({ socket }: GameTableProps) {
         />
       </section>
 
-      <ActionBar socket={socket} isMyTurn={isMyTurn} phase={phase} />
-      {phase === 'dealing' && <DealAnimation deal={deal} count={hand.length} {...presentation} />}
-      <UtilityDrawerPanel
-        key={roomCode}
-        drawer={drawer}
-        onClose={() => {
-          setDrawer('none');
-        }}
-      />
-    </main>
+      {phase === 'dealing' && (
+        <>
+          <section className="action-bar action-bar--dealing" role="status">
+            <small>{presentation.finished ? '等待叫地主通知…' : '正在发牌…'}</small>
+          </section>
+          <DealAnimation deal={deal} count={hand.length} {...presentation} />
+        </>
+      )}
+    </>
   );
 }
 
@@ -309,25 +322,25 @@ function ToolButton({ drawer, label, icon }: ToolButtonProps) {
   );
 }
 
-function SeatPanel({ player, avatarSrc, side, active, action, played }: SeatPanelProps) {
+function SeatPanel({ player, side, active, action, played }: SeatPanelProps) {
   if (!player) {
     return <aside className={`seat-panel seat-panel--${side}`} aria-hidden="true" />;
   }
   return (
     <aside className={`seat-panel seat-panel--${side} ${played ? 'has-played' : ''}`}>
-      <PlayerBadge player={player} avatarSrc={avatarSrc} active={active} action={action} />
+      <PlayerBadge player={player} active={active} action={action} />
     </aside>
   );
 }
 
-function PlayerBadge({ player, avatarSrc, active, action }: PlayerBadgeProps) {
+function PlayerBadge({ player, active, action }: PlayerBadgeProps) {
   const phase = useAppStore((state) => state.phase);
   const pendingRole = phase === 'dealing' || phase === 'bidding';
   const low = phase === 'playing' && player.cards_count > 0 && player.cards_count <= 2;
   const actionLabel = seatActionLabel(action);
   return (
     <div className={`player-badge ${active ? 'is-active' : ''} ${player.is_landlord ? 'is-landlord' : ''}`}>
-      <PlayerAvatar name={player.name} src={avatarSrc ?? (!pendingRole && player.is_landlord ? lord : farmer)} />
+      <PlayerAvatar name={player.name} src={!pendingRole && player.is_landlord ? lord : farmer} />
       <div className="player-info">
         <div className="player-identity">
           <strong title={player.name}>{player.name}</strong>
@@ -366,7 +379,7 @@ function TurnBanner() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (phase === 'game_over') return;
+    if (phase === 'game_over' || phase === 'dealing') return;
     const id = window.setInterval(() => {
       setNow(Date.now());
     }, 400);
@@ -410,7 +423,7 @@ function TurnBanner() {
     >
       {phase !== 'dealing' ? <time>{remaining || 0}</time> : null}
       <div className="turn-banner__copy" role="status" aria-atomic="true">
-        <strong>{phase === 'dealing' ? '正在发牌' : title}</strong>
+        <strong>{phase === 'dealing' ? '准备叫地主' : title}</strong>
         <span className={phase === 'playing' ? 'turn-banner__play-hint' : undefined}>
           {phase === 'dealing' ? '发牌结束后开始叫地主' : subtitle}
         </span>
@@ -511,13 +524,6 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
     });
   }
 
-  if (phase === 'dealing') {
-    return (
-      <section className="action-bar action-bar--dealing" aria-label="发牌中">
-        <small>等待发牌完成</small>
-      </section>
-    );
-  }
   if (phase === 'game_over') return null;
 
   if (phase === 'bidding') {
