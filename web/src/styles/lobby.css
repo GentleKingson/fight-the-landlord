@@ -905,6 +905,17 @@
   gap: 8px;
 }
 
+.lobby-screen .player-avatar {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+
+.ranking-player .player-avatar {
+  width: 28px;
+  height: 28px;
+}
+
 .ranking-player strong {
   min-width: 0;
   overflow: hidden;
@@ -965,7 +976,7 @@
   gap: 14px;
 }
 
-.stats-avatar {
+.stats-identity .player-avatar {
   flex: none;
   display: grid;
   place-items: center;
@@ -1412,6 +1423,7 @@
     font-size: 12px;
   }
 
+  .ranking-player .player-avatar { width: 20px; height: 20px; }
   .ranking-player {
     grid-column: 2;
     grid-row: 1;
@@ -1508,7 +1520,7 @@
   .sub-panel__title p { margin-top: 2px; font-size: 12px; }
   .sub-panel__reload { min-height: 34px; padding: 0 11px; font-size: 12px; }
   .stats-dashboard { gap: 9px; }
-  .stats-avatar { width: 40px; height: 40px; font-size: 17px; }
+  .stats-identity .player-avatar { width: 40px; height: 40px; font-size: 17px; }
   .stats-identity { gap: 10px; }
   .stats-identity__row h3 { font-size: 17px; }
   .stats-winbar { padding-top: 8px; gap: 5px; }
@@ -1577,7 +1589,7 @@
   .stats-preview-strip { display: none; }
   .stats-dashboard { gap: 6px; }
   .stats-overview { grid-template-columns: minmax(0, 1.15fr) auto minmax(128px, .85fr); gap: 8px 12px; padding: 8px 12px; }
-  .stats-avatar { width: 32px; height: 32px; font-size: 14px; }
+  .stats-identity .player-avatar { width: 32px; height: 32px; font-size: 14px; }
   .stats-identity { gap: 8px; }
   .stats-identity__row h3 { font-size: 15px; }
   .stats-identity__copy p { margin-top: 2px; font-size: 11px; }

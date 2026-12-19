@@ -1,6 +1,10 @@
 :root {
   --font-sans: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --bg: #123724;
+  --sea: #052449;
+  --sea-panel: #072c55ee;
+  --sea-control: linear-gradient(#195891, #0b3d72);
+  --sunset-action: linear-gradient(#d44b0e, #b52d04);
+  --bg: var(--sea);
   --text: #18251f;
   --text-light: #fff9e9;
   --muted: #60736a;

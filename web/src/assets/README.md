@@ -12,14 +12,15 @@ magick web/src/assets/landlord-logo.png -filter Lanczos -resize 176x176 -strip -
 
 The runtime asset is 26,300 bytes versus 1,073,837 bytes for the source (97.6% smaller). The browser regression test enforces a 32 KiB payload budget and checks its decoded dimensions and responsive layout.
 
-## 晴空小镇 scene backgrounds
+## 地中海航海俱乐部 scene backgrounds
 
 The outer `.app-shell` switches `data-scene` with the game phase:
 
-- `lobby`: sunny bay for the lobby, leaderboard, stats, rules and matchmaking.
-- `waiting`: striped terrace awning while waiting for other players.
+- `lobby`: terrace card game for the lobby, leaderboard, stats and rules.
+- `matching`: departing ocean liner.
+- `waiting`: harbor terrace while waiting for other players.
 - `table`: Riviera compass and coastline throughout dealing, bidding, play, reveal and review.
-- `settlement`: sunset terrace for results.
+- `settlement`: sunset terrace for victory. The defeat outcome selects the blue-hour `scene-defeat` set.
 
 Each scene provides three metadata-free lossy VP8 WebP runtime variants:
 
@@ -31,13 +32,7 @@ Each scene provides three metadata-free lossy VP8 WebP runtime variants:
 
 For the Riviera table, use full-frame resizing (`-resize 1600x900!` at quality 56, `960x540!` at quality 68 and `900x1600!` at quality 66) to keep the compass and edge markings visible.
 
-To regenerate the other runtime scenes from their landscape and portrait masters with ImageMagick:
-
-```sh
-convert "$LANDSCAPE_SRC" -filter Lanczos -resize 960x540^ -gravity center -extent 960x540 -strip -quality 80 -define webp:method=6 web/src/assets/scene-NAME-960.webp
-convert "$LANDSCAPE_SRC" -filter Lanczos -resize 1600x900^ -gravity center -extent 1600x900 -strip -quality 80 -define webp:method=6 web/src/assets/scene-NAME-1600.webp
-convert "$PORTRAIT_SRC" -filter Lanczos -resize 900x1600^ -gravity center -extent 900x1600 -strip -quality 80 -define webp:method=6 web/src/assets/scene-NAME-portrait-900.webp
-```
+For the other scenes, use illustration-only crops without UI. Resize to the target width and extend the canvas downwards with navy (`-gravity north -background '#052449' -extent WIDTHxHEIGHT`). Match the artwork height to `--shore` in app.css. Encode with `-strip -quality 82 -define webp:method=6 -define webp:pass=5 -define webp:target-size=BYTES` using the variant budget minus 2048 bytes.
 
 Check decoded dimensions, payload budgets and scene selection when replacing artwork. Browser and device-specific presentation remains part of manual acceptance.
 
@@ -47,6 +42,7 @@ The live table uses 192 × 192 WebP portraits (quality 80, method 6) by seat. Th
 opponents use `riviera-01` and `riviera-02`, and the local player uses
 `riviera-09`. The role label changes after bidding while portraits stay fixed.
 A failed image falls back to the first Unicode character of the name.
+The waiting room uses seat numbers as fallbacks. Stats and rankings reuse the local portrait. Other ranking portraits are decorative placeholders based on player IDs.
 Use `PlayerInfo.is_bot` to identify bots, never the name or portrait.
 
 ## Lobby music

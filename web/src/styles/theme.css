@@ -1,5 +1,5 @@
 /*
- * Art direction layer (国风 · 墨绿描金).
+ * Art direction layer (地中海航海俱乐部).
  * Loaded after app.css / endGame.css. Refines surfaces and typography, with
  * scoped layout adjustments for settlement actions and compact table chrome.
  * Card dimensions, hand layout and table play regions remain in app.css.
@@ -10,7 +10,6 @@
   --gold-line: rgba(243, 207, 122, .34);
   --gold-line-strong: rgba(243, 207, 122, .62);
   --gold-text: linear-gradient(180deg, #fff3c4 0%, #ffd56e 46%, #d9932c 100%);
-  --vermilion-dark: #7d1a1c;
   --felt-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
   --card-back:
     radial-gradient(circle at 50% 50%, #f6d684 0 2px, #8a1c22 2.5px 5px, transparent 5.5px),
@@ -46,20 +45,26 @@
 
 /* ---------- Shared panels ---------- */
 .lobby-home {
-  background: linear-gradient(transparent 35%, #061a24a6 58%, #081a24a8);
+  background: transparent;
   backdrop-filter: none;
   border: 1px solid #ffffff30;
   box-shadow: none;
 }
 
+.state-panel {
+  width: min(100%, 520px);
+  margin-block: auto 2dvh;
+  overflow-y: auto;
+  align-content: safe center;
+}
 .room-waiting,
 .sub-panel,
 .state-panel,
 .result-panel {
-  background: linear-gradient(#102a30ed, #0c2025ed);
+  background: var(--sea-panel);
   border: 1px solid var(--gold-line-strong);
   box-shadow:
-    inset 0 0 0 3px rgba(7, 20, 16, .7),
+    inset 0 0 0 3px rgba(3, 25, 57, .7),
     inset 0 0 0 4px rgba(243, 207, 122, .16),
     inset 0 1px 0 rgba(255, 241, 198, .14),
     0 24px 60px rgba(0, 0, 0, .42);
@@ -72,7 +77,7 @@
 }
 
 .bottom-nav {
-  background: linear-gradient(180deg, rgba(18, 40, 32, .9), rgba(7, 20, 16, .94));
+  background: var(--sea-panel);
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, .1), 0 12px 30px rgba(0, 0, 0, .35);
 }
 
@@ -81,8 +86,8 @@
 .bottom-nav button:disabled { opacity: .55; }
 
 .bottom-nav button.is-active {
-  color: #3a1f00;
-  background: linear-gradient(180deg, #ffe7a0, #f0b543 60%, #cf8a22);
+  color: white;
+  background: var(--sunset-action);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 4px 12px rgba(160, 96, 16, .35);
   text-shadow: 0 1px 0 rgba(255, 240, 200, .5);
 }
@@ -98,8 +103,8 @@
 
 .primary-action,
 .action-bar .primary-action {
-  color: #3a240c;
-  background: linear-gradient(180deg, #f4d889, #dfb451);
+  color: white;
+  background: var(--sunset-action);
   border-color: #f5dda0;
   text-shadow: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 4px 10px rgba(0, 0, 0, .2);
@@ -113,7 +118,7 @@
 .clear-selection,
 .join-strip button {
   color: #fff3d8;
-  background: linear-gradient(180deg, #24513f, #163c2e);
+  background: var(--sea-control);
   border-color: rgba(243, 207, 122, .35);
   text-shadow: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 3px 8px rgba(0, 0, 0, .18);
@@ -141,11 +146,12 @@
 
 /* ---------- Lobby ---------- */
 .lobby-status {
-  background: linear-gradient(180deg, rgba(20, 44, 36, .88), rgba(7, 20, 16, .9));
+  background: var(--sea-panel);
 }
 
 .quick-card {
-  background: linear-gradient(90deg, #061f31a1, transparent 83%);
+  align-content: end;
+  background: linear-gradient(transparent, #052449b0 85%);
   box-shadow: inset 0 0 0 1px #ffffff38;
 }
 
@@ -164,16 +170,14 @@
 .entry-tile {
   position: relative;
   overflow: hidden;
-  color: #3a2410;
-  background:
-    radial-gradient(ellipse at 100% 0%, rgba(214, 165, 72, .22), transparent 60%),
-    linear-gradient(180deg, #fffaf0, #f1e5c9);
-  box-shadow: inset 0 0 0 1px rgba(185, 132, 48, .45), inset 0 0 0 4px rgba(255, 250, 240, .9), inset 0 0 0 5px rgba(185, 132, 48, .22), 0 10px 22px rgba(0, 0, 0, .28);
+  color: white;
+  background: var(--sea-control);
+  box-shadow: inset 0 0 0 1px #cbe6ff66, 0 4px 10px #00153255;
   transition: transform .16s ease, filter .16s ease;
 }
 
 .entry-tile:active { transform: translateY(1px); }
-.entry-tile span { color: #8a6a3e; }
+.entry-tile span { color: #d4e8ff; }
 
 .entry-tile .icon {
   width: 34px;
@@ -181,20 +185,20 @@
   padding: 7px;
   border-radius: 999px;
   color: #fff6dc;
-  background: linear-gradient(180deg, #d4483e, var(--vermilion-dark));
+  background: var(--sunset-action);
   box-shadow: inset 0 0 0 1.5px rgba(255, 220, 150, .75), 0 3px 8px rgba(125, 26, 28, .35);
 }
 
 .join-strip,
 .room-browser {
-  background: #10253388;
+  background: var(--sea-panel);
   box-shadow: inset 0 0 0 1px rgba(243, 207, 122, .16);
 }
 
 .room-code-panel {
   background:
     radial-gradient(ellipse at 50% 24%, rgba(255, 216, 118, .12), transparent 68%),
-    linear-gradient(160deg, rgba(28, 66, 51, .72), rgba(11, 30, 23, .82));
+    var(--sea-control);
   box-shadow:
     inset 0 0 0 1px rgba(243, 207, 122, .26),
     inset 0 1px 0 rgba(255, 244, 210, .1);
@@ -242,7 +246,7 @@
 .stats-overview {
   background:
     radial-gradient(ellipse at 18% 0%, rgba(255, 216, 118, .1), transparent 62%),
-    linear-gradient(160deg, rgba(26, 62, 48, .72), rgba(10, 28, 22, .82));
+    var(--sea-control);
   box-shadow:
     inset 0 0 0 1px rgba(243, 207, 122, .24),
     inset 0 1px 0 rgba(255, 244, 210, .08);
@@ -373,7 +377,7 @@
 .utility-drawer {
   background:
     linear-gradient(180deg, rgba(255, 230, 160, .05), transparent 30%),
-    linear-gradient(180deg, rgba(14, 32, 26, .98), rgba(6, 18, 14, .98));
+    var(--sea-panel);
   border-color: var(--gold-line-strong);
   box-shadow: inset 0 0 0 3px rgba(6, 18, 14, .7), inset 0 0 0 4px rgba(243, 207, 122, .14), 0 24px 60px rgba(0, 0, 0, .5);
 }
@@ -384,7 +388,7 @@
 /* ---------- Settlement ---------- */
 .result-badge {
   color: #fff3d0;
-  background: linear-gradient(180deg, #d4483e, var(--vermilion-dark));
+  background: var(--sunset-action);
   box-shadow: inset 0 0 0 1px rgba(255, 214, 110, .8), 0 4px 12px rgba(125, 26, 28, .4);
   font-family: var(--font-display);
   letter-spacing: .12em;
@@ -393,9 +397,10 @@
 .result-heading h1 { font-size: clamp(28px, 4vw, 40px); }
 .result-heading p { color: rgba(255, 238, 200, .78); }
 
-.result-screen[data-outcome="victory"] .result-panel {
+.result-screen[data-outcome] .result-panel {
+  background: var(--sea-panel);
   box-shadow:
-    inset 0 0 0 3px rgba(7, 20, 16, .7),
+    inset 0 0 0 3px rgba(3, 25, 57, .7),
     inset 0 0 0 4px rgba(243, 207, 122, .22),
     0 0 60px rgba(255, 196, 80, .18),
     0 24px 60px rgba(0, 0, 0, .42);
@@ -428,7 +433,7 @@
 
 /* ---------- Toasts & scrollbars ---------- */
 .connection-toast {
-  background: linear-gradient(180deg, rgba(18, 40, 32, .95), rgba(7, 20, 16, .95));
+  background: var(--sea-panel);
   box-shadow: inset 0 0 0 1px var(--gold-line), 0 10px 24px rgba(0, 0, 0, .35);
 }
 
@@ -485,10 +490,46 @@
 .history-cards { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; width: 100%; }
 .history-cards .card { flex: none; }
 .rules-panel { line-height: 1.7; color: #ecf2ec; }
-.lobby-screen > .rules-panel { overflow: auto; min-height: 0; background: #102c23; padding: 16px; border-radius: 12px; }
+.lobby-screen > .rules-panel { overflow: auto; min-height: 0; background: var(--sea); padding: 16px; border-radius: 12px; }
 .result-heading h1, .result-screen[data-outcome="defeat"] .result-heading h1 {
   background: none; color: #ffebae; -webkit-text-fill-color: currentColor;
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .table-screen, .table-arena { gap: 2px; }
+}
+
+@media (orientation: landscape) {
+  .result-screen[data-outcome] .result-panel {
+    width: min(52%, 680px);
+    margin-right: 2%;
+  }
+  .sub-panel { height: min(100%, 61dvh); margin-bottom: 0; }
+  .room-waiting { margin-bottom: 3dvh; }
+}
+@media (orientation: portrait) {
+  .result-screen[data-outcome] {
+    padding-top: min(43vw, 23dvh);
+    align-items: start;
+  }
+  .result-screen[data-outcome] .result-panel { margin-top: 0; }
+}
+@media (orientation: portrait) and (max-height: 620px) {
+  .result-panel { padding: 8px; gap: 6px; }
+  .result-heading { gap: 4px; font-size: 13px; }
+  .result-breakdown { padding: 4px; }
+}
+@media (orientation: portrait) {
+  .lobby-home { padding-top: min(39vw, 20dvh); }
+  .room-waiting { margin-bottom: 0; }
+  .sub-panel { height: calc(100% - min(36vw, 16dvh)); margin-bottom: 0; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .result-heading { grid-template-columns: auto auto minmax(0, 1fr); }
+  .result-panel { padding: 8px; gap: 6px; }
+  .result-breakdown { padding: 4px; }
+  .result-breakdown p { font-size: 12px; }
+  .state-panel { gap: 4px; padding: 8px; font-size: 13px; margin-bottom: 0; }
+  .state-panel .spinner { display: none; }
+  .sub-panel { height: 100%; }
+  .room-waiting { margin-bottom: 0; }
 }

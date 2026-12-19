@@ -6,17 +6,19 @@
   flex-direction: column;
   color: var(--text);
   /* Decorative only: keep a dark, scene-matched fallback while the image loads. */
-  background-color: #19373b;
+  background-color: var(--sea);
   --small: url('../assets/scene-lobby-960.webp');
   --wide: url('../assets/scene-lobby-1600.webp');
   --portrait: url('../assets/scene-lobby-portrait-900.webp');
   background-image: var(--small);
-  background-position: center;
-  background-size: cover;
+  background-position: center top;
+  background-size: 100% auto;
+  --shore: 28.8vw;
   background-repeat: no-repeat;
 }
 
 .app-shell[data-scene="waiting"] {
+  --shore: 24.7vw;
   --small: url('../assets/scene-waiting-960.webp');
   --wide: url('../assets/scene-waiting-1600.webp');
   --portrait: url('../assets/scene-waiting-portrait-900.webp');
@@ -36,6 +38,19 @@
   --portrait: url('../assets/scene-settlement-portrait-900.webp');
 }
 
+.app-shell[data-scene="matching"] {
+  --shore: 31.3vw;
+  --small: url('../assets/scene-matching-960.webp');
+  --wide: url('../assets/scene-matching-1600.webp');
+  --portrait: url('../assets/scene-matching-portrait-900.webp');
+}
+
+.app-shell[data-scene="settlement"]:has([data-outcome="defeat"]) {
+  --small: url('../assets/scene-defeat-960.webp');
+  --wide: url('../assets/scene-defeat-1600.webp');
+  --portrait: url('../assets/scene-defeat-portrait-900.webp');
+}
+
 @media (min-width: 961px) {
   .app-shell {
     background-image: var(--wide);
@@ -45,6 +60,13 @@
 @media (orientation: portrait) {
   .app-shell {
     background-image: var(--portrait);
+    --shore: 53.7vw;
+  }
+  .app-shell[data-scene="matching"] { --shore: 45.7vw; }
+  .app-shell[data-scene="waiting"] { --shore: 96vw; }
+  .app-shell:not([data-scene="table"], [data-scene="settlement"]) {
+    background-position: center 56px;
+    --top: 56px;
   }
 }
 
@@ -54,7 +76,8 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(#041621d9, transparent 15%, transparent 75%, #061e2d55);
+  background: linear-gradient(#041621bd, transparent 12%),
+    linear-gradient(transparent calc(var(--top, 0px) + var(--shore) * .74), var(--sea) calc(var(--top, 0px) + var(--shore)));
 }
 
 /* ---------- Notices & Toasts ---------- */
@@ -108,7 +131,7 @@
 }
 
 @media (max-width: 600px) {
-  .app-shell[data-scene="lobby"] .connection-toast {
+  .app-shell:is([data-scene="lobby"], [data-scene="matching"]) .connection-toast {
     position: static;
     transform: none;
     align-self: stretch;

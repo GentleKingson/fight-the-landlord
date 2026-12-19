@@ -10,6 +10,9 @@ import { Icon } from '../../shared/ui/Icon';
 import { useImeSafeEnter } from '../../shared/ui/imeSafeSubmit';
 import { RulesPanel } from '../../shared/ui/RulesPanel';
 import { useLobbyRequest } from './useLobbyRequest';
+import { PlayerAvatar } from '../table/PlayerAvatar';
+import { BOT_AVATARS } from '../table/botAvatars';
+import selfAvatar from '../../assets/riviera-09.webp';
 import landlordLogo from '../../assets/landlord-logo-176.webp';
 
 /** Props for lobby components that communicate over the game socket. */
@@ -614,7 +617,12 @@ function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
                 className={`seat-row${player?.id === playerId ? ' is-me' : ''}${!player ? ' is-empty' : ''}`}
                 key={index}
               >
-                <span>{index + 1}</span>
+                {player ? (
+                  <PlayerAvatar
+                    name={String(index + 1)}
+                    src={player.id === playerId ? selfAvatar : BOT_AVATARS[index === ((me?.seat ?? 0) + 2) % 3 ? 0 : 1]}
+                  />
+                ) : <span>{index + 1}</span>}
                 <strong>{player?.name || '等待加入'}</strong>
                 {player ? (
                   <em>
@@ -816,6 +824,7 @@ function LeaderboardPanel({ socket }: LobbyProps) {
             {entries.map((entry, index) => {
               const rank = entry.rank || index + 1;
               const isMe = Boolean(playerId && entry.player_id === playerId);
+              const avatarKey = entry.player_id || entry.player_name;
               const wins = entry.wins ?? 0;
               const winRate = Number.isFinite(entry.win_rate) ? entry.win_rate : 0;
               return (
@@ -825,6 +834,7 @@ function LeaderboardPanel({ socket }: LobbyProps) {
                 >
                   <span className="ranking-rank">{rank <= 3 ? rank : `#${rank}`}</span>
                   <div className="ranking-player">
+                    <PlayerAvatar name={entry.player_name} src={isMe ? selfAvatar : BOT_AVATARS[avatarKey.charCodeAt(avatarKey.length - 1) % BOT_AVATARS.length]} />
                     <strong>{entry.player_name}</strong>
                     {isMe ? <small className="me-tag">我</small> : null}
                   </div>
@@ -931,9 +941,7 @@ function StatsPanel({ socket }: LobbyProps) {
         <div className="stats-dashboard">
           <div className="stats-overview">
             <div className="stats-identity">
-              <span className="player-avatar stats-avatar" aria-hidden="true">
-                {Array.from(displayName || '牌')[0]}
-              </span>
+              <PlayerAvatar name={displayName || '牌'} src={selfAvatar} />
               <div className="stats-identity__copy">
                 <div className="stats-identity__row">
                   <h3>{displayName || '当前玩家'}</h3>
