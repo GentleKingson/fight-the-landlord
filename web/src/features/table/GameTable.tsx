@@ -1,3 +1,4 @@
+import { EndBoard, GameEnd } from './GameEnd';
 import { UtilityDrawerPanel } from './UtilityDrawer';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SoundToggle } from '../../audio/SoundToggle';
@@ -17,8 +18,7 @@ import { DealAnimation } from './DealAnimation';
 import { PlayerAvatar } from './PlayerAvatar';
 import { BOT_AVATARS } from './botAvatars';
 import { useDealPresentation } from './useDealPresentation';
-
-const [farmer, lord] = BOT_AVATARS;
+import selfAvatar from '../../assets/riviera-09.webp';
 
 /** Props for the main live game table view. */
 export interface GameTableProps {
@@ -57,6 +57,7 @@ interface SeatPanelProps {
 }
 
 interface PlayerBadgeProps {
+  side: SeatPanelProps['side'];
   player: PlayerInfo;
   active: boolean;
   action?: SeatAction;
@@ -92,19 +93,19 @@ function seatActionLabel(action?: SeatAction): string {
 
 /** Renders the active Dou Dizhu table across dealing, bidding, and card-play phases. */
 export function GameTable({ socket }: GameTableProps) {
-  const playerId = useAppStore((state) => state.playerId);
-  const players = useAppStore((state) => state.players);
+  const end = useAppStore((state) => state.endSnapshot);
+  const playerId = useAppStore((state) => end?.playerId ?? state.playerId);
+  const players = useAppStore((state) => end?.players ?? state.players);
   const phase = useAppStore((state) => state.phase);
   const currentTurn = useAppStore((state) => state.currentTurn);
   const bottomCards = useAppStore((state) => state.bottomCards);
   const bottomCardsRevealed = useAppStore((state) => state.bottomCardsRevealed);
   const seatActions = useAppStore((state) => state.seatActions);
   const targetPlayerId = useAppStore(selectTargetPlayerId);
-  const lastPlayedBy = useAppStore((state) => state.lastPlayedBy);
-  const baseScore = useAppStore((state) => state.baseScore);
-  const multiplier = useAppStore((state) => state.multiplier);
+  const baseScore = useAppStore((state) => end?.baseScore ?? state.baseScore);
+  const multiplier = useAppStore((state) => end?.finalMultiplier ?? state.multiplier);
   const tier = useAppStore((state) => state.matchMode === 'practice' && state.defaultTier && state.practiceTier);
-  const roomCode = useAppStore((state) => state.roomCode);
+  const roomCode = useAppStore((state) => end?.roomCode ?? state.roomCode);
   const connected = useAppStore(isReady);
   const syncing = useAppStore((state) => state.syncing);
   const probing = useAppStore((state) => state.probing);
@@ -117,7 +118,10 @@ export function GameTable({ socket }: GameTableProps) {
   const seats = useMemo(() => arrangeSeats(players, playerId), [players, playerId]);
   const mustPlay = useAppStore((state) => state.mustPlay);
   const isGrabTurn = useAppStore((state) => state.isGrabTurn);
-  const focusPlayerId = phase === 'game_over' ? lastPlayedBy : targetPlayerId;
+  const focusPlayerId = end?.winnerId ?? targetPlayerId;
+  const bothOpponents = seats.left && seats.right &&
+    (targetPlayerId === seats.left.id || targetPlayerId === seats.right.id) &&
+    seatActions[seats.left.id]?.type === 'play' && seatActions[seats.right.id]?.type === 'play';
   const isBidding = phase === 'bidding' || phase === 'dealing';
 
   return (
@@ -158,7 +162,7 @@ export function GameTable({ socket }: GameTableProps) {
             side="left"
             played={focusPlayerId === seats.left?.id}
             active={!turnPaused && currentTurn === seats.left?.id}
-            action={seats.left ? seatActions[seats.left.id] : undefined}
+            action={!end && seats.left ? seatActions[seats.left.id] : undefined}
           />
           <TurnBanner />
           <SeatPanel
@@ -166,46 +170,50 @@ export function GameTable({ socket }: GameTableProps) {
             side="right"
             played={focusPlayerId === seats.right?.id}
             active={!turnPaused && currentTurn === seats.right?.id}
-            action={seats.right ? seatActions[seats.right.id] : undefined}
+            action={!end && seats.right ? seatActions[seats.right.id] : undefined}
           />
         </div>
 
-        <div className="felt-table">
-          {phase === 'dealing' ? (
-            <div className="deal-origin" />
-          ) : phase === 'bidding' ? (
-            <div className="table-center-hint">{isMyTurn ? '轮到你' : '等待其他玩家'}{isGrabTurn ? '抢' : '叫'}地主</div>
-          ) : (
-            <>
-              {mustPlay && <div className="table-center-hint">{isMyTurn ? '请首出' : '等待首出'}</div>}
-              <SeatPlayedCards
-                player={seats.left}
-                action={seats.left ? seatActions[seats.left.id] : undefined}
-                side="left"
-                focusPlayerId={focusPlayerId}
-              />
-              <SeatPlayedCards
-                player={seats.me}
-                action={seats.me ? seatActions[seats.me.id] : undefined}
-                side="me"
-                focusPlayerId={focusPlayerId}
-              />
-              <SeatPlayedCards
-                player={seats.right}
-                action={seats.right ? seatActions[seats.right.id] : undefined}
-                side="right"
-                focusPlayerId={focusPlayerId}
-              />
-            </>
-          )}
-        </div>
+        {end ? <EndBoard left={seats.left} right={seats.right} snapshot={end} /> : phase !== 'game_over' && (
+          <div className={`felt-table${bothOpponents ? ' felt-table--both' : ''}`}>
+            {phase === 'dealing' ? (
+              <div className="deal-origin" />
+            ) : phase === 'bidding' ? (
+              <div className="table-center-hint">{isMyTurn ? '轮到你' : '等待其他玩家'}{isGrabTurn ? '抢' : '叫'}地主</div>
+            ) : (
+              <>
+                {mustPlay && <div className="table-center-hint">{isMyTurn ? '请首出' : '等待首出'}</div>}
+                <SeatPlayedCards
+                  player={seats.left}
+                  action={seats.left ? seatActions[seats.left.id] : undefined}
+                  side="left"
+                  focusPlayerId={focusPlayerId}
+                />
+                <SeatPlayedCards
+                  player={seats.me}
+                  action={seats.me ? seatActions[seats.me.id] : undefined}
+                  side="me"
+                  focusPlayerId={focusPlayerId}
+                />
+                <SeatPlayedCards
+                  player={seats.right}
+                  action={seats.right ? seatActions[seats.right.id] : undefined}
+                  side="right"
+                  focusPlayerId={focusPlayerId}
+                />
+              </>
+            )}
+          </div>
+        )}
       </section>
 
       <PlayerHand phase={phase} active={isMyTurn} played={focusPlayerId === playerId}>
-        <PlayerAvatar name={seats.me?.name || '我'} src={!isBidding && seats.me?.is_landlord ? lord : farmer} />
+        <PlayerAvatar name={seats.me?.name || '我'} src={selfAvatar} />
         <strong>{seats.me?.name || '我'} · {isBidding ? '待定' : seats.me?.is_landlord ? '地主' : '农民'}</strong>
       </PlayerHand>
-      {phase !== 'dealing' && <ActionBar socket={socket} isMyTurn={isMyTurn} phase={phase} />}
+      {phase === 'game_over' ? <GameEnd /> : phase !== 'dealing' && (
+        <ActionBar socket={socket} isMyTurn={isMyTurn} phase={phase} />
+      )}
       <UtilityDrawerPanel
         key={roomCode}
         drawer={drawer}
@@ -224,7 +232,9 @@ function PlayerHand({ phase, active, played, children }: {
   children: React.ReactNode;
 }) {
   const turnToken = useAppStore((state) => state.turnToken);
-  const hand = useAppStore((state) => state.hand);
+  const end = useAppStore((state) => state.endSnapshot);
+  const remaining = end?.playerHands.find((item) => item.player_id === end.playerId);
+  const hand = useAppStore((state) => remaining?.cards ?? state.hand);
   const deal = useAppStore((state) => state.deal);
   const presentation = useDealPresentation(phase === 'dealing' ? deal : null, hand.length);
   const selectedCards = useAppStore((state) => state.selectedCards);
@@ -235,16 +245,19 @@ function PlayerHand({ phase, active, played, children }: {
       <div className={`hand-heading${active ? ' is-active' : ''}${played ? ' has-played' : ''}`}>
         {children}
         <span className={phase === 'playing' && hand.length <= 2 ? 'cards-warning' : undefined}>
-          {phase === 'playing' && hand.length <= 2 ? '⚠ ' : ''}手牌 {presentation.visibleCount} 张
+          {end?.winnerId && end.winnerId === end.playerId ? '已出完' : (
+            <>{phase === 'playing' && hand.length <= 2 ? '⚠ ' : ''}手牌 {presentation.visibleCount} 张</>
+          )}
         </span>
       </div>
-      <section className="hand-zone">
+      <section className="hand-zone" aria-label={end ? '我剩余手牌' : undefined}>
         <Hand
           cards={hand}
           turnToken={turnToken}
           visibleCount={presentation.visibleCount}
           selected={selectedCards}
           disabled={phase !== 'playing'}
+          revealed={phase === 'game_over'}
           onToggle={toggleCard}
           onRangeSelect={setSelection}
         />
@@ -333,19 +346,19 @@ function SeatPanel({ player, side, active, action, played }: SeatPanelProps) {
   }
   return (
     <aside className={`seat-panel seat-panel--${side} ${played ? 'has-played' : ''}`}>
-      <PlayerBadge player={player} active={active} action={action} />
+      <PlayerBadge side={side} player={player} active={active} action={action} />
     </aside>
   );
 }
 
-function PlayerBadge({ player, active, action }: PlayerBadgeProps) {
+function PlayerBadge({ side, player, active, action }: PlayerBadgeProps) {
   const phase = useAppStore((state) => state.phase);
   const pendingRole = phase === 'dealing' || phase === 'bidding';
   const low = phase === 'playing' && player.cards_count > 0 && player.cards_count <= 2;
   const actionLabel = seatActionLabel(action);
   return (
     <div className={`player-badge ${active ? 'is-active' : ''} ${player.is_landlord ? 'is-landlord' : ''}`}>
-      <PlayerAvatar name={player.name} src={!pendingRole && player.is_landlord ? lord : farmer} />
+      <PlayerAvatar name={player.name} src={BOT_AVATARS[side === 'left' ? 0 : 1]} />
       <div className="player-info">
         <div className="player-identity">
           <strong title={player.name}>{player.name}</strong>
@@ -399,8 +412,8 @@ function TurnBanner() {
     return (
       <div className="turn-banner" role="status">
         <div className="turn-banner__copy">
-          <strong>{winnerName} 获胜</strong>
-          <span>本局已结束，即将显示结算</span>
+          <strong>{winnerName ? `${winnerName} 获胜` : '等待结算'}</strong>
+          <span>本局已结束</span>
         </div>
       </div>
     );
@@ -531,8 +544,6 @@ function ActionBar({ socket, isMyTurn, phase }: ActionBarProps) {
       tableMessage: `提示 ${index + 1}/${suggestions.length}：${summarizeHand(suggestions[index])}${suggestions.length > 1 ? ' · 再点切换' : ''}`
     });
   }
-
-  if (phase === 'game_over') return null;
 
   if (phase === 'bidding') {
     return (

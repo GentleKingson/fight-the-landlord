@@ -2,12 +2,27 @@
   display: none;
 }
 
-.played-seat--focus {
+.played-seat--focus,
+.felt-table--both :is(.played-seat--left, .played-seat--right) {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
+}
+
+.felt-table--both :is(.played-seat--left, .played-seat--right) {
+  container-type: size;
+}
+
+@media (orientation: landscape) {
+  .felt-table--both .played-seat--left { right: 50%; --played-dir: 0; }
+  .felt-table--both .played-seat--right { left: 50%; --played-dir: 0; }
+}
+
+@media (orientation: portrait) {
+  .felt-table--both .played-seat--left { bottom: 50%; }
+  .felt-table--both .played-seat--right { top: 50%; }
 }
 
 .played-seat--left { --played-dir: -1; --played-align: flex-start; }

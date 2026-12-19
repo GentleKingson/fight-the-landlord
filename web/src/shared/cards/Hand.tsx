@@ -18,6 +18,7 @@ export interface HandProps {
   visibleCount?: number;
   selected: Set<string>;
   disabled?: boolean;
+  revealed?: boolean;
   onToggle: (key: string) => void;
   onRangeSelect: (keys: string[]) => void;
 }
@@ -71,10 +72,12 @@ export function Hand({
   turnToken,
   visibleCount = cards.length,
   selected,
-  disabled = false,
+  revealed = false,
+  disabled: inactive = false,
   onToggle,
   onRangeSelect
 }: HandProps) {
+  const disabled = revealed || inactive;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const lastPointerDownIndex = useRef<number | null>(null);
   const sameCardPointerDown = useRef(false);
@@ -105,8 +108,10 @@ export function Hand({
   const keys = useMemo(() => layout.map((item) => item.key), [layout]);
   const exposedCount = Math.max(0, Math.min(layout.length, visibleCount));
   const readOnlyFaces = useMemo(() => disabled ? layout.map(({ card, key }) => (
-    <Card key={key} as="option" card={card} selected={selected.has(key)} disabled tabIndex={-1} />
-  )) : null, [disabled, layout, selected]);
+    revealed ? <Card key={key} card={card} /> : (
+      <Card key={key} as="option" card={card} selected={selected.has(key)} disabled tabIndex={-1} />
+    )
+  )) : null, [disabled, layout, revealed, selected]);
 
   // A snapshot can replace the hand with identical cards in a different turn.
   useLayoutEffect(() => {
@@ -253,9 +258,9 @@ export function Hand({
         '--landscape-width': `${metrics.landscapeWidth}px`,
         '--landscape-step': `${metrics.landscapeStep}px`
       } as CSSProperties}
-      role={exposedCount > 0 ? 'listbox' : 'group'}
+      role={!revealed && exposedCount > 0 ? 'listbox' : 'group'}
       aria-label="手牌"
-      aria-multiselectable={exposedCount > 0 ? true : undefined}
+      aria-multiselectable={!revealed && exposedCount > 0 ? true : undefined}
       aria-disabled={disabled || undefined}
       onKeyDown={handleSpatialKeyDown}
       onBlur={() => { spaceKey.current = null; }}

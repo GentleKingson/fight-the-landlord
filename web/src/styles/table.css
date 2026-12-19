@@ -376,15 +376,13 @@
   border-radius: 99px;
   font-size: 14px;
   border: 1px solid #b9d8ff52;
-  color: #183d62;
-  background: linear-gradient(#e1edf8, #b5cbe1);
+  color: #fff;
+  background: #12467b;
   box-shadow: inset 0 1px #ffffff70, 0 2px 4px #04182d55;
 }
 /* Extend the hit area to the full 44px row, including the button border. */
 .action-bar button::after { content: ''; position: absolute; inset: -5px -1px; }
-.live-table .action-bar .primary-action { background: linear-gradient(#ffdf7c, #ffba33); color: #532e04; }
-.live-table .action-bar .secondary-action--green { background: linear-gradient(#96d6ff, #62b5f3); }
-.live-table .action-bar:not(.action-bar--bidding) .secondary-action--muted:enabled { background: #14406b; color: #dbeeff; }
+.live-table .action-bar .primary-action { background: #bf3906; color: #fff; }
 .live-table .action-bar button:disabled { background: #213f60; color: #a2b9d1; box-shadow: none; border-color: #98c3eb30; }
 
 .action-bar--bidding > span {
@@ -486,6 +484,12 @@
     grid-template-columns: minmax(0, 1fr) min(54%, 480px) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto auto;
     column-gap: 4px;
+  }
+  .seat-panel .player-info,
+  .turn-banner {
+    background: #052347ed;
+    box-shadow: 0 0 0 4px #052347ed;
+    border-radius: 4px;
   }
   .hand-heading { padding-left: 6px; min-width: 0; }
   .turn-banner { display: flex; justify-content: center; align-items: center; gap: 8px; }

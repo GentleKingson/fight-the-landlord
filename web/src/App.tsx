@@ -7,7 +7,6 @@ import { cardSoundUrls } from './audio/cardSounds';
 import { connectBackgroundMusic } from './audio/backgroundMusic';
 import { connectGameAudio } from './audio/connectGameAudio';
 import { Lobby } from './features/lobby/Lobby';
-import { GameEnd } from './features/table/GameEnd';
 import { GameResult } from './features/table/GameResult';
 import { GameTable } from './features/table/GameTable';
 import { resolveBackgroundScene } from './shared/ui/backgroundScene';
@@ -53,7 +52,8 @@ export function App({ demo = null }: AppProps) {
   const submission = useAppStore((state) => state.submission);
   const submissionMessage = useAppStore((state) => state.submissionMessage);
   const maintenance = useAppStore((state) => state.maintenance);
-  const scene = resolveBackgroundScene(phase);
+  const settlement = phase === 'game_over' && endView === 'result';
+  const scene = phase === 'game_over' && !settlement ? 'table' : resolveBackgroundScene(phase);
 
   useEffect(() => {
     if (demo || (scene !== 'lobby' && scene !== 'waiting')) return;
@@ -166,13 +166,9 @@ export function App({ demo = null }: AppProps) {
           </button>
         </div>
       ) : null}
-      {phase === 'game_over' ? (
-        endView === 'result' ? (
-          <GameResult socket={socket} />
-        ) : (
-          <GameEnd />
-        )
-      ) : phase === 'dealing' || phase === 'bidding' || phase === 'playing' ? (
+      {settlement ? (
+        <GameResult socket={socket} />
+      ) : phase === 'dealing' || phase === 'bidding' || phase === 'playing' || phase === 'game_over' ? (
         <GameTable socket={socket} />
       ) : (
         <Lobby socket={socket} />

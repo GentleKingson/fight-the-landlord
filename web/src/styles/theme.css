@@ -24,7 +24,7 @@
 .quick-card h2,
 .sub-panel h2,
 .result-heading h1,
-.end-table__heading h1 {
+.end-table__footer h1 {
   font-family: var(--font-display);
   letter-spacing: .04em;
 }
@@ -67,7 +67,6 @@
 
 .lobby-status,
 .bottom-nav,
-.end-table__heading,
 .end-table__footer {
   border-color: var(--gold-line);
 }
@@ -298,7 +297,6 @@
 }
 
 .table-arena > * { position: relative; z-index: 1; }
-.end-table__board::after { display: none; }
 
 .player-avatar {
   background: radial-gradient(circle at 35% 30%, #4fae7c, #1d6343 70%);
@@ -337,13 +335,13 @@
   filter: brightness(1.04);
 }
 
-:where(.end-table, .utility-drawer) .card.is-joker {
+:where(.end-table__cards, .utility-drawer) .card.is-joker {
   background:
     radial-gradient(ellipse at 70% 80%, rgba(214, 160, 60, .22), transparent 60%),
     linear-gradient(160deg, #fffdf7 0%, #f6edd8 60%, #eadbb9 100%);
 }
 
-:where(.end-table, .utility-drawer) .card.is-joker.card--red .card__joker-art {
+:where(.end-table__cards, .utility-drawer) .card.is-joker.card--red .card__joker-art {
   background: linear-gradient(180deg, #ffcf5a, #e04a2c 60%, #9c1d1d);
   -webkit-background-clip: text;
   background-clip: text;
@@ -351,7 +349,7 @@
   filter: drop-shadow(0 1px 1px rgba(120, 20, 20, .35));
 }
 
-:where(.end-table, .utility-drawer) .card.is-joker.card--black .card__joker-art {
+:where(.end-table__cards, .utility-drawer) .card.is-joker.card--black .card__joker-art {
   background: linear-gradient(180deg, #6b7a8a, #1a222b 70%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -440,8 +438,7 @@
 .sub-panel > .rules-panel,
 .history-list,
 .utility-drawer > .counter-grid,
-.utility-drawer > .rules-panel,
-.end-table__board {
+.utility-drawer > .rules-panel {
   scrollbar-width: thin;
   scrollbar-color: rgba(243, 207, 122, .4) transparent;
 }

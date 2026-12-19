@@ -1,4 +1,5 @@
-import lobbyMusic from '../assets/audio/lobby/bgm_welcome.mp3?url&no-inline';
+import lobbyOpus from '../assets/audio/lobby/bgm_welcome.ogg?url&no-inline';
+import lobbyMp3 from '../assets/audio/lobby/bgm_welcome.mp3?url&no-inline';
 import type { Phase } from '../stores/types';
 import { useAppStore } from '../stores/appStore';
 import { gameAudio, SFX_VOLUME, type GameAudio } from './gameAudio';
@@ -37,7 +38,7 @@ export function connectBackgroundMusic(audio: GameAudio = gameAudio): () => void
     }
     if (!sourceLoaded) {
       sourceLoaded = true;
-      music.src = lobbyMusic;
+      music.src = music.canPlayType?.('audio/ogg; codecs="opus"') ? lobbyOpus : lobbyMp3;
     }
     if (music.paused) {
       try {

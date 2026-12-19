@@ -23,6 +23,8 @@
 }
 
 .app-shell[data-scene="table"] {
+  background-size: 100% 100%;
+  background-color: #06234a;
   --small: url('../assets/scene-table-960.webp');
   --wide: url('../assets/scene-table-1600.webp');
   --portrait: url('../assets/scene-table-portrait-900.webp');

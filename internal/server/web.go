@@ -338,6 +338,8 @@ func webMimeType(relPath string) string {
 		return "image/png"
 	case ".ico":
 		return "image/x-icon"
+	case ".ogg":
+		return "audio/ogg"
 	case ".mp3":
 		return "audio/mpeg"
 	case ".wasm":
