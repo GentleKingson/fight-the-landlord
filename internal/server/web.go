@@ -332,6 +332,8 @@ func webMimeType(relPath string) string {
 		return "application/manifest+json; charset=utf-8"
 	case ".svg":
 		return "image/svg+xml"
+	case ".avif":
+		return "image/avif"
 	case ".webp":
 		return "image/webp"
 	case ".png":

@@ -10,16 +10,22 @@
 | table.png | 1672 × 941 | 横屏牌桌 |
 | table-portrait.png | 853 × 1844 | 竖屏牌桌 |
 
-两张拼版各取 1774 × 439 区域，左上角分别为 (0, 1) 和 (0, 446)。二次裁切与深蓝补底规则见 export.sh。背景渐变由客户端 CSS 绘制。制作更高清的版本时注意条幅的实际像素高度。
+两张拼版各取 1774 × 439 区域，左上角分别为 (0, 1) 和 (0, 446)。二次裁切规则见 `export.sh`。脚本保留原生裁切分辨率（不再放大 `lobby`/`matching`/`settlement`/`defeat`、不压扁 `table-portrait`、不裁掉 `waiting-portrait`），去掉非牌桌横/竖条幅的纯 `#052449` 填充底，由 CSS `background-color: var(--sea)` 承接。
 
 ## 复现现有资源
 
-在解压目录运行以下命令。需要 Bash 与 ImageMagick（本次使用 7.1.1-43 Q16，提供 convert 命令）。脚本会新建并输出独立目录，保留现有文件。切换到该目录后执行最后一条校验命令。
+需要 Bash、ImageMagick（`magick` 或 `convert`）与带 `libaom-av1` 的 FFmpeg。`export.sh` 可选传入目标目录（默认新建临时目录），输出 18 张 AVIF 4:4:4 主力图（完整 BT.709/sRGB full-range `nclx` 标签）和 18 张 WebP `sharp-yuv` 兜底图。
 
 ```sh
 sha256sum -c SHA256SUMS
 output=$(bash export.sh)
-(cd "$output" && sha256sum -c ../WEBP-SHA256SUMS)
+(cd "$output" && sha256sum -c ../ASSETS-SHA256SUMS)
 ```
 
-本次 18 个 WebP 均与仓库文件逐字节一致。其他版本的编码器可能生成不同字节。
+直接覆盖到仓库运行时目录：
+
+```sh
+bash export.sh ../../../web/src/assets
+```
+
+不同版本的 `libaom-av1` / `libwebp` 编码器可能生成不同字节。

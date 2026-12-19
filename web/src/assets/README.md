@@ -22,19 +22,25 @@ The outer `.app-shell` switches `data-scene` with the game phase:
 - `table`: Riviera compass and coastline throughout dealing, bidding, play, reveal and review.
 - `settlement`: sunset terrace for victory. The defeat outcome selects the blue-hour `scene-defeat` set.
 
-Each scene provides three metadata-free lossy VP8 WebP runtime variants:
+Each scene provides three viewport variants in two formats: **AVIF 4:4:4** (`yuv444p`, full-range BT.709/sRGB `nclx`) as the primary asset and **WebP** (`sharp-yuv`, `method=6`) as fallback, selected via CSS `image-set()`. Filenames keep the legacy `-960` / `-1600` / `-portrait-900` suffixes while storing native master crops without upscaling or distortion:
 
-- `scene-*-960.webp`: 960 × 540 (40 KiB budget), for landscape viewports up to 960 CSS pixels wide.
-- `scene-*-1600.webp`: 1600 × 900 (72 KiB budget), for wider desktop/landscape viewports.
-- `scene-*-portrait-900.webp`: 900 × 1600 (60 KiB budget), for portrait viewports (`orientation: portrait`).
+- `lobby`, `settlement`, `defeat`: `1520 × 439` (`1600`), `960 × 277` (`960`), `816 × 439` (`portrait-900`).
+- `matching`: `1400 × 439` (`1600`), `960 × 301` (`960`), `960 × 439` (`portrait-900`).
+- `waiting`: `1774 × 439` (`1600`), `960 × 238` (`960`), `852 × 1847` (`portrait-900`, full height preserved).
+- `table`: `1672 × 941` (`1600`), `960 × 540` (`960`), `853 × 1844` (`portrait-900`, original 9:19.5 ratio preserved).
 
-`.app-shell::before` adds an isolated, non-interactive (`pointer-events: none; z-index: -1`) edge-contrast veil behind content so headers, navigation bars, and panels remain legible across aspect ratios without layout boxes or input interception. Each viewport requests only the single variant matching the active scene and orientation; Vite emits hashed `/assets/` URLs compatible with the Go static server.
+Non-table banner crops omit the solid `#052449` lower canvas; `app.css` fills below the image with `background-color: var(--sea)` and matches each artwork height via `--shore`. Encode parameters in `docs/riviera/masters/export.sh`:
 
-For the Riviera table, use full-frame resizing (`-resize 1600x900!` at quality 56, `960x540!` at quality 68 and `900x1600!` at quality 66) to keep the compass and edge markings visible.
+- `table`: AVIF 4:4:4 `crf=22` (`cpu-used 4`), WebP `q=78` `sharp-yuv`.
+- Other scenes: AVIF 4:4:4 `crf=26` (`cpu-used 4`), WebP `q=75` `sharp-yuv`.
 
-For the other scenes, use illustration-only crops without UI. Resize to the target width and extend the canvas downwards with navy (`-gravity north -background '#052449' -extent WIDTHxHEIGHT`). Match the artwork height to `--shore` in app.css. Encode with `-strip -quality 82 -define webp:method=6 -define webp:pass=5 -define webp:target-size=BYTES` using the variant budget minus 2048 bytes.
+Regenerate all 36 runtime files from the repository root:
 
-Check decoded dimensions, payload budgets and scene selection when replacing artwork. Browser and device-specific presentation remains part of manual acceptance.
+```sh
+bash docs/riviera/masters/export.sh web/src/assets
+```
+
+`@media` rules in `app.css`, `index.html`, and `App.tsx` switch to the `wide` variant on `(min-width: 961px)` or high-density landscape screens `(orientation: landscape) and (min-resolution: 2dppx)`. `.app-shell::before` adds the edge-contrast veil behind content (`pointer-events: none; z-index: -1`). Each browser downloads only the single matching AVIF (or WebP fallback) per active scene.
 
 ## Table portraits
 

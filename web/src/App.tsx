@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { preload } from 'react-dom';
-import tableSmall from './assets/scene-table-960.webp';
-import tableWide from './assets/scene-table-1600.webp';
-import tablePortrait from './assets/scene-table-portrait-900.webp';
+import tableSmall from './assets/scene-table-960.avif';
+import tableWide from './assets/scene-table-1600.avif';
+import tablePortrait from './assets/scene-table-portrait-900.avif';
 import { cardSoundUrls } from './audio/cardSounds';
 import { connectBackgroundMusic } from './audio/backgroundMusic';
 import { connectGameAudio } from './audio/connectGameAudio';
@@ -57,9 +57,10 @@ export function App({ demo = null }: AppProps) {
 
   useEffect(() => {
     if (demo || (scene !== 'lobby' && scene !== 'waiting')) return;
+    const highResLandscape = window.matchMedia?.('(orientation: landscape) and (min-resolution: 2dppx)').matches;
     const table = window.matchMedia?.('(orientation: portrait)').matches ? tablePortrait
-      : window.innerWidth >= 961 ? tableWide : tableSmall;
-    preload(table, { as: 'image', fetchPriority: 'low' });
+      : window.innerWidth >= 961 || highResLandscape ? tableWide : tableSmall;
+    preload(table, { as: 'image', type: 'image/avif', fetchPriority: 'low' });
     preload(cardSoundUrls.deal, { as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low' });
   }, [demo, scene]);
 

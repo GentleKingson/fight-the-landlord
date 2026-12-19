@@ -7,9 +7,22 @@
   color: var(--text);
   /* Decorative only: keep a dark, scene-matched fallback while the image loads. */
   background-color: var(--sea);
-  --small: url('../assets/scene-lobby-960.webp');
-  --wide: url('../assets/scene-lobby-1600.webp');
-  --portrait: url('../assets/scene-lobby-portrait-900.webp');
+  --small-webp: url('../assets/scene-lobby-960.webp');
+  --wide-webp: url('../assets/scene-lobby-1600.webp');
+  --portrait-webp: url('../assets/scene-lobby-portrait-900.webp');
+  --small: image-set(
+    url('../assets/scene-lobby-960.avif') type('image/avif'),
+    url('../assets/scene-lobby-960.webp') type('image/webp')
+  );
+  --wide: image-set(
+    url('../assets/scene-lobby-1600.avif') type('image/avif'),
+    url('../assets/scene-lobby-1600.webp') type('image/webp')
+  );
+  --portrait: image-set(
+    url('../assets/scene-lobby-portrait-900.avif') type('image/avif'),
+    url('../assets/scene-lobby-portrait-900.webp') type('image/webp')
+  );
+  background-image: var(--small-webp);
   background-image: var(--small);
   background-position: center top;
   background-size: 100% auto;
@@ -19,46 +32,108 @@
 
 .app-shell[data-scene="waiting"] {
   --shore: 24.7vw;
-  --small: url('../assets/scene-waiting-960.webp');
-  --wide: url('../assets/scene-waiting-1600.webp');
-  --portrait: url('../assets/scene-waiting-portrait-900.webp');
+  --small-webp: url('../assets/scene-waiting-960.webp');
+  --wide-webp: url('../assets/scene-waiting-1600.webp');
+  --portrait-webp: url('../assets/scene-waiting-portrait-900.webp');
+  --small: image-set(
+    url('../assets/scene-waiting-960.avif') type('image/avif'),
+    url('../assets/scene-waiting-960.webp') type('image/webp')
+  );
+  --wide: image-set(
+    url('../assets/scene-waiting-1600.avif') type('image/avif'),
+    url('../assets/scene-waiting-1600.webp') type('image/webp')
+  );
+  --portrait: image-set(
+    url('../assets/scene-waiting-portrait-900.avif') type('image/avif'),
+    url('../assets/scene-waiting-portrait-900.webp') type('image/webp')
+  );
 }
 
 .app-shell[data-scene="table"] {
   background-size: 100% 100%;
   background-color: #06234a;
-  --small: url('../assets/scene-table-960.webp');
-  --wide: url('../assets/scene-table-1600.webp');
-  --portrait: url('../assets/scene-table-portrait-900.webp');
+  --small-webp: url('../assets/scene-table-960.webp');
+  --wide-webp: url('../assets/scene-table-1600.webp');
+  --portrait-webp: url('../assets/scene-table-portrait-900.webp');
+  --small: image-set(
+    url('../assets/scene-table-960.avif') type('image/avif'),
+    url('../assets/scene-table-960.webp') type('image/webp')
+  );
+  --wide: image-set(
+    url('../assets/scene-table-1600.avif') type('image/avif'),
+    url('../assets/scene-table-1600.webp') type('image/webp')
+  );
+  --portrait: image-set(
+    url('../assets/scene-table-portrait-900.avif') type('image/avif'),
+    url('../assets/scene-table-portrait-900.webp') type('image/webp')
+  );
 }
 
 .app-shell[data-scene="settlement"] {
-  --small: url('../assets/scene-settlement-960.webp');
-  --wide: url('../assets/scene-settlement-1600.webp');
-  --portrait: url('../assets/scene-settlement-portrait-900.webp');
+  --small-webp: url('../assets/scene-settlement-960.webp');
+  --wide-webp: url('../assets/scene-settlement-1600.webp');
+  --portrait-webp: url('../assets/scene-settlement-portrait-900.webp');
+  --small: image-set(
+    url('../assets/scene-settlement-960.avif') type('image/avif'),
+    url('../assets/scene-settlement-960.webp') type('image/webp')
+  );
+  --wide: image-set(
+    url('../assets/scene-settlement-1600.avif') type('image/avif'),
+    url('../assets/scene-settlement-1600.webp') type('image/webp')
+  );
+  --portrait: image-set(
+    url('../assets/scene-settlement-portrait-900.avif') type('image/avif'),
+    url('../assets/scene-settlement-portrait-900.webp') type('image/webp')
+  );
 }
 
 .app-shell[data-scene="matching"] {
   --shore: 31.3vw;
-  --small: url('../assets/scene-matching-960.webp');
-  --wide: url('../assets/scene-matching-1600.webp');
-  --portrait: url('../assets/scene-matching-portrait-900.webp');
+  --small-webp: url('../assets/scene-matching-960.webp');
+  --wide-webp: url('../assets/scene-matching-1600.webp');
+  --portrait-webp: url('../assets/scene-matching-portrait-900.webp');
+  --small: image-set(
+    url('../assets/scene-matching-960.avif') type('image/avif'),
+    url('../assets/scene-matching-960.webp') type('image/webp')
+  );
+  --wide: image-set(
+    url('../assets/scene-matching-1600.avif') type('image/avif'),
+    url('../assets/scene-matching-1600.webp') type('image/webp')
+  );
+  --portrait: image-set(
+    url('../assets/scene-matching-portrait-900.avif') type('image/avif'),
+    url('../assets/scene-matching-portrait-900.webp') type('image/webp')
+  );
 }
 
 .app-shell[data-scene="settlement"]:has([data-outcome="defeat"]) {
-  --small: url('../assets/scene-defeat-960.webp');
-  --wide: url('../assets/scene-defeat-1600.webp');
-  --portrait: url('../assets/scene-defeat-portrait-900.webp');
+  --small-webp: url('../assets/scene-defeat-960.webp');
+  --wide-webp: url('../assets/scene-defeat-1600.webp');
+  --portrait-webp: url('../assets/scene-defeat-portrait-900.webp');
+  --small: image-set(
+    url('../assets/scene-defeat-960.avif') type('image/avif'),
+    url('../assets/scene-defeat-960.webp') type('image/webp')
+  );
+  --wide: image-set(
+    url('../assets/scene-defeat-1600.avif') type('image/avif'),
+    url('../assets/scene-defeat-1600.webp') type('image/webp')
+  );
+  --portrait: image-set(
+    url('../assets/scene-defeat-portrait-900.avif') type('image/avif'),
+    url('../assets/scene-defeat-portrait-900.webp') type('image/webp')
+  );
 }
 
-@media (min-width: 961px) {
+@media (min-width: 961px), (orientation: landscape) and (min-resolution: 2dppx) {
   .app-shell {
+    background-image: var(--wide-webp);
     background-image: var(--wide);
   }
 }
 
 @media (orientation: portrait) {
   .app-shell {
+    background-image: var(--portrait-webp);
     background-image: var(--portrait);
     --shore: 53.7vw;
   }
