@@ -80,6 +80,11 @@ func (s *Server) GracefulShutdown(timeout time.Duration) {
 	for time.Now().Before(deadline) {
 		activeGames := s.roomManager.GetActiveGamesCount()
 		if activeGames == 0 {
+			if lastActiveGames == 0 {
+				log.Println("无进行中的对局，立即关闭服务器")
+				break
+			}
+
 			log.Printf("✅ 所有房间已结束，将在 %ds 后关闭服务器！\n", s.config.Game.RoomCleanupDelay)
 
 			// 通知大厅用户服务器即将关闭
@@ -87,6 +92,7 @@ func (s *Server) GracefulShutdown(timeout time.Duration) {
 				Code:    protocol.ErrCodeServerMaintenance,
 				Message: fmt.Sprintf("🚧 服务器将在 %d 秒后停机维护！", s.config.Game.RoomCleanupDelay),
 			}))
+			time.Sleep(s.config.Game.RoomCleanupDelayDuration())
 
 			break
 		}
@@ -159,8 +165,6 @@ func (s *Server) sendShutdownNotification() {
 
 // Shutdown 关闭服务器
 func (s *Server) Shutdown() {
-	time.Sleep(s.config.Game.RoomCleanupDelayDuration())
-
 	// 停止 HTTP 监听与空闲连接（不影响已劫持的 WebSocket 连接，随后由下方主动关闭）
 	s.httpMu.Lock()
 	httpSrv := s.httpServer
