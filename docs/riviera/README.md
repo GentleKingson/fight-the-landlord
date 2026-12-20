@@ -18,3 +18,5 @@
 [Seaside Deal 循环母版](Seaside-loop-19.2LUFS.wav) 来自 Seamless Loop (1)，已校准循环点和响度。WAV 为 48 kHz、16 位、立体声，时长 32.976 秒，综合响度 −19.2 LUFS，真峰值 −4.4 dBTP。
 
 本目录保留设计原图和 WAV 母版。游戏从 `web/src/assets` 加载独立的 WebP 牌桌和头像。大厅音乐优先加载 Ogg Opus，不支持时使用 MP3。两版均为 48 kHz 立体声，解码时长 32.976 秒，综合响度 −19.2 LUFS。
+
+发牌音效由 `cardShuffle.ogg` 剪辑而成，时长 3.87 秒。游戏使用 [H 版](../../web/src/assets/audio/gaming/effects/deal.mp3)，从第 1 张到第 17 张手牌，每隔一张播放一次落牌声，共 9 次，重音比对应的落牌动画结束时间早约 30 毫秒。[G 版后备母带](Deal-G-Light.wav) 保留 17 次轻重交替的落牌声，未打包进游戏。
