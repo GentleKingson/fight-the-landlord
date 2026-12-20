@@ -335,6 +335,8 @@ it('cannot revive a cancelled turn cue after a delayed decode', async () => {
 });
 
 it('preserves the winning hand before settlement and discards older pending actions', async () => {
+  expect(cardSoundUrls.rocket).toBeTruthy();
+  expect(cardSoundUrls.rocket).not.toBe(cardSoundUrls.bomb);
   audio.setEnabled(true);
   audio.pass();
   await flush();
@@ -348,7 +350,7 @@ it('preserves the winning hand before settlement and discards older pending acti
     await flush();
   }
   expect(vi.mocked(fetch).mock.calls.map((call) => call[0])).toEqual(
-    ['pass_buyao', 'type_rocket', 'bomb', 'win'].map((name) => cardSoundUrls[name])
+    ['pass_buyao', 'type_rocket', 'rocket', 'win'].map((name) => cardSoundUrls[name])
   );
 });
 

@@ -39,7 +39,7 @@ const COMBINATION_SOUNDS: Record<string, string[]> = {
   四带二: ['type_four_two'],
   四带两对: ['type_four_twopair'],
   炸弹: ['type_bomb', 'bomb'],
-  王炸: ['type_rocket', 'bomb']
+  王炸: ['type_rocket', 'rocket']
 };
 
 /** Resolves the ordered sound clip names to play for a given hand type and cards. */
