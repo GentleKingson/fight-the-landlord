@@ -1,0 +1,25 @@
+/* ---------- Matching ---------- */
+.state-panel {
+  font-variant-numeric: tabular-nums;
+  width: min(100%, 940px);
+  min-height: 0;
+  max-height: 100%;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(21, 43, 35, .82), rgba(11, 25, 20, .88));
+  backdrop-filter: blur(8px);
+  color: var(--text-light);
+  border: 1px solid rgba(255, 224, 138, .24);
+  box-shadow: inset 0 1px 0 rgba(255, 241, 198, .1), var(--shadow);
+}
+
+.state-panel h2,
+.state-panel p {
+  margin: 0;
+}

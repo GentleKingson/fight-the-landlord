@@ -1,5 +1,6 @@
 .end-table__recovery { grid-area: arena; }
 .action-bar.end-table__footer {
+  font-variant-numeric: tabular-nums;
   grid-template-columns: 1fr auto;
   grid-template-rows: var(--action-control-min) 14px;
   text-align: center;

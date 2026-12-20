@@ -66,6 +66,7 @@
 }
 
 .result-breakdown {
+  font-variant-numeric: tabular-nums;
   display: grid;
   gap: 4px;
   padding: 8px 12px;

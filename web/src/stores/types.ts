@@ -1,3 +1,4 @@
+import type { StoreApi } from 'zustand';
 import type {
   CardInfo,
   IncomingMessage,
@@ -13,7 +14,7 @@ export type LobbyPanel = 'home' | 'leaderboard' | 'stats' | 'rules';
 export type LeaderboardPeriod = 'total' | 'daily' | 'weekly';
 export type UtilityDrawer = 'none' | 'counter' | 'history' | 'rules';
 
-interface ConnectionSlice {
+export interface ConnectionSlice {
   submission: 'idle' | 'pending' | 'unknown' | 'confirmed' | 'rejected';
   submissionMessage: string;
   connected: boolean;
@@ -25,9 +26,11 @@ interface ConnectionSlice {
   latency: number;
   error: string;
   maintenance: boolean;
+  setConnected: (connected: boolean) => void;
+  setError: (error: string) => void;
 }
 
-interface LobbySlice {
+export interface LobbySlice {
   roomRequest: 'create_room' | 'join_room' | 'ready' | 'cancel_ready' | 'start_game' | null;
   cancellingMatch: boolean;
   defaultTier: string;
@@ -43,6 +46,9 @@ interface LobbySlice {
   stats: StatsResultPayload | null;
   leaderboard: Record<LeaderboardPeriod, LeaderboardEntry[]>;
   roomList: RoomListItem[];
+  setLobbyPanel: (panel: LobbyPanel) => void;
+  setRoomCodeInput: (value: string) => void;
+  leaveLocalRoom: () => void;
 }
 
 /** Local wall-clock window for an active card-dealing animation. */
@@ -83,10 +89,16 @@ export interface TableSlice {
   seatActions: Record<string, SeatAction>;
 }
 
-interface UiSlice {
+export interface UiSlice {
   selectedCards: Set<string>;
   drawer: UtilityDrawer;
   tableMessage: string;
+  setDrawer: (drawer: UtilityDrawer) => void;
+  toggleCard: (key: string) => void;
+  setSelection: (keys: string[]) => void;
+  clearSelection: () => void;
+  showSettlement: () => void;
+  reviewEndTable: () => void;
 }
 
 /** Recent play, pass, bid, or system event recorded in the table history drawer. */
@@ -109,20 +121,16 @@ export interface SeatAction {
   label?: string;
 }
 
-interface AppActions {
-  setConnected: (connected: boolean) => void;
-  setError: (error: string) => void;
-  setLobbyPanel: (panel: LobbyPanel) => void;
-  setRoomCodeInput: (value: string) => void;
-  setDrawer: (drawer: UtilityDrawer) => void;
-  toggleCard: (key: string) => void;
-  setSelection: (keys: string[]) => void;
-  clearSelection: () => void;
-  leaveLocalRoom: () => void;
-  showSettlement: () => void;
-  reviewEndTable: () => void;
-  handleMessage: (message: IncomingMessage) => void;
-}
-
 /** Combined application state and store actions. */
-export type AppState = ConnectionSlice & LobbySlice & TableSlice & UiSlice & AppActions;
+export type AppState = ConnectionSlice &
+  LobbySlice &
+  TableSlice &
+  UiSlice & {
+    handleMessage: (message: IncomingMessage) => void;
+  };
+
+export type MessageHandler = (
+  message: IncomingMessage,
+  state: AppState,
+  set: StoreApi<AppState>['setState']
+) => boolean;

@@ -48,11 +48,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.table-brand, .table-score-strip { display: grid; gap: 2px; color: #c8def6; }
+.table-brand, .table-score-strip { display: grid; gap: 2px; color: var(--table-label); }
 .table-brand { grid-area: brand; min-width: 0; }
 .table-brand__logo { font-size: 16px; font-weight: 800; color: white; }
 .table-score-strip { grid-area: score; white-space: nowrap; }
-.table-score-strip strong { color: #ffda78; }
+.table-score-strip strong { color: var(--table-highlight); }
 .table-tools { grid-area: tools; display: flex; justify-content: end; align-items: center; gap: 4px; }
 .table-tools .tool-button { color: #e6f3ff; border-radius: 50%; min-width: 44px; min-height: 44px; padding: 0; background: #ffffff0d; }
 .table-tools .tool-button:is(:hover, [aria-expanded=true]) { background: #326499; }
@@ -179,7 +179,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #c8def6;
+  color: var(--table-label);
   --bottom-width: clamp(24px, 6.8vw, 34px);
 }
 
@@ -232,11 +232,11 @@
 
 .player-info { min-width: 0; }
 .player-identity span { color: #cbdef5; font-size: .88em; }
-.is-landlord .player-identity span { color: #ffda78; }
+.is-landlord .player-identity span { color: var(--table-highlight); }
 .cards-remaining { display: block; white-space: nowrap; }
 .cards-remaining b, .cards-warning b { font-size: 1.15em; }
 .live-table .cards-warning { color: #ffb298; font-weight: 800; white-space: nowrap; }
-.player-action, .player-offline { font-style: normal; color: #ffda78; font-weight: 700; }
+.player-action, .player-offline { font-style: normal; color: var(--table-highlight); font-weight: 700; }
 .player-action { position: absolute; top: 100%; left: calc(var(--avatar) + 7px); white-space: nowrap; }
 .seat-panel--right .player-action { right: calc(var(--avatar) + 7px); left: auto; }
 .player-offline { position: absolute; bottom: 0; background: #223447; border-radius: 4px; padding: 1px 4px; }
@@ -260,13 +260,13 @@
   border-radius: 36%;
   border: 1px solid #d7eaff77;
   background: #214f7c;
-  box-shadow: 0 3px 9px #04182d55;
+  box-shadow: 0 3px 9px var(--table-shadow);
   overflow: hidden;
   font-size: 18px;
 }
 .live-table .is-active .player-avatar { box-shadow: 0 0 0 2px #76e0ca, 0 0 14px #82f2cf55; }
-.live-table .has-played .player-avatar { box-shadow: 0 0 0 2px #ffda78, 0 0 14px #ffc14d47; }
-.live-table .is-active strong { color: #a5f3e4; }
+.live-table .has-played .player-avatar { box-shadow: 0 0 0 2px var(--table-highlight), 0 0 14px #ffc14d47; }
+.live-table .is-active strong { color: var(--turn-active); }
 
 .player-badge > div {
   min-width: 0;
@@ -289,7 +289,7 @@
   height: 42px;
   border-radius: 999px;
   background: linear-gradient(180deg, #ffd36b, #d77919);
-  color: #fff;
+  color: var(--text-white);
   border: 2px solid rgba(255, 230, 164, .86);
   box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
   font-weight: 900;
@@ -315,7 +315,7 @@
   display: inline-block;
   padding: 5px 12px;
   border-radius: 99px;
-  color: #a5f3e4;
+  color: var(--turn-active);
   background: #092744;
   border: 1px solid #73dcc369;
   font-weight: 800;
@@ -376,13 +376,13 @@
   border-radius: 99px;
   font-size: 14px;
   border: 1px solid #b9d8ff52;
-  color: #fff;
+  color: var(--text-white);
   background: #12467b;
-  box-shadow: inset 0 1px #ffffff70, 0 2px 4px #04182d55;
+  box-shadow: inset 0 1px #ffffff70, 0 2px 4px var(--table-shadow);
 }
 /* Extend the hit area to the full 44px row, including the button border. */
 .action-bar button::after { content: ''; position: absolute; inset: -5px -1px; }
-.live-table .action-bar .primary-action { background: #bf3906; color: #fff; }
+.live-table .action-bar .primary-action { background: #bf3906; color: var(--text-white); }
 .live-table .action-bar button:disabled { background: #213f60; color: #a2b9d1; box-shadow: none; border-color: #98c3eb30; }
 
 .action-bar--bidding > span {
@@ -487,8 +487,8 @@
   }
   .seat-panel .player-info,
   .turn-banner {
-    background: #052347ed;
-    box-shadow: 0 0 0 4px #052347ed;
+    background: var(--table-overlay);
+    box-shadow: 0 0 0 4px var(--table-overlay);
     border-radius: 4px;
   }
   .hand-heading { padding-left: 6px; min-width: 0; }

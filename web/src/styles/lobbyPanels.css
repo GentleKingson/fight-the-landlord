@@ -1,0 +1,123 @@
+/* ---------- Sub Panels ---------- */
+.sub-panel {
+  width: min(100%, 940px);
+  height: min(100%, 600px);
+  min-height: 0;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(21, 43, 35, .82), rgba(11, 25, 20, .88));
+  backdrop-filter: blur(8px);
+  color: var(--text-light);
+  border: 1px solid rgba(255, 224, 138, .24);
+  box-shadow: inset 0 1px 0 rgba(255, 241, 198, .1), var(--shadow);
+}
+
+.sub-panel__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(243, 207, 122, .18);
+}
+
+.sub-panel__title {
+  min-width: 0;
+}
+
+.sub-panel h2 {
+  flex: none;
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.15;
+}
+
+.sub-panel__title p {
+  margin: 4px 0 0;
+  color: rgba(255, 249, 233, .68);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-panel__reload {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.sub-panel__reload .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sub-panel__reload.is-loading .icon {
+  animation: spin .85s linear infinite;
+}
+
+.sub-panel > .rules-panel {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sub-panel__state {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 16px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, .04);
+}
+
+.sub-panel__state strong {
+  font-size: 17px;
+  color: var(--text-ivory);
+}
+
+.sub-panel__state p {
+  margin: 0;
+  max-width: 380px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sub-panel__state.is-error p {
+  color: #ffd3c8;
+}
+
+.sub-panel__state .primary-action {
+  margin-top: 4px;
+}
+
+.state-emblem {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  color: var(--lobby-highlight);
+  background: rgba(243, 207, 122, .12);
+  box-shadow: inset 0 0 0 1px rgba(243, 207, 122, .28);
+}
+
+.state-emblem .icon {
+  width: 24px;
+  height: 24px;
+}
