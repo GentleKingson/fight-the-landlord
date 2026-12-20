@@ -48,7 +48,7 @@ export interface LobbySlice {
   roomList: RoomListItem[];
   setLobbyPanel: (panel: LobbyPanel) => void;
   setRoomCodeInput: (value: string) => void;
-  leaveLocalRoom: () => void;
+  leaveLocalRoom: (nextPhase?: 'lobby' | 'matching') => void;
 }
 
 /** Local wall-clock window for an active card-dealing animation. */

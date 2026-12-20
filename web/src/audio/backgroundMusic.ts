@@ -21,6 +21,7 @@ export function connectBackgroundMusic(audio: GameAudio = gameAudio): () => void
   let unlocked = false;
   let disposed = false;
   let sourceLoaded = false;
+  let rematching = false;
   const pause = () => {
     if (!music.paused) {
       music.pause();
@@ -28,7 +29,7 @@ export function connectBackgroundMusic(audio: GameAudio = gameAudio): () => void
   };
   const sync = () => {
     const state = useAppStore.getState();
-    const inLobby = LOBBY_PHASES.has(state.phase);
+    const inLobby = !rematching && LOBBY_PHASES.has(state.phase);
     if (disposed || !unlocked || document.hidden || !state.connected || !audio.getEnabled() || !inLobby) {
       pause();
       if (!inLobby && music.currentTime > 0) {
@@ -56,6 +57,10 @@ export function connectBackgroundMusic(audio: GameAudio = gameAudio): () => void
     sync();
   };
   const unsubscribeStore = useAppStore.subscribe((state, previous) => {
+    // Keep settlement silent through matchmaking, including the wait before GameStart.
+    if (state.phase !== previous.phase && state.phase !== 'waiting') {
+      rematching = previous.phase === 'game_over' && state.phase === 'matching';
+    }
     if (state.phase !== previous.phase || state.connected !== previous.connected) {
       sync();
     }

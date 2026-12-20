@@ -517,6 +517,32 @@ class FakeMusicElement {
   }
 }
 
+it('keeps lobby music silent through a rematch and resumes it on cancellation', () => {
+  vi.stubGlobal('Audio', FakeMusicElement);
+  audio.setEnabled(true);
+  useAppStore.setState({ connected: true, phase: 'game_over' });
+  const dispose = connectBackgroundMusic(audio);
+  const music = FakeMusicElement.latest;
+  const { leaveLocalRoom, handleMessage } = useAppStore.getState();
+  try {
+    document.dispatchEvent(new Event('pointerup'));
+    leaveLocalRoom('matching');
+    handleMessage({ type: 'match_found', payload: {} });
+    expect(useAppStore.getState().phase).toBe('waiting');
+    document.dispatchEvent(new Event('visibilitychange'));
+    useAppStore.setState({ phase: 'dealing' });
+    expect(music.play).not.toHaveBeenCalled();
+
+    useAppStore.setState({ phase: 'game_over' });
+    leaveLocalRoom('matching');
+    expect(music.play).not.toHaveBeenCalled();
+    handleMessage({ type: 'match_canceled', payload: {} });
+    expect(music.play).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
+
 it('plays background music only in lobby phases and never during matches', async () => {
   vi.stubGlobal('Audio', FakeMusicElement);
   audio.setEnabled(true);

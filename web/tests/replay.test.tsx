@@ -26,7 +26,16 @@ it('replays practice after reloading and reconnecting, then allows switching to 
   useAppStore.getState().handleMessage({ type: MsgType.GameOver, payload: { winner_name: 'p1' } });
   const send = vi.fn().mockReturnValue(true);
   render(<GameResult socket={{ send } as unknown as GameSocket} />);
-  fireEvent.click(screen.getByRole('button', { name: '再练一局' }));
+  const phases: string[] = [];
+  const unsubscribe = useAppStore.subscribe(({ phase }, previous) => {
+    if (phase !== previous.phase) phases.push(phase);
+  });
+  try {
+    fireEvent.click(screen.getByRole('button', { name: '再练一局' }));
+  } finally {
+    unsubscribe();
+  }
+  expect(phases).toEqual(['matching']);
   expect(send).toHaveBeenLastCalledWith(MsgType.PracticeMatch);
   act(() => {
     seedDemoState('result'); // Finish a new online round; replay cleared the practice settlement.

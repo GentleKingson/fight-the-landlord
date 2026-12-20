@@ -31,8 +31,7 @@ export function GameResult({ socket }: GameResultProps) {
     const state = useAppStore.getState();
     if (state.phase === 'matching') return;
     if (sendMatch(socket, state.matchMode)) {
-      state.leaveLocalRoom();
-      useAppStore.setState({ phase: 'matching', error: '' });
+      state.leaveLocalRoom('matching');
     } else {
       state.setError('匹配请求发送失败，请等待连接恢复后重试');
     }

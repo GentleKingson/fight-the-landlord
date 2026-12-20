@@ -34,13 +34,14 @@ export const createLobbySlice: StateCreator<AppState, [], [], LobbySlice> = (set
   setRoomCodeInput: (roomCodeInput) => {
     set({ roomCodeInput });
   },
-  leaveLocalRoom: () => {
+  leaveLocalRoom: (nextPhase = 'lobby') => {
     set({
       roomCode: '',
       ownerId: '',
       roomRequest: null,
       players: [],
-      phase: 'lobby',
+      phase: nextPhase,
+      ...(nextPhase === 'matching' ? { error: '' } : {}),
       ...INITIAL_TABLE,
       selectedCards: new Set(),
       tableMessage: '',
