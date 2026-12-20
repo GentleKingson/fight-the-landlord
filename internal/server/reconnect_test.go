@@ -105,17 +105,29 @@ func TestDisconnectAndReplacementSerializeOfflineEffects(t *testing.T) {
 	// Offline session metadata proves the old callback passed its identity check;
 	// its game-state update is now blocked by our read lock.
 	require.Eventually(t, func() bool { return !s.sessionManager.IsOnline(saved.PlayerID) }, time.Second, time.Millisecond)
+	// Only this identity must be blocked while the offline update is pending.
 	locked := s.connectionMu.TryLock()
 	if locked {
 		s.connectionMu.Unlock()
 	}
-	// Release even on assertion failure so cleanup cannot deadlock.
-	close(release)
-	require.False(t, locked)
 	next := NewClient(s, nil)
 	s.registerClient(next)
 	s.sessionManager.CreateSession(next.GetID(), next.GetName())
-	s.RestoreClient(saved.PlayerID, next, func() { s.handler.RestoreConnection(next, saved.PlayerID) })
+	restored := make(chan struct{})
+	go func() {
+		s.RestoreClient(saved.PlayerID, next, func() { s.handler.RestoreConnection(next, saved.PlayerID) })
+		close(restored)
+	}()
+	overtook := false
+	select {
+	case <-restored:
+		overtook = true
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(release)
+	require.True(t, locked)
+	require.False(t, overtook)
+	<-restored
 	<-disconnected
 	require.Same(t, next, s.GetClientByID(saved.PlayerID))
 	require.True(t, s.sessionManager.IsOnline(saved.PlayerID))
@@ -173,4 +185,56 @@ func TestOverlappingRestoresKeepNewestRoomClient(t *testing.T) {
 	// A request already read by the displaced socket cannot take the room back.
 	s.RestoreClient(old.GetID(), a, func() { t.Error("closed socket restored") })
 	require.Same(t, b, s.GetClientByID(old.GetID()))
+}
+
+func TestSlowStartDoesNotBlockOtherPlayers(t *testing.T) {
+	file := testutil.NewSQLite(t)
+	cfg := config.Default()
+	cfg.SQLitePath = file.Path
+	cfg.BOT.Enabled, cfg.BOT.DouZeroEnabled, cfg.BOT.DefaultTier = true, true, "L5"
+	s, err := NewServer(cfg)
+	require.NoError(t, err)
+	t.Cleanup(s.Shutdown)
+	host, other := NewClient(s, nil), NewClient(s, nil)
+	s.registerClient(host)
+	s.registerClient(other)
+	r, err := s.roomManager.CreateRoom(host)
+	require.NoError(t, err)
+
+	// Hold SQLite's writer slot until the unrelated operations complete.
+	file.Exec(t, "BEGIN IMMEDIATE")
+	done := make(chan struct{})
+	go func() { host.handleMessage(&protocol.Message{Type: protocol.MsgStartGame}); close(done) }()
+	defer func() {
+		file.Exec(t, "ROLLBACK")
+		<-done
+	}()
+	require.Eventually(t, func() bool {
+		return s.handler.GetGameSession(r.Code) != nil
+	}, time.Second, time.Millisecond)
+	casual := NewClient(s, nil)
+	s.registerClient(casual)
+	progress := make(chan struct{})
+	go func() {
+		casual.handleMessage(codec.MustNewMessage(protocol.MsgPracticeMatch, protocol.PracticeMatchPayload{Casual: true}))
+		next := NewClient(s, nil)
+		s.RestoreClient(other.ID, next, func() {})
+		next.handleMessage(&protocol.Message{Type: protocol.MsgQuickMatch})
+		close(progress)
+	}()
+	select {
+	case <-progress:
+		require.Equal(t, 1, s.matcher.GetQueueLength())
+		require.Eventually(t, func() bool {
+			gs := s.handler.GetGameSession(casual.GetRoom())
+			return gs != nil && gs.CasualPlayer == casual.ID && gs.PracticeTier == "L1"
+		}, time.Second, time.Millisecond)
+		select {
+		case <-done:
+			t.Fatal("expected SQLite write to still be waiting")
+		default:
+		}
+	case <-time.After(time.Second):
+		t.Fatal("unrelated restore and match blocked by game start")
+	}
 }

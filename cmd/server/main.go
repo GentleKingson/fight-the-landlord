@@ -6,6 +6,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 
@@ -13,15 +14,31 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/server"
 )
 
-func main() {
-	configPath := flag.String("config", "config.yaml", "配置文件路径")
-	flag.Parse()
+func loadConfig(flags *flag.FlagSet, args []string) (*config.Config, error) {
+	path := flags.String("config", "config.yaml", "配置文件路径")
+	if err := flags.Parse(args); err != nil {
+		return nil, err
+	}
+	cfg, err := config.Load(*path)
+	if !errors.Is(err, os.ErrNotExist) {
+		return cfg, err
+	}
+	explicit := false
+	flags.Visit(func(f *flag.Flag) {
+		if f.Name == "config" {
+			explicit = true
+		}
+	})
+	if explicit {
+		return nil, err
+	}
+	return config.DefaultsFromEnv(), nil
+}
 
-	// 加载配置
-	cfg, err := config.Load(*configPath)
+func main() {
+	cfg, err := loadConfig(flag.CommandLine, os.Args[1:])
 	if err != nil {
-		log.Printf("加载配置文件失败，使用默认配置: %v", err)
-		cfg = config.Default()
+		log.Fatalf("加载配置文件失败: %v", err)
 	}
 
 	// 创建服务器

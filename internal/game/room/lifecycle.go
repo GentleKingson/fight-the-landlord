@@ -136,14 +136,9 @@ func (rm *RoomManager) generateRoomCode() string {
 	}
 }
 
-// cleanupLoop 定期清理超时房间
-func (rm *RoomManager) cleanupLoop() {
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		rm.cleanup()
-	}
+// Stop waits for periodic cleanup to exit.
+func (rm *RoomManager) Stop() {
+	rm.stopCleanup()
 }
 
 // endedRoomRetention allows a short reconnect window for the final result.

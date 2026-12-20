@@ -201,16 +201,64 @@ func (s *Server) GetClientByID(id string) types.ClientInterface {
 	return nil
 }
 
+// reservePlayers and reserveRoom use disjoint keys even for arbitrary player IDs.
+func (s *Server) reservePlayers(ids ...string) func() {
+	keys := make([]string, len(ids))
+	for i, id := range ids {
+		keys[i] = "player:" + id
+	}
+	return s.reserve(keys...)
+}
+
+// reserve orders operations on overlapping identities without holding a mutex
+// during callbacks. Reserve all seats at once so overlapping batches cannot deadlock.
+func (s *Server) reserve(keys ...string) func() {
+retry:
+	for {
+		s.connectionMu.Lock()
+		if s.activeOperations == nil {
+			s.activeOperations = make(map[string]chan struct{})
+		}
+		for _, key := range keys {
+			if done := s.activeOperations[key]; done != nil {
+				s.connectionMu.Unlock()
+				<-done
+				continue retry
+			}
+		}
+		done := make(chan struct{})
+		for _, key := range keys {
+			s.activeOperations[key] = done
+		}
+		s.connectionMu.Unlock()
+		return func() {
+			s.connectionMu.Lock()
+			for _, key := range keys {
+				delete(s.activeOperations, key)
+			}
+			close(done)
+			s.connectionMu.Unlock()
+		}
+	}
+}
+
+// Always reserve identities before their room. A start must publish its game
+// session before another seat disconnects or restores the room.
+func (s *Server) reserveRoom(code string) func() {
+	if code == "" {
+		return func() {}
+	}
+	return s.reserve("room:" + code)
+}
+
 func (s *Server) RegisterClient(id string, client types.ClientInterface) {
-	s.connectionMu.Lock()
-	defer s.connectionMu.Unlock()
+	defer s.reservePlayers(id, client.GetID())()
 	s.registerIdentity(id, client)
 }
 
 // RestoreClient keeps registration and room recovery ordered against other reconnects and disconnects.
 func (s *Server) RestoreClient(id string, client types.ClientInterface, restore func()) {
-	s.connectionMu.Lock()
-	defer s.connectionMu.Unlock()
+	defer s.reservePlayers(id, client.GetID())()
 	if c, ok := client.(*Client); ok {
 		c.mu.RLock()
 		closed := c.closed
@@ -223,11 +271,16 @@ func (s *Server) RestoreClient(id string, client types.ClientInterface, restore 
 			return
 		}
 	}
+	if s.sessionManager != nil {
+		if saved := s.sessionManager.Snapshot(id); saved != nil {
+			defer s.reserveRoom(saved.RoomCode)()
+		}
+	}
 	s.registerIdentity(id, client)
 	restore()
 }
 
-// registerIdentity requires connectionMu; release clientsMu before invoking room recovery.
+// registerIdentity requires both identity reservations; release clientsMu before invoking room recovery.
 func (s *Server) registerIdentity(id string, client types.ClientInterface) {
 	s.clientsMu.Lock()
 	defer s.clientsMu.Unlock()
@@ -263,16 +316,22 @@ func (s *Server) registerIdentity(id string, client types.ClientInterface) {
 }
 
 func (s *Server) UnregisterClient(id string) {
+	defer s.reservePlayers(id)()
 	s.clientsMu.Lock()
 	defer s.clientsMu.Unlock()
 	delete(s.clients, id)
 }
 
-// Matching commits seats under the same lock as socket replacement. A queued
+// Matching reserves the same identities as socket replacement. A queued
 // request from a replaced/disconnected client cannot create an orphaned game.
 func (s *Server) withActiveClients(clients []types.ClientInterface, create func()) bool {
-	s.connectionMu.Lock()
-	defer s.connectionMu.Unlock()
+	ids := make([]string, 0, len(clients))
+	for _, c := range clients {
+		if !c.IsBot() {
+			ids = append(ids, c.GetID())
+		}
+	}
+	defer s.reservePlayers(ids...)()
 	for _, c := range clients {
 		if !c.IsBot() && s.GetClientByID(c.GetID()) != c {
 			return false

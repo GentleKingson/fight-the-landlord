@@ -6,7 +6,6 @@ import subprocess
 import sys
 import threading
 import unittest
-from http.server import HTTPServer
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -19,7 +18,7 @@ class HTTPTests(unittest.TestCase):
         patch = mock.patch.object(server, "backend", self.backend)
         patch.start()
         self.addCleanup(patch.stop)
-        self.httpd = HTTPServer(("127.0.0.1", 0), server.Handler)
+        self.httpd = server.InferenceServer(("127.0.0.1", 0), server.Handler)
         thread = threading.Thread(target=self.httpd.serve_forever)
         thread.start()
         self.addCleanup(self.httpd.server_close)
@@ -37,6 +36,23 @@ class HTTPTests(unittest.TestCase):
             ) == "application/json" else body
         finally:
             connection.close()
+
+    def test_connection_limit_timeout_and_slot_release(self):
+        address = ("127.0.0.1", 1234)
+        sockets = [mock.Mock() for _ in range(9)]
+        # Pause dispatch before worker startup so no slot can be released early.
+        with mock.patch.object(server.ThreadingHTTPServer, "process_request") as dispatch:
+            for sock in sockets:
+                self.httpd.process_request(sock, address)
+            self.assertEqual(dispatch.call_count, 8)
+            for sock in sockets[:8]:
+                sock.settimeout.assert_called_once_with(5)
+            sockets[8].close.assert_called_once()
+            with mock.patch.object(server.ThreadingHTTPServer, "process_request_thread"):
+                for sock in sockets[:8]:
+                    self.httpd.process_request_thread(sock, address)
+            self.httpd.process_request(mock.Mock(), address)
+            self.assertEqual(dispatch.call_count, 9)
 
     def test_health_and_unknown_routes(self):
         status, body = self.request("GET", "/health")
@@ -73,23 +89,42 @@ class HTTPTests(unittest.TestCase):
                     (200, {"action": action}),
                 )
                 self.backend.act.assert_not_called()
-        with mock.patch.object(server.traceback, "print_exc"):
-            self.backend.reset_mock()
-            self.assertEqual(
-                self.request(
-                    "POST",
-                    "/decide_play",
-                    json.dumps({"position": "landlord", "hand": []}),
-                ),
-                (
-                    500,
-                    {
-                        "action": [],
-                        "error": "ValueError: model returned an illegal action",
-                    },
-                ),
-            )
-            self.backend.act.assert_not_called()
+        self.assertEqual(
+            self.request("POST", "/decide_play", json.dumps({"position": "landlord", "hand": []})),
+            (400, {"error": "invalid hand"}),
+        )
+        self.backend.act.assert_not_called()
+
+    def test_invalid_fields_do_not_reach_model(self):
+        valid = {"position": "landlord", "hand": [3, 4]}
+        for body in [None, [], {}, {"hand": [3]}, {"position": "landlord"},
+                     dict(valid, position="dealer"), dict(valid, hand=[3.0]),
+                     dict(valid, hand=[20, 20]), dict(valid, hand=[15]),
+                     dict(valid, hand=[3] * 21), dict(valid, must_play=1),
+                     dict(valid, last_move=[3, 4]), dict(valid, card_play_action_seq=[1]),
+                     dict(valid, bottom_cards=[3]), dict(valid, tier="L0")]:
+            with self.subTest(body=body):
+                status, error = self.request("POST", "/decide_play", json.dumps(body))
+                self.assertEqual(status, 400)
+                self.assertIn("error", error)
+        self.backend.act.assert_not_called()
+
+    def test_marvel_reuses_legal_actions_and_rejects_invalid_history(self):
+        model = server.MarvelBackend.__new__(server.MarvelBackend)
+        model.engines = {"landlord": mock.Mock()}
+        model.engines["landlord"].act_batch.return_value = ["3"]
+        model.search_engines = {}
+        body = {"position": "landlord", "hand": list(range(3, 13)) * 2,
+                "bottom_cards": [3, 4, 5]}
+        with mock.patch.object(server, "backend", model), mock.patch(
+            "src.marvel_backend.legal_actions_for_request",
+            side_effect=AssertionError("duplicated legal action generation"),
+        ):
+            self.assertEqual(self.request("POST", "/decide_play", json.dumps(body)),
+                             (200, {"action": [3]}))
+            body["card_play_action_seq"] = [[3]]
+            self.assertEqual(self.request("POST", "/decide_play", json.dumps(body))[0], 400)
+        model.engines["landlord"].act_batch.assert_called_once()
 
     def test_illegal_action_and_backend_error(self):
         payload = json.dumps({"position": "landlord", "hand": [3, 5]})
@@ -120,11 +155,12 @@ class HTTPTests(unittest.TestCase):
                     ),
                     (400, {"error": "invalid request size"}),
                 )
-        with mock.patch.object(server.traceback, "print_exc"):
-            status, body = self.request("POST", "/decide_play", "{")
-        self.assertEqual(status, 500)
-        self.assertEqual(body["action"], [])
-        self.assertTrue(body["error"].startswith("json.decoder.JSONDecodeError:"))
+        status, body = self.request("POST", "/decide_play", "{")
+        self.assertEqual(status, 400)
+        self.assertIn("error", body)
+        self.assertEqual(self.request(
+            "POST", "/decide_play", headers={"Content-Length": "bad"}
+        )[0], 400)
 
     def test_backend_configuration(self):
         for value in (None, "marvel", "onnx", "unknown"):
@@ -137,10 +173,11 @@ class HTTPTests(unittest.TestCase):
                     [
                         sys.executable,
                         "-c",
-                        "from unittest.mock import patch; import server; print(server.BACKEND)\nwith patch.object(server, 'MarvelBackend'), patch.object(server, 'HTTPServer'): server.main()",
+                        "from unittest.mock import patch; import server; print(server.BACKEND)\nwith patch.object(server, 'MarvelBackend'), patch.object(server, 'InferenceServer') as httpd: server.main(); httpd.assert_called_once()",
                     ],
                     cwd=Path(server.__file__).parent,
                     env=env,
+                    timeout=10,
                     capture_output=True,
                     text=True,
                 )

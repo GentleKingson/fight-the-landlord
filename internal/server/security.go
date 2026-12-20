@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/palemoky/fight-the-landlord/internal/periodic"
 )
 
 // RateLimiter 速率限制器
@@ -19,7 +21,7 @@ type RateLimiter struct {
 	maxRequestsPerSecond int           // 每秒最大请求数
 	maxRequestsPerMinute int           // 每分钟最大请求数
 	banDuration          time.Duration // 封禁时长
-	cleanupInterval      time.Duration // 清理间隔
+	stopCleanup          func()
 }
 
 // clientRate 客户端速率记录
@@ -38,11 +40,10 @@ func NewRateLimiter(maxPerSecond, maxPerMinute int, banDuration time.Duration) *
 		maxRequestsPerSecond: maxPerSecond,
 		maxRequestsPerMinute: maxPerMinute,
 		banDuration:          banDuration,
-		cleanupInterval:      5 * time.Minute,
 	}
 
 	// 启动清理协程
-	go rl.cleanup()
+	rl.stopCleanup = periodic.Start(5*time.Minute, rl.cleanup)
 
 	return rl
 }
@@ -108,21 +109,17 @@ func (rl *RateLimiter) IsBanned(ip string) bool {
 	return time.Now().Before(rate.bannedUntil)
 }
 
-// cleanup 清理过期记录
-func (rl *RateLimiter) cleanup() {
-	ticker := time.NewTicker(rl.cleanupInterval)
-	defer ticker.Stop()
+// Stop waits for periodic cleanup to exit.
+func (rl *RateLimiter) Stop() { rl.stopCleanup() }
 
-	for range ticker.C {
-		rl.mu.Lock()
-		now := time.Now()
-		for ip, rate := range rl.requests {
-			// 如果超过 10 分钟没有请求，删除记录
-			if now.Sub(rate.lastMinute) > 10*time.Minute && now.After(rate.bannedUntil) {
-				delete(rl.requests, ip)
-			}
+func (rl *RateLimiter) cleanup() {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	now := time.Now()
+	for ip, rate := range rl.requests {
+		if now.Sub(rate.lastMinute) > 10*time.Minute && now.After(rate.bannedUntil) {
+			delete(rl.requests, ip)
 		}
-		rl.mu.Unlock()
 	}
 }
 

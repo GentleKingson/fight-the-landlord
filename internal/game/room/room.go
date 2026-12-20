@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/palemoky/fight-the-landlord/internal/config"
+	"github.com/palemoky/fight-the-landlord/internal/periodic"
 	"github.com/palemoky/fight-the-landlord/internal/types"
 )
 
@@ -40,6 +41,7 @@ type Room struct {
 
 // RoomManager 房间管理器
 type RoomManager struct {
+	stopCleanup   func()
 	roomTimeout   time.Duration
 	gameConfig    config.GameConfig
 	botFactory    func() types.ClientInterface
@@ -61,7 +63,7 @@ func NewRoomManager(gameConfig config.GameConfig) *RoomManager {
 	}
 
 	// 启动房间清理协程
-	go rm.cleanupLoop()
+	rm.stopCleanup = periodic.Start(time.Second, rm.cleanup)
 
 	return rm
 }

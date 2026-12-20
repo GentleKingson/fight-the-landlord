@@ -32,22 +32,26 @@ def cards_to_string(cards):
     return "".join(RANKS[c] for c in sorted(cards)) or "PASS"
 
 
+class InvalidGameState(ValueError):
+    """The public history cannot describe the submitted hand."""
+
+
 def build_infoset_string(data):
     """Only own private cards and public history; never sample opponent hands."""
     position = POSITIONS.index(data["position"])
     history = data.get("card_play_action_seq") or []
     if len(history) % 3 != position:
-        raise ValueError("history does not end at the requested player's turn")
+        raise InvalidGameState("history does not end at the requested player's turn")
     bottom = data.get("bottom_cards") or []
     if len(bottom) != 3:
-        raise ValueError("MARVEL requires all three public landlord cards")
+        raise InvalidGameState("MARVEL requires all three public landlord cards")
     initial = Counter(data["hand"])
     for move in history[position::3]:
         initial.update(move)
     if position == 0:
         initial.subtract(bottom)
     if any(n < 0 for n in initial.values()) or sum(initial.values()) != 17:
-        raise ValueError("inconsistent hand, bottom cards or action history")
+        raise InvalidGameState("inconsistent hand, bottom cards or action history")
     segments = [f"{CODES[position]}+{cards_to_string(list(initial.elements()))}",
                 f"L+{cards_to_string(bottom)}"]
     segments.extend(f"{CODES[i % 3]}-{cards_to_string(move or [])}" for i, move in enumerate(history))
@@ -138,8 +142,9 @@ class MarvelBackend:
                         game=role_models[role][1], policy_model=role_models[role][0], belief_model=belief)
                 self.search_engines[role] = searches[key]
 
-    def act(self, data):
-        legal_actions = legal_actions_for_request(data)
+    def act(self, data, *, legal_actions=None):
+        if legal_actions is None:
+            legal_actions = legal_actions_for_request(data)
         if len(legal_actions) == 1:
             return legal_actions[0]
         role = "landlord" if data["position"] == "landlord" else "farmers"

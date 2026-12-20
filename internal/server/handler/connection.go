@@ -26,7 +26,7 @@ func (h *Handler) handlePing(client types.ClientInterface, msg *protocol.Message
 	}))
 }
 
-// RestoreConnection runs inside the server connection lifecycle lock.
+// RestoreConnection runs with the player and their saved room reserved.
 func (h *Handler) RestoreConnection(client types.ClientInterface, playerID string) {
 	session := h.sessionManager.Snapshot(playerID)
 	if session == nil {

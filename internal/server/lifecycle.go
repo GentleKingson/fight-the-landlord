@@ -11,18 +11,16 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/palemoky/fight-the-landlord/internal/periodic"
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 )
 
 // monitorStats 定期监控服务器状态
-func (s *Server) monitorStats() {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-
+func (s *Server) monitorStats() func() {
 	var lastOnline, lastGoroutines, lastActiveConns int
 
-	for range ticker.C {
+	return periodic.Start(30*time.Second, func() {
 		onlineCount := s.GetOnlineCount()
 		goroutines := runtime.NumGoroutine()
 		activeConns := onlineCount
@@ -31,7 +29,7 @@ func (s *Server) monitorStats() {
 		}
 
 		if onlineCount == lastOnline && goroutines == lastGoroutines && activeConns == lastActiveConns {
-			continue
+			return
 		}
 
 		var m runtime.MemStats
@@ -41,7 +39,7 @@ func (s *Server) monitorStats() {
 			float64(m.Alloc)/1024/1024)
 
 		lastOnline, lastGoroutines, lastActiveConns = onlineCount, goroutines, activeConns
-	}
+	})
 }
 
 // EnterMaintenanceMode 进入维护模式
@@ -167,8 +165,12 @@ func (s *Server) sendShutdownNotification() {
 func (s *Server) Shutdown() {
 	// 停止 HTTP 监听与空闲连接（不影响已劫持的 WebSocket 连接，随后由下方主动关闭）
 	s.httpMu.Lock()
-	httpSrv := s.httpServer
+	s.shuttingDown = true
+	httpSrv, stopStats := s.httpServer, s.stopStats
 	s.httpMu.Unlock()
+	if stopStats != nil {
+		stopStats()
+	}
 	if httpSrv != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := httpSrv.Shutdown(ctx); err != nil {
@@ -185,8 +187,17 @@ func (s *Server) Shutdown() {
 	s.clientsMu.Unlock()
 
 	// 关闭持久化存储
-	s.SuspendRecovery()
+	s.stopBackground()
 	_ = s.store.Close()
 
 	log.Println("服务器已关闭")
+}
+
+func (s *Server) stopBackground() {
+	s.rateLimiter.Stop()
+	s.matcher.Stop()
+	s.roomManager.Stop()
+	s.sessionManager.Stop()
+	s.SuspendRecovery()
+	s.recoveryWG.Wait()
 }

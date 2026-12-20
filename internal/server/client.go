@@ -161,21 +161,11 @@ func (c *Client) ReadPump() {
 }
 
 func (c *Client) handleMessage(msg *protocol.Message) {
-	// These queries do not change room, game, or identity state. Validate the
-	// socket under the lifecycle lock, but never keep that lock across SQLite I/O.
-	// Replacement closes the old client's send channel, suppressing late replies.
-	if isReadOnlyQuery(msg.Type) {
-		c.server.connectionMu.Lock()
-		active := c.server.GetClientByID(c.GetID()) == c && !c.isClosed()
-		c.server.connectionMu.Unlock()
-		if active {
-			c.server.handler.Handle(c, msg)
-		}
-		return
+	// Read-only replies to displaced sockets are discarded by SendMessage.
+	if !isReadOnlyQuery(msg.Type) {
+		defer c.server.reservePlayers(c.GetID())()
+		defer c.server.reserveRoom(c.GetRoom())()
 	}
-	// State changes must stay atomic against replacement, disconnect and matching.
-	c.server.connectionMu.Lock()
-	defer c.server.connectionMu.Unlock()
 	if c.server.GetClientByID(c.GetID()) == c && !c.isClosed() {
 		c.server.handler.Handle(c, msg)
 	}
@@ -245,8 +235,8 @@ func (c *Client) SendMessage(msg *protocol.Message) {
 // handleDisconnect 处理断开连接
 func (c *Client) handleDisconnect() {
 	c.Close()
-	c.server.connectionMu.Lock()
-	defer c.server.connectionMu.Unlock()
+	defer c.server.reservePlayers(c.GetID())()
+	defer c.server.reserveRoom(c.GetRoom())()
 	// A replaced socket must not unregister or mark the recovered session offline.
 	if c.server.GetClientByID(c.GetID()) != c {
 		return

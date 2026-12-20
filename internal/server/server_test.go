@@ -189,3 +189,27 @@ func TestServer_InvalidWebSocketHandshakeDoesNotCreateIdentity(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, resp2.StatusCode)
 	assert.Empty(t, file.Guests(t))
 }
+
+func TestShutdownStopsBackgroundTasks(t *testing.T) {
+	cfg := config.Default()
+	cfg.SQLitePath = testutil.NewSQLite(t).Path
+	cfg.Server.Port = 0
+	s, err := NewServer(cfg)
+	require.NoError(t, err)
+	done := make(chan error, 1)
+	go func() { done <- s.Start() }()
+	defer s.Shutdown()
+	require.Eventually(t, func() bool {
+		s.httpMu.Lock()
+		defer s.httpMu.Unlock()
+		return s.httpServer != nil
+	}, time.Second, time.Millisecond)
+	s.Shutdown()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("Start did not return")
+	}
+	require.ErrorIs(t, s.Start(), http.ErrServerClosed)
+}

@@ -308,7 +308,11 @@ func Default() *Config {
 		log.Printf("无法加载默认配置文件，使用最小默认值: %v", err)
 	}
 
-	// 使用 setDefaults 设置的默认值
+	return DefaultsFromEnv()
+}
+
+// DefaultsFromEnv applies built-in defaults and environment overrides without reading YAML.
+func DefaultsFromEnv() *Config {
 	cfg := &Config{}
 	setDefaults(cfg)
 	loadFromEnv(cfg)

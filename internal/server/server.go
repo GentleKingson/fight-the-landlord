@@ -35,17 +35,19 @@ var upgrader = websocket.Upgrader{
 
 // Server WebSocket 服务器
 type Server struct {
-	recoveryCancel context.CancelFunc
-	recoveryLoaded bool // Startup restoration is idempotent within this process.
-	config         *config.Config
-	store          *storage.SQLiteStore
-	roomManager    *room.RoomManager
-	matcher        *match.Matcher
-	sessionManager *session.SessionManager
-	clients        map[string]*Client
-	clientsMu      sync.RWMutex
-	connectionMu   sync.Mutex // Serializes identity replacement with all disconnect side effects.
-	handler        *handler.Handler
+	recoveryWG       sync.WaitGroup
+	recoveryCancel   context.CancelFunc
+	recoveryLoaded   bool // Startup restoration is idempotent within this process.
+	config           *config.Config
+	store            *storage.SQLiteStore
+	roomManager      *room.RoomManager
+	matcher          *match.Matcher
+	sessionManager   *session.SessionManager
+	clients          map[string]*Client
+	clientsMu        sync.RWMutex
+	connectionMu     sync.Mutex // Protects only the reservation map.
+	activeOperations map[string]chan struct{}
+	handler          *handler.Handler
 
 	// 安全组件
 	rateLimiter    *RateLimiter
@@ -59,6 +61,8 @@ type Server struct {
 	semaphore      chan struct{} // 信号量控制并发连接数（nil 表示无限制）
 	httpMu         sync.Mutex
 	httpServer     *http.Server
+	stopStats      func()
+	shuttingDown   bool
 
 	// 维护模式
 	maintenanceMode bool
@@ -154,13 +158,13 @@ func NewServer(cfg *config.Config) (*Server, error) {
 	})
 	s.roomManager.SetOnGameStart(s.startRoomGame)
 	if err := s.restoreGames(ctx, botEngine); err != nil {
-		s.SuspendRecovery()
+		s.stopBackground()
 		_ = s.store.Close()
 		return nil, fmt.Errorf("restore games: %w", err)
 	}
 	recoveryCtx, recoveryCancel := context.WithCancel(context.Background())
 	s.recoveryCancel = recoveryCancel
-	go s.settlementLoop(recoveryCtx)
+	s.recoveryWG.Go(func() { s.settlementLoop(recoveryCtx) })
 
 	log.Printf("🔒 安全配置: 连接限制=%d/s, 消息限制=%d/s, 最大连接数=%d",
 		cfg.Security.RateLimit.MaxPerSecond, cfg.Security.MessageLimit.MaxPerSecond, cfg.Server.MaxConnections)
@@ -183,9 +187,6 @@ func (s *Server) startRoomGame(r *room.Room) {
 func (s *Server) Start() error {
 	addr := fmt.Sprintf("%s:%d", s.config.Server.Host, s.config.Server.Port)
 
-	// 启动监控 goroutine
-	go s.monitorStats()
-
 	log.Printf("🚀 服务器启动在 ws://%s/ws (CPU核心数: %d)", addr, runtime.NumCPU())
 	server := &http.Server{
 		Addr:              addr,
@@ -196,6 +197,12 @@ func (s *Server) Start() error {
 		IdleTimeout:       60 * time.Second,
 	}
 	s.httpMu.Lock()
+	if s.shuttingDown {
+		s.httpMu.Unlock()
+		return http.ErrServerClosed
+	}
+	s.stopStats = s.monitorStats()
+	defer s.stopStats()
 	s.httpServer = server
 	s.httpMu.Unlock()
 

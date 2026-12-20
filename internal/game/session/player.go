@@ -3,6 +3,8 @@ package session
 import (
 	"sync"
 	"time"
+
+	"github.com/palemoky/fight-the-landlord/internal/periodic"
 )
 
 const (
@@ -26,9 +28,10 @@ type PlayerSession struct {
 
 // SessionManager 会话管理器
 type SessionManager struct {
-	retention time.Duration
-	sessions  map[string]*PlayerSession // playerID -> session
-	mu        sync.RWMutex
+	stopCleanup func()
+	retention   time.Duration
+	sessions    map[string]*PlayerSession // playerID -> session
+	mu          sync.RWMutex
 }
 
 // NewSessionManager 创建会话管理器
@@ -42,7 +45,7 @@ func NewSessionManager(retention ...time.Duration) *SessionManager {
 		sm.retention = max(sm.retention, duration+time.Minute)
 	}
 	// 启动会话清理协程
-	go sm.cleanupLoop()
+	sm.stopCleanup = periodic.Start(time.Minute, sm.cleanup)
 
 	return sm
 }
@@ -162,14 +165,9 @@ func (sm *SessionManager) IsOnline(playerID string) bool {
 	return session.IsOnline
 }
 
-// cleanupLoop 定期清理过期会话
-func (sm *SessionManager) cleanupLoop() {
-	ticker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		sm.cleanup()
-	}
+// Stop waits for periodic cleanup to exit.
+func (sm *SessionManager) Stop() {
+	sm.stopCleanup()
 }
 
 // cleanup 清理过期会话
