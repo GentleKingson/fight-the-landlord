@@ -1,8 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import random
 import sys
 import tempfile
+from threading import Barrier, Event
 import unittest
 from unittest import mock
 from types import SimpleNamespace
@@ -100,6 +102,39 @@ class EndgameTests(unittest.TestCase):
         search.should_trigger.return_value = True
         self.assertEqual(model.act(data), [4])
         search.act.assert_called_once_with(build_infoset_string(data))
+
+    def test_search_limits_concurrency_and_releases_slots_on_error(self):
+        _, data = opening()
+        model = MarvelBackend.__new__(MarvelBackend)
+        started = Barrier(3, timeout=5)
+        finish = Event()
+
+        def hold_search(infoset):
+            started.wait()
+            if not finish.wait(timeout=8):
+                self.fail("search was not released")
+            raise ValueError("search failed")
+
+        search = mock.Mock()
+        search.act.side_effect = hold_search
+        model.search_engines = {"landlord": search}
+        engine = mock.Mock()
+        engine.act_batch.return_value = ["3"]
+        model.engines = {"landlord": engine}
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            pending = [workers.submit(model.act, data) for _ in range(2)]
+            try:
+                started.wait()
+                search.should_trigger.return_value = False
+                with self.assertRaisesRegex(TimeoutError, "^AI queue full$"):
+                    model.act(data)
+                engine.act_batch.assert_not_called()
+            finally:
+                finish.set()
+            for future in pending:
+                with self.assertRaisesRegex(ValueError, "search failed"):
+                    future.result(timeout=5)
+        self.assertEqual(model.act(data), [3])
 
     def test_pending_move_reuses_particles(self):
         decision = EndgameDecision.__new__(EndgameDecision)

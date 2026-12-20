@@ -30,6 +30,8 @@ func TestPayloadRoundTrip_ClientRequests(t *testing.T) {
 
 	assertRoundTrip(t, "Ping", protocol.MsgPing, protocol.PingPayload{Timestamp: 1234567890})
 
+	assertRoundTrip(t, "PracticeMatch", protocol.MsgPracticeMatch, protocol.PracticeMatchPayload{Tier: "L6", Casual: true})
+
 	assertRoundTrip(t, "JoinRoom", protocol.MsgJoinRoom, protocol.JoinRoomPayload{RoomCode: "123456"})
 
 	assertRoundTrip(t, "Bid", protocol.MsgBid, protocol.BidPayload{Bid: true})
@@ -253,6 +255,7 @@ func TestPayloadRoundTrip_ReconnectionMessages(t *testing.T) {
 	t.Parallel()
 
 	assertRoundTrip(t, "Reconnected with GameState", protocol.MsgReconnected, protocol.ReconnectedPayload{
+		Casual:     true,
 		PlayerID:   "p1",
 		PlayerName: "Player1",
 		RoomCode:   "123456",
@@ -299,8 +302,48 @@ func assertRoundTrip[T any](t *testing.T, name string, messageType protocol.Mess
 		t.Parallel()
 		data, err := EncodePayload(messageType, original)
 		require.NoError(t, err)
+		fromPointer, err := EncodePayload(messageType, &original)
+		require.NoError(t, err)
+		require.Equal(t, data, fromPointer)
 		var result T
 		require.NoError(t, DecodePayload(messageType, data, &result))
 		assert.Equal(t, original, result)
 	})
+}
+
+func TestUnknownPayloadType(t *testing.T) {
+	t.Parallel()
+	for _, value := range []any{nil, protocol.PingPayload{}} {
+		_, err := EncodePayload("unregistered", value)
+		require.ErrorContains(t, err, "unregistered")
+	}
+	for _, data := range [][]byte{nil, []byte("{}")} {
+		require.ErrorContains(t, DecodePayload("unregistered", data, &protocol.PingPayload{}), "unregistered")
+	}
+}
+
+func TestPayloadTypes(t *testing.T) {
+	t.Parallel()
+	ping := protocol.PingPayload{Timestamp: 42}
+	data, err := EncodePayload(protocol.MsgPing, ping)
+	require.NoError(t, err)
+
+	var missing *protocol.PingPayload
+	for _, value := range []any{missing, protocol.BidPayload{}, &protocol.BidPayload{}} {
+		_, err := EncodePayload(protocol.MsgPing, value)
+		require.ErrorContains(t, err, "PingPayload")
+	}
+	for _, target := range []any{nil, missing, ping, &protocol.BidPayload{}} {
+		for _, input := range [][]byte{nil, data} {
+			require.ErrorContains(t, DecodePayload(protocol.MsgPing, input, target), "PingPayload")
+		}
+	}
+}
+
+func TestMessageWithoutPayload(t *testing.T) {
+	t.Parallel()
+	require.NoError(t, DecodePayload(protocol.MsgStartGame, nil, nil))
+	require.Error(t, DecodePayload(protocol.MsgStartGame, []byte("{}"), nil))
+	_, err := EncodePayload(protocol.MsgStartGame, protocol.PingPayload{})
+	require.Error(t, err)
 }

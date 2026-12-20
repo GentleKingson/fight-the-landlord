@@ -146,6 +146,14 @@ class HTTPTests(unittest.TestCase):
                 (500, {"action": [], "error": "ValueError: inconsistent history"}),
             )
 
+    def test_full_ai_queue_returns_503(self):
+        self.backend.act.side_effect = TimeoutError("AI queue full")
+        payload = json.dumps({"position": "landlord", "hand": [3, 5]})
+        self.assertEqual(
+            self.request("POST", "/decide_play", payload),
+            (503, {"error": "AI queue full"}),
+        )
+
     def test_invalid_request_size_and_json(self):
         for length in (0, 262145):
             with self.subTest(length=length):

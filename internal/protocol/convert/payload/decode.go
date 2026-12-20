@@ -1,7 +1,7 @@
 package payload
 
 import (
-	"encoding/json"
+	"fmt"
 
 	"google.golang.org/protobuf/proto"
 
@@ -10,9 +10,12 @@ import (
 	"github.com/palemoky/fight-the-landlord/internal/protocol/pb"
 )
 
-// protocol.DecodePayload 从 protobuf bytes 解码为 Go struct
+// DecodePayload 从 protobuf bytes 解码为 Go struct
 func DecodePayload(msgType protocol.MessageType, data []byte, target any) error {
-	if len(data) == 0 {
+	if hasNoPayload(msgType) {
+		if len(data) != 0 {
+			return fmt.Errorf("message %q does not accept a payload", msgType)
+		}
 		return nil
 	}
 
@@ -25,8 +28,16 @@ func DecodePayload(msgType protocol.MessageType, data []byte, target any) error 
 		}
 	}
 
-	// 未知类型，回退到 JSON
-	return json.Unmarshal(data, target)
+	return fmt.Errorf("unknown message type %q", msgType)
+}
+
+func assignPayload[T any](target any, value T) error {
+	dest, ok := target.(*T)
+	if !ok || dest == nil {
+		return fmt.Errorf("expected non-nil *%T target, got %T", value, target)
+	}
+	*dest = value
+	return nil
 }
 
 // decodeClientPayload 解码客户端发送的消息
@@ -38,57 +49,51 @@ func decodeClientPayload(msgType protocol.MessageType, data []byte, target any) 
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PingPayload) = protocol.PingPayload{
+		return true, assignPayload(target, protocol.PingPayload{
 			Timestamp: pbMsg.Timestamp,
-		}
-		return true, nil
+		})
 	case protocol.MsgPracticeMatch:
 		var pbMsg pb.PracticeMatchPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PracticeMatchPayload) = protocol.PracticeMatchPayload{Tier: pbMsg.Tier, Casual: pbMsg.Casual}
-		return true, nil
+		return true, assignPayload(target, protocol.PracticeMatchPayload{Tier: pbMsg.Tier, Casual: pbMsg.Casual})
 	case protocol.MsgJoinRoom:
 		var pbMsg pb.JoinRoomPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.JoinRoomPayload) = protocol.JoinRoomPayload{
+		return true, assignPayload(target, protocol.JoinRoomPayload{
 			RoomCode: pbMsg.RoomCode,
-		}
-		return true, nil
+		})
 	case protocol.MsgBid:
 		var pbMsg pb.BidPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.BidPayload) = protocol.BidPayload{
+		return true, assignPayload(target, protocol.BidPayload{
 			BidToken: pbMsg.BidToken,
 			Bid:      pbMsg.Bid,
-		}
-		return true, nil
+		})
 	case protocol.MsgPlayCards, protocol.MsgPass:
 		var pbMsg pb.PlayCardsPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayCardsPayload) = protocol.PlayCardsPayload{
+		return true, assignPayload(target, protocol.PlayCardsPayload{
 			TurnToken: pbMsg.TurnToken,
 			Cards:     convert.ProtoToCards(pbMsg.Cards),
-		}
-		return true, nil
+		})
 	case protocol.MsgGetLeaderboard:
 		var pbMsg pb.GetLeaderboardPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.GetLeaderboardPayload) = protocol.GetLeaderboardPayload{
+		return true, assignPayload(target, protocol.GetLeaderboardPayload{
 			Type:   pbMsg.Type,
 			Offset: int(pbMsg.Offset),
 			Limit:  int(pbMsg.Limit),
-		}
-		return true, nil
+		})
 	}
 	return false, nil
 }
@@ -101,22 +106,20 @@ func decodeConnectionMessages(msgType protocol.MessageType, data []byte, target 
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.ConnectedPayload) = protocol.ConnectedPayload{
+		return true, assignPayload(target, protocol.ConnectedPayload{
 			DefaultTier: pbMsg.DefaultTier,
 			PlayerID:    pbMsg.PlayerId,
 			PlayerName:  pbMsg.PlayerName,
-		}
-		return true, nil
+		})
 	case protocol.MsgPong:
 		var pbMsg pb.PongPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PongPayload) = protocol.PongPayload{
+		return true, assignPayload(target, protocol.PongPayload{
 			ClientTimestamp: pbMsg.ClientTimestamp,
 			ServerTimestamp: pbMsg.ServerTimestamp,
-		}
-		return true, nil
+		})
 	case protocol.MsgReconnected:
 		var pbMsg pb.ReconnectedPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
@@ -126,25 +129,24 @@ func decodeConnectionMessages(msgType protocol.MessageType, data []byte, target 
 		if pbMsg.GameState != nil {
 			gameState = convert.ProtoToGameStateDTO(pbMsg.GameState)
 		}
-		*target.(*protocol.ReconnectedPayload) = protocol.ReconnectedPayload{
-			Casual: pbMsg.Casual, PracticeTier: pbMsg.PracticeTier,
-			PlayerID:   pbMsg.PlayerId,
-			PlayerName: pbMsg.PlayerName,
-			RoomCode:   pbMsg.RoomCode,
-			GameState:  gameState,
-		}
-		return true, nil
+		return true, assignPayload(target, protocol.ReconnectedPayload{
+			Casual:       pbMsg.Casual,
+			PracticeTier: pbMsg.PracticeTier,
+			PlayerID:     pbMsg.PlayerId,
+			PlayerName:   pbMsg.PlayerName,
+			RoomCode:     pbMsg.RoomCode,
+			GameState:    gameState,
+		})
 	case protocol.MsgError:
 		var pbMsg pb.ErrorPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.ErrorPayload) = protocol.ErrorPayload{
+		return true, assignPayload(target, protocol.ErrorPayload{
 			Code:        int(pbMsg.Code),
 			Message:     pbMsg.Message,
 			RequestType: protocol.MessageType(pbMsg.RequestType),
-		}
-		return true, nil
+		})
 	}
 	return false, nil
 }
@@ -157,34 +159,31 @@ func decodeInfoMessages(msgType protocol.MessageType, data []byte, target any) (
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.OnlineCountPayload) = protocol.OnlineCountPayload{
+		return true, assignPayload(target, protocol.OnlineCountPayload{
 			Count: int(pbMsg.Count),
-		}
-		return true, nil
+		})
 	case protocol.MsgMaintenancePull:
 		var pbMsg pb.MaintenanceStatusPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.MaintenanceStatusPayload) = protocol.MaintenanceStatusPayload{
+		return true, assignPayload(target, protocol.MaintenanceStatusPayload{
 			Maintenance: pbMsg.Maintenance,
-		}
-		return true, nil
+		})
 	case protocol.MsgMaintenancePush:
 		var pbMsg pb.MaintenancePayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.MaintenancePayload) = protocol.MaintenancePayload{
+		return true, assignPayload(target, protocol.MaintenancePayload{
 			Maintenance: pbMsg.Maintenance,
-		}
-		return true, nil
+		})
 	case protocol.MsgStatsResult:
 		var pbMsg pb.StatsResultPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.StatsResultPayload) = protocol.StatsResultPayload{
+		return true, assignPayload(target, protocol.StatsResultPayload{
 			PlayerID:      pbMsg.PlayerId,
 			PlayerName:    pbMsg.PlayerName,
 			TotalGames:    int(pbMsg.TotalGames),
@@ -199,18 +198,16 @@ func decodeInfoMessages(msgType protocol.MessageType, data []byte, target any) (
 			Rank:          int(pbMsg.Rank),
 			CurrentStreak: int(pbMsg.CurrentStreak),
 			MaxWinStreak:  int(pbMsg.MaxWinStreak),
-		}
-		return true, nil
+		})
 	case protocol.MsgLeaderboardResult:
 		var pbMsg pb.LeaderboardResultPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.LeaderboardResultPayload) = protocol.LeaderboardResultPayload{
+		return true, assignPayload(target, protocol.LeaderboardResultPayload{
 			Type:    pbMsg.Type,
 			Entries: convert.ProtoToLeaderboardEntries(pbMsg.Entries),
-		}
-		return true, nil
+		})
 	}
 	return false, nil
 }
@@ -223,52 +220,47 @@ func decodePlayerStateMessages(msgType protocol.MessageType, data []byte, target
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayerOfflinePayload) = protocol.PlayerOfflinePayload{
+		return true, assignPayload(target, protocol.PlayerOfflinePayload{
 			PlayerID:   pbMsg.PlayerId,
 			PlayerName: pbMsg.PlayerName,
 			Timeout:    int(pbMsg.Timeout),
-		}
-		return true, nil
+		})
 	case protocol.MsgPlayerOnline:
 		var pbMsg pb.PlayerOnlinePayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayerOnlinePayload) = protocol.PlayerOnlinePayload{
+		return true, assignPayload(target, protocol.PlayerOnlinePayload{
 			PlayerID:   pbMsg.PlayerId,
 			PlayerName: pbMsg.PlayerName,
-		}
-		return true, nil
+		})
 	case protocol.MsgPlayerJoined:
 		var pbMsg pb.PlayerJoinedPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayerJoinedPayload) = protocol.PlayerJoinedPayload{
+		return true, assignPayload(target, protocol.PlayerJoinedPayload{
 			Player: convert.ProtoToPlayerInfo(pbMsg.Player),
-		}
-		return true, nil
+		})
 	case protocol.MsgPlayerLeft:
 		var pbMsg pb.PlayerLeftPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayerLeftPayload) = protocol.PlayerLeftPayload{
+		return true, assignPayload(target, protocol.PlayerLeftPayload{
 			PlayerID:   pbMsg.PlayerId,
 			PlayerName: pbMsg.PlayerName,
 			OwnerID:    pbMsg.OwnerId,
-		}
-		return true, nil
+		})
 	case protocol.MsgPlayerReady:
 		var pbMsg pb.PlayerReadyPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayerReadyPayload) = protocol.PlayerReadyPayload{
+		return true, assignPayload(target, protocol.PlayerReadyPayload{
 			PlayerID: pbMsg.PlayerId,
 			Ready:    pbMsg.Ready,
-		}
-		return true, nil
+		})
 	}
 	return false, nil
 }
@@ -281,33 +273,30 @@ func decodeRoomStateMessages(msgType protocol.MessageType, data []byte, target a
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.RoomCreatedPayload) = protocol.RoomCreatedPayload{
+		return true, assignPayload(target, protocol.RoomCreatedPayload{
 			RoomCode: pbMsg.RoomCode,
 			Player:   convert.ProtoToPlayerInfo(pbMsg.Player),
 			OwnerID:  pbMsg.OwnerId,
-		}
-		return true, nil
+		})
 	case protocol.MsgRoomJoined:
 		var pbMsg pb.RoomJoinedPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.RoomJoinedPayload) = protocol.RoomJoinedPayload{
+		return true, assignPayload(target, protocol.RoomJoinedPayload{
 			RoomCode: pbMsg.RoomCode,
 			Player:   convert.ProtoToPlayerInfo(pbMsg.Player),
 			Players:  convert.ProtoToPlayerInfos(pbMsg.Players),
 			OwnerID:  pbMsg.OwnerId,
-		}
-		return true, nil
+		})
 	case protocol.MsgRoomListResult:
 		var pbMsg pb.RoomListResultPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.RoomListResultPayload) = protocol.RoomListResultPayload{
+		return true, assignPayload(target, protocol.RoomListResultPayload{
 			Rooms: convert.ProtoToRoomListItems(pbMsg.Rooms),
-		}
-		return true, nil
+		})
 	}
 	return false, nil
 }
@@ -320,16 +309,15 @@ func decodeBiddingMessages(msgType protocol.MessageType, data []byte, target any
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.GameStartPayload) = protocol.GameStartPayload{
+		return true, assignPayload(target, protocol.GameStartPayload{
 			Players: convert.ProtoToPlayerInfos(pbMsg.Players),
-		}
-		return true, nil
+		})
 	case protocol.MsgDealCards:
 		var pbMsg pb.DealCardsPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.DealCardsPayload) = protocol.DealCardsPayload{
+		return true, assignPayload(target, protocol.DealCardsPayload{
 			BaseScore:   int(pbMsg.BaseScore),
 			Multiplier:  int(pbMsg.Multiplier),
 			DealID:      pbMsg.DealId,
@@ -338,14 +326,13 @@ func decodeBiddingMessages(msgType protocol.MessageType, data []byte, target any
 			ServerTime:  pbMsg.ServerTime,
 			Cards:       convert.ProtoToCards(pbMsg.Cards),
 			BottomCards: convert.ProtoToCards(pbMsg.BottomCards),
-		}
-		return true, nil
+		})
 	case protocol.MsgBidTurn:
 		var pbMsg pb.BidTurnPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.BidTurnPayload) = protocol.BidTurnPayload{
+		return true, assignPayload(target, protocol.BidTurnPayload{
 			TurnDeadline: pbMsg.TurnDeadline,
 			ServerTime:   pbMsg.ServerTime,
 			BidToken:     pbMsg.BidToken,
@@ -353,34 +340,31 @@ func decodeBiddingMessages(msgType protocol.MessageType, data []byte, target any
 			Timeout:      int(pbMsg.Timeout),
 			IsGrab:       pbMsg.IsGrab,
 			Multiplier:   int(pbMsg.Multiplier),
-		}
-		return true, nil
+		})
 	case protocol.MsgBidResult:
 		var pbMsg pb.BidResultPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.BidResultPayload) = protocol.BidResultPayload{
+		return true, assignPayload(target, protocol.BidResultPayload{
 			ActionToken: pbMsg.ActionToken,
 			PlayerID:    pbMsg.PlayerId,
 			PlayerName:  pbMsg.PlayerName,
 			Bid:         pbMsg.Bid,
 			IsGrab:      pbMsg.IsGrab,
 			Multiplier:  int(pbMsg.Multiplier),
-		}
-		return true, nil
+		})
 	case protocol.MsgLandlord:
 		var pbMsg pb.LandlordPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.LandlordPayload) = protocol.LandlordPayload{
+		return true, assignPayload(target, protocol.LandlordPayload{
 			PlayerID:    pbMsg.PlayerId,
 			PlayerName:  pbMsg.PlayerName,
 			BottomCards: convert.ProtoToCards(pbMsg.BottomCards),
 			Multiplier:  int(pbMsg.Multiplier),
-		}
-		return true, nil
+		})
 	}
 	return false, nil
 }
@@ -393,7 +377,7 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayTurnPayload) = protocol.PlayTurnPayload{
+		return true, assignPayload(target, protocol.PlayTurnPayload{
 			TurnDeadline: pbMsg.TurnDeadline,
 			ServerTime:   pbMsg.ServerTime,
 			TurnToken:    pbMsg.TurnToken,
@@ -401,14 +385,13 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 			Timeout:      int(pbMsg.Timeout),
 			MustPlay:     pbMsg.MustPlay,
 			CanBeat:      pbMsg.CanBeat,
-		}
-		return true, nil
+		})
 	case protocol.MsgCardPlayed:
 		var pbMsg pb.CardPlayedPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.CardPlayedPayload) = protocol.CardPlayedPayload{
+		return true, assignPayload(target, protocol.CardPlayedPayload{
 			ActionToken: pbMsg.ActionToken,
 			PlayerID:    pbMsg.PlayerId,
 			PlayerName:  pbMsg.PlayerName,
@@ -416,25 +399,23 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 			CardsLeft:   int(pbMsg.CardsLeft),
 			HandType:    pbMsg.HandType,
 			Multiplier:  int(pbMsg.Multiplier),
-		}
-		return true, nil
+		})
 	case protocol.MsgPlayerPass:
 		var pbMsg pb.PlayerPassPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.PlayerPassPayload) = protocol.PlayerPassPayload{
+		return true, assignPayload(target, protocol.PlayerPassPayload{
 			ActionToken: pbMsg.ActionToken,
 			PlayerID:    pbMsg.PlayerId,
 			PlayerName:  pbMsg.PlayerName,
-		}
-		return true, nil
+		})
 	case protocol.MsgGameOver:
 		var pbMsg pb.GameOverPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {
 			return true, err
 		}
-		*target.(*protocol.GameOverPayload) = protocol.GameOverPayload{
+		return true, assignPayload(target, protocol.GameOverPayload{
 			WinnerID:      pbMsg.WinnerId,
 			WinnerName:    pbMsg.WinnerName,
 			IsLandlord:    pbMsg.IsLandlord,
@@ -448,8 +429,7 @@ func decodePlayingMessages(msgType protocol.MessageType, data []byte, target any
 			RocketCount:   int(pbMsg.RocketCount),
 			Ranked:        pbMsg.Ranked,
 			GameID:        pbMsg.GameId,
-		}
-		return true, nil
+		})
 	}
 	return false, nil
 }

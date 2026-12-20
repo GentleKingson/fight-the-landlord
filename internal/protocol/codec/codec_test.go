@@ -240,3 +240,15 @@ func checkFrame[T any](t *testing.T, f protocolFrame) {
 		require.Equal(t, f.Frame, encoded)
 	}
 }
+
+func TestEncodeUnknownMessage(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []protocol.MessageType{"unregistered", "unknown", ""} {
+		msg, err := NewMessage(kind, nil)
+		require.Error(t, err)
+		require.Nil(t, msg)
+		data, err := Encode(&protocol.Message{Type: kind})
+		require.Error(t, err)
+		require.Nil(t, data)
+	}
+}

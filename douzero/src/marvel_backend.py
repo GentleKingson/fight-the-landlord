@@ -10,6 +10,7 @@ import hashlib
 import os
 from pathlib import Path
 import sys
+from threading import BoundedSemaphore
 from zlib import crc32
 
 from .inference import legal_actions_for_request
@@ -83,6 +84,9 @@ def validate_model_config(checkpoint, cfg, agent):
 
 
 class MarvelBackend:
+    # Both roles and all HTTP workers share the same CPU budget.
+    _inference_slots = BoundedSemaphore(2)
+
     def __init__(self, model_dir):
         root = Path(os.environ.get("MARVEL_ROOT", Path(__file__).resolve().parents[1] / "vendor" / "doudizhu"))
         if not (root / "marvel" / "model").is_dir():
@@ -147,13 +151,18 @@ class MarvelBackend:
             legal_actions = legal_actions_for_request(data)
         if len(legal_actions) == 1:
             return legal_actions[0]
-        role = "landlord" if data["position"] == "landlord" else "farmers"
-        infoset = build_infoset_string(data)
-        search = self.search_engines.get(role)
-        if search is not None and search.should_trigger(infoset):
-            action = search.act(infoset)
-        else:
-            action = self.engines[role].act_batch(infoset_strs=[infoset])[0]
+        if not self._inference_slots.acquire(timeout=3):
+            raise TimeoutError("AI queue full")
+        try:
+            role = "landlord" if data["position"] == "landlord" else "farmers"
+            infoset = build_infoset_string(data)
+            search = self.search_engines.get(role)
+            if search is not None and search.should_trigger(infoset):
+                action = search.act(infoset)
+            else:
+                action = self.engines[role].act_batch(infoset_strs=[infoset])[0]
+        finally:
+            self._inference_slots.release()
         return action_to_cards(action)
 
 

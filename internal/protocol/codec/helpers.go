@@ -1,6 +1,7 @@
 package codec
 
 import (
+	"fmt"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -27,18 +28,13 @@ func init() {
 // NewMessage 创建一个新消息
 // 注意: 使用完毕后应调用 PutMessage 归还对象到池
 func NewMessage(msgType protocol.MessageType, payload any) (*protocol.Message, error) {
+	data, err := payloadconv.EncodePayload(msgType, payload)
+	if err != nil {
+		return nil, err
+	}
 	msg := GetMessage()
 	msg.Type = msgType
-
-	if payload != nil {
-		var err error
-		// 使用 Protobuf 编码 payload
-		msg.Payload, err = payloadconv.EncodePayload(msgType, payload)
-		if err != nil {
-			PutMessage(msg) // 失败时归还
-			return nil, err
-		}
-	}
+	msg.Payload = data
 	return msg, nil
 }
 
@@ -53,10 +49,15 @@ func MustNewMessage(msgType protocol.MessageType, payload any) *protocol.Message
 
 // Encode 将消息编码为 Protobuf 字节
 func Encode(m *protocol.Message) ([]byte, error) {
+	kind, ok := messageTypes[m.Type]
+	if !ok || kind == pb.MessageType_MSG_UNKNOWN {
+		return nil, fmt.Errorf("unknown message type %q", m.Type)
+	}
+
 	pbMsg := GetPBMessage()
 	defer PutPBMessage(pbMsg)
 
-	pbMsg.Type = messageTypes[m.Type]
+	pbMsg.Type = kind
 	pbMsg.Payload = m.Payload // Protobuf payload
 
 	return proto.Marshal(pbMsg)
