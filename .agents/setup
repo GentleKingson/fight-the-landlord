@@ -46,19 +46,29 @@ esac
 
 step() { echo "[orb setup ${SECONDS}s] $*"; }
 
+drive_files=''
 download() {
-  local url=$1 file="$downloads/$2" checksum=$3
+  local url=$1 file="${4:-$downloads}/$2" checksum=$3
   if ! echo "$checksum  $file" | sha256sum --check --status 2>/dev/null; then
-    curl --compressed --fail --location --retry 3 --retry-max-time 180 \
+    if [[ $url == https://drive.google.com/* ]]; then
+      if [[ -z $drive_files ]]; then
+        drive_files=$(python3 scripts/gguf-drive.py)
+      fi
+      local id
+      id=$(jq -er --arg name "$2" '.[$name] // error("Missing Drive file: " + $name)' <<< "$drive_files")
+      url="https://drive.usercontent.google.com/download?export=download&confirm=t&id=$id"
+    fi
+    step "Downloading $2"
+    curl --compressed --fail --silent --show-error --location --retry 3 --retry-max-time 180 \
       --connect-timeout 20 --max-time 180 "$url" -o "$file.part"
-    echo "$checksum  $file.part" | sha256sum --check --status
+    echo "$checksum  $file.part" | sha256sum --check --quiet
     mv "$file.part" "$file"
   fi
 }
 
 step 'Checking system packages'
 missing=()
-for package in ca-certificates curl git tar unzip xz-utils build-essential shellcheck python3 python3-venv; do
+for package in ca-certificates curl git jq tar unzip xz-utils build-essential shellcheck python3 python3-venv; do
   if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true) != 'install ok installed' ]]; then
     missing+=("$package")
   fi
@@ -123,11 +133,25 @@ step 'Installing locked Python dev tools (without inference dependencies)'
 # Preserve inference packages if this snapshot already has them.
 uv sync --project douzero --locked --only-group dev --inexact
 
+if [[ -n ${ORB_GGUF_BASE_URL:-} ]]; then
+  step 'Preparing Box GGML build dependencies and Q8_0 weights'
+  uv sync --project douzero --locked --only-group ggml --only-group build --inexact
+  base=${ORB_GGUF_BASE_URL%/}
+  read -r checksum manifest < scripts/gguf-manifest.sha256
+  models=$(dirname "$manifest")
+  mkdir -p "$models"
+  download "$base/${manifest##*/}" "${manifest##*/}" "$checksum" "$models"
+  weights=$(jq -r '.files[] | [.filename, .sha256] | @tsv' "$manifest")
+  while read -r filename checksum; do
+    download "$base/$filename" "$filename" "$checksum" "$models"
+  done <<< "$weights"
+fi
+
 if [[ ${ORB_SETUP_INFERENCE:-0} == 1 ]]; then
   step 'Installing the pinned MARVEL source and native encoder (no model downloads)'
   bash scripts/setup-marvel.sh
 else
-  step 'Skipping inference; install on demand with: bash scripts/setup-marvel.sh'
+  step 'Skipping MARVEL; install on demand with: bash scripts/setup-marvel.sh'
 fi
 step 'Installing pre-commit'
 uv tool install pre-commit==4.5.1 --python 3.12
@@ -167,4 +191,4 @@ step 'Installing Playwright Chromium and checking browser libraries'
 
 step 'Warming the Go build cache (no tests)'
 go build ./...
-step "Ready in $((SECONDS - started))s; model weights remain user-provided"
+step "Ready in $((SECONDS - started))s"

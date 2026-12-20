@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Stage the Q8_0 release in the ignored douzero/models directory before deploying.
-echo '3f8543bcaf4e6039920db0cc7df8412169c2d8ac872afd6b753d47e57a96b428  douzero/models/tiers_manifest_gguf.json' | sha256sum -c -
+sha256sum -c scripts/gguf-manifest.sha256
 jq -r '.files[] | .sha256 + "  douzero/models/" + .filename' douzero/models/tiers_manifest_gguf.json | sha256sum -c -
 
 out=$PWD/bin/landlord

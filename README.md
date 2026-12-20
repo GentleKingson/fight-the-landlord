@@ -68,7 +68,14 @@ setup 不执行测试，也不安装 Git hooks，不复制 Docker 专用的 `.en
 
 开发环境使用本地 SQLite，首次启动游戏服务时自动建库。
 网页和 Go 服务仍按[网页部署指南](docs/web-play.md)按需启动，不在每个 orb 自动运行。
-模型权重不会自动下载，真实推理仍需自行提供 `douzero/models/landlord.pt` 和 `farmers.pt`。
+MARVEL 推理仍需自行提供 `douzero/models/landlord.pt` 和 `farmers.pt`。
+
+Box 使用 GGML。将免登录的 Google Drive 文件夹分享链接保存到 Amp 项目 Secret `ORB_GGUF_BASE_URL`。
+可分享 `gguf_q8_0` 或其上级目录，也支持直接托管 `tiers_manifest_gguf.json` 和九份 Q8_0 文件的
+HTTPS 目录地址。setup 会安装锁定的 `ggml`、`build` 依赖组，
+按 Box 构建使用的 SHA-256 逐个校验 `douzero/models/`，只下载缺失或校验失败的文件。
+未设置时跳过这一步，保留已有权重。此选项独立于 `ORB_SETUP_INFERENCE`。
+
 生命周期脚本合入项目默认分支后，后续新 orb 才会使用这套配置。
 
 ## 游戏规则
