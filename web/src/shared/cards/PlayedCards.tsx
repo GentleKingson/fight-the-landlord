@@ -56,6 +56,7 @@ export function PlayedCards({
       </div>
       <div
         className={`played-cards__row${cards.length === 1 ? ' played-cards__row--single' : ''}`}
+        data-hand={hand?.type}
         role="region"
         aria-label="已出牌"
       >

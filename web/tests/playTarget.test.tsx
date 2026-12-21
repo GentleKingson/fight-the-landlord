@@ -35,6 +35,24 @@ function pass(playerId: string) {
   receive({ type: MsgType.PlayerPass, payload: { player_id: playerId } });
 }
 
+it('keeps the opponent ring on the banner clock and hides both while paused', () => {
+  vi.useFakeTimers();
+  try {
+    act(() => turn('p2'));
+    renderTable();
+    act(() => vi.advanceTimersByTime(12000));
+    const row = document.querySelector<HTMLElement>('.opponent-row')!;
+    expect(row.style.getPropertyValue('--turn-arc')).toBe('0.6turn');
+    expect(row.querySelector('time')?.textContent).toBe('18');
+    expect(row.querySelector('.is-active')?.textContent).toContain('山月');
+    act(() => useAppStore.setState({ turnPaused: true }));
+    expect(row.querySelector('.is-active, time')).toBeNull();
+    expect(screen.getByText('回合计时已暂停')).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('moves the unique target after a reply, retains it after a pass and clears it for a new trick', () => {
   renderTable();
   expect(within(screen.getByRole('region', { name: '松风的出牌' })).getByText('待压过')).toBeTruthy();

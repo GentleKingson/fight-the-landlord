@@ -6,6 +6,10 @@
   text-align: center;
 }
 .end-table__footer h1 { margin: 0; font-size: 16px; }
+.spring-award { animation: spring-award .65s ease-out; }
+@keyframes spring-award {
+  40% { text-shadow: 0 0 12px var(--gold-accent); translate: 0 -3px; }
+}
 .end-table__footer p { margin: 0; font-size: 13px; color: #f4dfaa; }
 .end-table__footer button { min-width: 100px; }
 

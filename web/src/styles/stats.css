@@ -169,6 +169,22 @@
   transition: width .3s ease;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .stats-meter > span {
+    transform-origin: left;
+    animation: stats-fill 640ms cubic-bezier(.33, 1, .67, 1);
+  }
+  .stat-tile strong, .stats-kpi strong { animation: stats-enter 360ms ease-out; }
+}
+
+@keyframes stats-fill {
+  from { transform: scaleX(0); }
+}
+
+@keyframes stats-enter {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
 .stats-grid {
   flex: none;
   display: grid;

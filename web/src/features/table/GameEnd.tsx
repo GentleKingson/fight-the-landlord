@@ -104,7 +104,7 @@ export function GameEnd() {
   return (
     <footer className="action-bar end-table__footer">
       <div>
-        <h1 ref={heading} tabIndex={-1}>
+        <h1 ref={heading} tabIndex={-1} className={spring && !review ? 'spring-award' : undefined}>
           {review ? '本局牌面' : '本局结束'}{spring && ` · ${spring.label}`}
         </h1>
         <p>{review ? '仅供查看 · 不限时' : `${remaining} 秒后显示结算`}</p>

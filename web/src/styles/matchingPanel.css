@@ -24,7 +24,47 @@
   margin: 0;
 }
 
+.state-panel h2 {
+  font-family: var(--font-display);
+  color: var(--gold-soft);
+}
+
+.match-elapsed {
+  font-size: 14px;
+  color: var(--table-label);
+}
+
+.match-deck {
+  display: grid;
+  place-items: center;
+  height: 96px;
+}
+
+.match-deck .card-back {
+  position: static;
+  grid-area: 1 / 1;
+  transform-origin: bottom center;
+  --fan: translateY(-5px);
+  transform: var(--fan);
+}
+
+.match-deck .card-back:first-child { --fan: translateX(-22px) rotate(-22deg); }
+.match-deck .card-back:last-child { --fan: translateX(22px) rotate(22deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .match-deck .card-back {
+    animation: match-shuffle 2.4s ease-in-out calc(var(--i) * .1s) infinite backwards;
+  }
+}
+
+@keyframes match-shuffle {
+  0%, 90%, 100% { transform: none; }
+  25% { translate: 0 -9px; }
+  40%, 65% { transform: var(--fan); translate: 0 0; }
+}
+
 .match-choices {
+  animation: lobby-arrive .2s ease-out;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

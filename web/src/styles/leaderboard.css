@@ -59,6 +59,7 @@
 }
 
 .ranking-row {
+  isolation: isolate;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto minmax(88px, auto);
   align-items: center;
@@ -98,6 +99,54 @@
   background: linear-gradient(180deg, #f3cfa4, #c58852);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 2px 8px rgba(0, 0, 0, .2);
 }
+
+.ranking-medal { position: relative; top: -2px; }
+.ranking-medal::before, .ranking-medal::after {
+  content: '';
+  position: absolute;
+}
+
+.ranking-medal::before {
+  z-index: -1;
+  inset: 60% 14% -22%;
+  background: var(--sunset-action);
+  clip-path: polygon(18% 0, 82% 0, 100% 100%, 52% 80%, 50% 55%, 48% 80%, 0 100%);
+}
+
+.ranking-medal::after {
+  inset: 3px;
+  border: 1px solid currentColor;
+  border-radius: inherit;
+  opacity: .32;
+}
+
+.ranking-skeleton {
+  display: grid;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--table-label);
+  font-size: 13px;
+}
+
+.ranking-skeleton .ranking-row > :not(.ranking-rank) {
+  width: 8em;
+  max-width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+}
+
+.ranking-skeleton .ranking-row em { max-width: 4em; justify-self: end; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ranking-skeleton .ranking-row { animation: ranking-pulse 850ms ease-in-out infinite alternate; }
+  .ranking-medal { animation: medal-enter 380ms cubic-bezier(.2, .9, .3, 1.4) backwards; }
+  .is-top-2 .ranking-medal { animation-delay: 70ms; }
+  .is-top-3 .ranking-medal { animation-delay: 140ms; }
+}
+
+@keyframes ranking-pulse { to { opacity: .48; } }
+@keyframes medal-enter { from { opacity: 0; transform: scale(.7); } }
 
 .ranking-player {
   min-width: 0;

@@ -41,6 +41,7 @@ export function Lobby({ socket }: LobbyProps) {
   const setLobbyPanel = useAppStore((state) => state.setLobbyPanel);
   const roomRequest = useAppStore((state) => state.roomRequest);
   const activeSession = phase === 'matching' || phase === 'waiting';
+  const panelIndex = NAV_ITEMS.findIndex(([key]) => key === panel);
 
   return (
     <main className="lobby-screen">
@@ -76,6 +77,13 @@ export function Lobby({ socket }: LobbyProps) {
       ) : null}
 
       <nav className={`bottom-nav${activeSession ? ' is-locked' : ''}`} aria-label="大厅导航">
+        {!activeSession && (
+          <span
+            className="bottom-nav__highlight"
+            aria-hidden="true"
+            style={{ transform: `translateX(calc(${panelIndex} * (100% + var(--nav-gap))))` }}
+          />
+        )}
         {activeSession && (
           <span className="nav-session" id="lobby-nav-reason">
             {phase === 'waiting'

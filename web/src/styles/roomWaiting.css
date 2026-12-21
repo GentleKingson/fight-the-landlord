@@ -146,24 +146,27 @@
 
 .seat-list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: center;
-  gap: clamp(5px, 1dvh, 8px);
+  gap: 14px 8px;
+  background: radial-gradient(ellipse closest-side, rgba(91, 162, 255, .18), transparent);
 }
 
 .seat-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 10px 12px;
+  align-content: center;
+  gap: 2px 9px;
+  padding: 9px;
+  min-height: 68px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, .1);
 }
 
-.seat-row {
-  min-height: clamp(36px, 5.4dvh, 48px);
-  padding: clamp(5px, 0.9dvh, 9px) 12px;
+.seat-row:last-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 54%;
 }
 
 .seat-row strong {
@@ -178,19 +181,45 @@
   font-weight: 600;
 }
 
-.seat-row.is-me {
-  box-shadow: inset 0 0 0 2px rgba(248, 206, 85, .34);
+.seat-row > span {
+  grid-row: 1 / 3;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
 }
 
-.seat-row span {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .16);
+.seat-vacancy {
+  border: 1px dashed currentColor;
+  color: var(--table-label);
+  opacity: .55;
+  background:
+    radial-gradient(circle at 50% 36%, currentColor 19%, transparent 21%),
+    radial-gradient(ellipse 44% 40% at 50% 100%, currentColor 90%, transparent 94%);
+}
+
+.seat-row.is-empty strong { grid-row: 1 / 3; }
+.seat-row em {
+  display: flex;
+  align-items: center;
+  gap: 3px;
   font-size: 13px;
-  font-weight: 700;
+}
+
+.seat-row em.is-ready { color: var(--turn-active); }
+.seat-row .player-avatar,
+.seat-row .is-ready .icon,
+.room-copy-button[data-copied] .icon {
+  animation: seat-arrive .28s cubic-bezier(.2, 1.6, .4, 1);
+}
+
+@keyframes seat-arrive {
+  from { opacity: 0; transform: scale(.6); }
+}
+
+@media (max-width: 360px), (orientation: landscape) and (max-height: 520px) {
+  .seat-row { font-size: 13px; gap: 0 5px; padding: 5px; min-height: 44px; }
+  .seat-row > span { width: 26px; height: 26px; }
+  .seat-row em { font-size: 11px; }
 }
 
 .seat-row em,
@@ -242,10 +271,6 @@
     grid-column: 2;
     grid-row: 1;
     gap: clamp(6px, 1.2dvh, 10px);
-  }
-
-  .room-waiting .seat-row {
-    min-height: clamp(34px, 6.2dvh, 52px);
   }
 
   .room-waiting .room-actions {

@@ -73,6 +73,18 @@ it('shows a vacant middle seat without duplicating the third player', () => {
   expect(screen.getAllByText('等待加入')).toHaveLength(1);
 });
 
+it('seats the previous player on the left and clears ready feedback on disconnect', () => {
+  const host = { id: 'a', name: '青竹', seat: 0, ready: false, online: true, is_landlord: false, cards_count: 0 };
+  const me = { ...host, id: 'b', name: '松风', seat: 1, ready: true };
+  useAppStore.setState({ phase: 'waiting', playerId: me.id, ownerId: host.id, players: [me, host] });
+  render(<Lobby socket={{ send: vi.fn() } as unknown as GameSocket} />);
+  const seats = screen.getByRole('group', { name: '房间座位' });
+  expect(seats).toHaveTextContent(/青竹.*房主.*等待加入.*松风.*已准备/);
+  act(() => useAppStore.setState({ players: [host, { ...me, online: false }] }));
+  expect(seats).toHaveTextContent('离线');
+  expect(seats).not.toHaveTextContent('已准备');
+});
+
 it.each([/快速开局/, /人机练习/])('keeps the lobby when %s cannot be sent', (name) => {
   useAppStore.setState({ phase: 'lobby', lobbyPanel: 'home', error: '' });
   render(<Lobby socket={{ send: vi.fn().mockReturnValue(false) } as unknown as GameSocket} />);

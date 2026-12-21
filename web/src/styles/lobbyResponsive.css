@@ -118,7 +118,6 @@
   .quick-card { gap: 10px; padding: 12px; }
   .quick-card h2 { font-size: 28px; }
   .quick-card p { margin-top: 6px; font-size: 12px; }
-  .quick-card::after { right: 12px; bottom: 12px; }
   .quick-card .primary-action { min-width: 124px; }
   .entry-grid { gap: 8px; }
   .entry-tile { min-height: 70px; grid-template-columns: auto 1fr; gap: 4px 8px; padding: 10px; }
@@ -131,7 +130,7 @@
   .room-browser { padding: 8px; gap: 6px; }
   .room-browser__head strong { font-size: 13px; }
   .room-browser .empty-text { margin: 4px 0; font-size: 12px; }
-  .bottom-nav { width: 100%; gap: 2px; padding: 4px; }
+  .bottom-nav { width: 100%; --nav-gap: 2px; padding: 4px; }
   .bottom-nav button { min-height: 40px; font-size: 12px; }
   .bottom-nav.is-locked { gap: 2px; padding: 3px 4px; }
   .bottom-nav.is-locked .nav-session { padding: 1px 4px; font-size: 11px; }
@@ -168,8 +167,8 @@
   .brand-lockup h1 { font-size: 22px; }
   .brand-lockup p { display: none; }
   .lobby-home { gap: 8px; padding: 8px; }
-  .quick-card { padding: 12px; gap: 10px; }
-  .quick-card__art { transform: scale(.7); transform-origin: bottom right; }
+  .quick-card { padding: 12px; gap: 10px; align-self: end; }
+  .quick-card__art { transform: scale(.7); }
   .quick-card h2 { font-size: 30px; }
   .quick-card p { margin-top: 6px; font-size: 12px; }
   .quick-card .primary-action { min-width: 124px; }

@@ -25,8 +25,46 @@
   .felt-table--both .played-seat--right { top: 50%; }
 }
 
-.played-seat--left { --played-dir: -1; --played-align: flex-start; }
-.played-seat--right { --played-dir: 1; --played-align: flex-end; }
+.played-seat--left { --played-dir: -1; --played-align: flex-start; --play-from: -18px -6px; }
+.played-seat--right { --played-dir: 1; --played-align: flex-end; --play-from: 18px -6px; }
+
+.played-seat--focus .played-cards {
+  animation: play-arrive .18s ease-out;
+}
+
+@keyframes play-arrive {
+  from { translate: var(--play-from, 0 16px); opacity: .45; }
+}
+
+.played-seat--focus .played-cards__row:is([data-hand="炸弹"], [data-hand="王炸"]) {
+  position: relative;
+}
+
+.played-seat--focus .played-cards__row:is([data-hand="炸弹"], [data-hand="王炸"])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--gold-hi);
+  border-radius: 50%;
+  box-shadow: 0 0 14px var(--gold-accent);
+  opacity: 0;
+  animation: bomb-wave .48s ease-out;
+}
+
+@keyframes bomb-wave {
+  from { scale: .8; opacity: .95; }
+  to { scale: 1.5; opacity: 0; }
+}
+
+.played-seat--focus [data-hand="王炸"] .card {
+  animation: rocket-open .38s ease-out;
+}
+
+.played-seat--focus [data-hand="王炸"] .card:last-child { --rocket-from: -45%; }
+
+@keyframes rocket-open {
+  from { translate: var(--rocket-from, 45%) 0; filter: brightness(1.5); }
+}
 
 .played-cards {
   --meta-height: clamp(15px, 13cqh, 24px);

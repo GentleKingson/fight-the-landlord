@@ -136,7 +136,7 @@ export function GameTable({ socket }: GameTableProps) {
         </div>
         <div className="table-score-strip">
           <span>底分 {baseScore || '—'}</span>
-          <strong>倍数 {multiplier ? `x${multiplier}` : '—'}</strong>
+          <strong key={multiplier}>倍数 {multiplier ? `x${multiplier}` : '—'}</strong>
         </div>
         <BottomCards cards={bottomCards} revealed={bottomCardsRevealed} />
         <div className={`table-network is-${quality}`} role="status">
@@ -159,23 +159,7 @@ export function GameTable({ socket }: GameTableProps) {
       </header>
 
       <section className="live-arena" aria-label="斗地主牌桌">
-        <div className="opponent-row">
-          <SeatPanel
-            player={seats.left}
-            side="left"
-            played={focusPlayerId === seats.left?.id}
-            active={!turnPaused && currentTurn === seats.left?.id}
-            action={!end && seats.left ? seatActions[seats.left.id] : undefined}
-          />
-          <TurnBanner />
-          <SeatPanel
-            player={seats.right}
-            side="right"
-            played={focusPlayerId === seats.right?.id}
-            active={!turnPaused && currentTurn === seats.right?.id}
-            action={!end && seats.right ? seatActions[seats.right.id] : undefined}
-          />
-        </div>
+        <OpponentRow seats={seats} focusPlayerId={focusPlayerId} />
 
         {end ? <EndBoard left={seats.left} right={seats.right} snapshot={end} /> : phase !== 'game_over' && (
           <div className={`felt-table${bothOpponents ? ' felt-table--both' : ''}`}>
@@ -294,6 +278,7 @@ function SeatPlayedCards({ player, action, side, focusPlayerId }: SeatPlayedCard
     >
       {cards?.length ? (
         <PlayedCards
+          key={cards.map(cardKey).join(',')}
           cards={cards}
           handType={action?.hand_type}
           playerName={player?.name}
@@ -376,11 +361,11 @@ function PlayerBadge({ side, player, active, action }: PlayerBadgeProps) {
           </span>
         </div>
         <span className={low ? 'cards-warning' : 'cards-remaining'} role={low ? 'status' : undefined}>
-          {low ? '⚠ ' : ''}剩余 <b>{player.cards_count || 0}</b> 张
+          {low ? '⚠ ' : ''}剩余 <b key={player.cards_count}>{player.cards_count || 0}</b> 张
         </span>
       </div>
       {actionLabel ? (
-        <em className="player-action" title={actionLabel}>
+        <em key={actionLabel} className="player-action" title={actionLabel}>
           {actionLabel}
         </em>
       ) : null}
@@ -389,21 +374,14 @@ function PlayerBadge({ side, player, active, action }: PlayerBadgeProps) {
   );
 }
 
-function TurnBanner() {
-  const playerId = useAppStore((state) => state.playerId);
-  const players = useAppStore((state) => state.players);
+function OpponentRow({ seats, focusPlayerId }: { seats: ArrangedSeats; focusPlayerId: string }) {
+  const actions = useAppStore((state) => state.seatActions);
   const currentTurn = useAppStore((state) => state.currentTurn);
   const timeout = useAppStore((state) => state.timeout);
   const paused = useAppStore((state) => state.turnPaused);
   const timerStart = useAppStore((state) => state.timerStart);
-  const warning = useAppStore((state) => warningSeconds(state.latency));
   const phase = useAppStore((state) => state.phase);
-  const isGrabTurn = useAppStore((state) => state.isGrabTurn);
-  const recentActions = useAppStore((state) => state.recentActions);
-  const winnerName = useAppStore((state) => state.endSnapshot?.winnerName);
-  const targetPlayerId = useAppStore(selectTargetPlayerId);
-  const lastPlayedName = useAppStore((state) => state.lastPlayedName);
-  const mustPlay = useAppStore((state) => state.mustPlay);
+  const running = !paused && (phase === 'playing' || phase === 'bidding');
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -416,6 +394,43 @@ function TurnBanner() {
     };
   }, [phase]);
 
+  const seconds = Math.max(0, timeout - Math.max(0, now - timerStart) / 1000);
+  function seat(side: 'left' | 'right') {
+    const player = seats[side];
+    return (
+      <SeatPanel
+        player={player}
+        side={side}
+        played={focusPlayerId === player?.id}
+        active={running && currentTurn === player?.id}
+        action={phase !== 'game_over' && player ? actions[player.id] : undefined}
+      />
+    );
+  }
+
+  return (
+    <div className="opponent-row" style={{ '--turn-arc': `${timeout ? seconds / timeout : 0}turn` } as React.CSSProperties}>
+      {seat('left')}
+      <TurnBanner remaining={Math.ceil(seconds)} />
+      {seat('right')}
+    </div>
+  );
+}
+
+function TurnBanner({ remaining }: { remaining: number }) {
+  const playerId = useAppStore((state) => state.playerId);
+  const players = useAppStore((state) => state.players);
+  const currentTurn = useAppStore((state) => state.currentTurn);
+  const paused = useAppStore((state) => state.turnPaused);
+  const warning = useAppStore((state) => warningSeconds(state.latency));
+  const phase = useAppStore((state) => state.phase);
+  const isGrabTurn = useAppStore((state) => state.isGrabTurn);
+  const recentActions = useAppStore((state) => state.recentActions);
+  const winnerName = useAppStore((state) => state.endSnapshot?.winnerName);
+  const targetPlayerId = useAppStore(selectTargetPlayerId);
+  const lastPlayedName = useAppStore((state) => state.lastPlayedName);
+  const mustPlay = useAppStore((state) => state.mustPlay);
+
   if (phase === 'game_over') {
     return (
       <div className="turn-banner" role="status">
@@ -427,7 +442,6 @@ function TurnBanner() {
     );
   }
 
-  const remaining = timeout ? Math.max(0, Math.ceil(timeout - Math.max(0, now - timerStart) / 1000)) : 0;
   const actor = players.find((player) => player.id === currentTurn);
   const isMe = currentTurn === playerId;
   const lastBid = [...recentActions].reverse().find((action) => action.type === 'bid');

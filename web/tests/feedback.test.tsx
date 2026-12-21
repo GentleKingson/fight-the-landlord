@@ -139,6 +139,30 @@ it.each([
   act(() => useAppStore.getState().setConnected(true));
   expect(send).toHaveBeenCalledTimes(3);
   expect(send).toHaveBeenLastCalledWith(request, panel === 'leaderboard' ? { type: 'total', offset: 0, limit: 30 } : undefined);
+  const cached = screen.getByText(visibleScore);
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  expect(send).toHaveBeenCalledTimes(4);
+  expect(screen.getByText(visibleScore)).toBe(cached);
+  expect(screen.queryByText('正在加载…')).toBeNull();
+});
+
+it.each([true, false])('exposes the final score and active controls immediately (motion: %s)', (motion) => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: motion }));
+  seedDemoState('result');
+  useAppStore.setState(({ endSnapshot }) => ({
+    endSnapshot: { ...endSnapshot!, playerId: 'p2', springType: 'anti_spring' }
+  }));
+  const { container } = render(<GameResult socket={transport().socket} />);
+  const score = container.querySelector('.score-row.is-me strong')!;
+  expect(score).toHaveTextContent('-8');
+  expect(screen.getByText('反春天 ×2')).toBeVisible();
+  expect(screen.getByRole('button', { name: '重新匹配' })).toBeEnabled();
+  if (motion) {
+    expect(score.querySelector('[aria-hidden]')).toHaveTextContent('0');
+    act(() => vi.advanceTimersByTime(1100));
+  }
+  expect(score.textContent).toBe('-8');
 });
 
 it('reports pending and interrupted points checks without claiming credit before confirmation', async () => {

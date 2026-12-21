@@ -47,9 +47,13 @@ export function MatchingPanel({ socket }: LobbyProps) {
 
   return (
     <section className="state-panel">
-      <span className="spinner spinner--large" aria-hidden="true" />
+      <div className="match-deck" aria-hidden="true">
+        <span className="card-back" />
+        <span className="card-back" />
+        <span className="card-back" />
+      </div>
       <h2>{mode === 'practice' ? '正在准备人机对局' : '正在匹配在线玩家'}</h2>
-      <p>已等待 {elapsed} 秒</p>
+      <p className="match-elapsed">已等待 {elapsed} 秒</p>
       <p role="status">{status()}</p>
       {mode === 'online' && botFill !== null && (
         <div className="match-choices">

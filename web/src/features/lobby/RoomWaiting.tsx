@@ -265,9 +265,11 @@ export function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
             </div>
           </div>
         </div>
-        <div className="seat-list">
-          {Array.from({ length: 3 }, (_, index) => {
+        <div className="seat-list" role="group" aria-label="房间座位">
+          {[2, 1, 0].map((offset) => {
+            const index = ((me?.seat ?? 0) + offset) % 3;
             const player = players.find((item) => item.seat === index);
+            const ready = player?.online && player.id !== ownerId && player.ready;
             return (
               <div
                 className={`seat-row${player?.id === playerId ? ' is-me' : ''}${!player ? ' is-empty' : ''}`}
@@ -275,18 +277,20 @@ export function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
               >
                 {player ? (
                   <PlayerAvatar
+                    key={player.id}
                     name={String(index + 1)}
-                    src={!player.is_bot ? selfAvatar : BOT_AVATARS[index === ((me?.seat ?? 0) + 2) % 3 ? 0 : 1]}
+                    src={!player.is_bot ? selfAvatar : BOT_AVATARS[offset === 2 ? 0 : 1]}
                   />
-                ) : <span>{index + 1}</span>}
+                ) : <span className="seat-vacancy" aria-hidden="true" />}
                 <strong>{player?.name || '等待加入'}</strong>
                 {player ? (
-                  <em>
+                  <em className={ready ? 'is-ready' : undefined}>
+                    {ready && <Icon name="check" />}
                     {!player.online
                       ? '离线'
                       : ownerId && player.id === ownerId
                         ? '房主'
-                        : player.ready
+                        : ready
                           ? '已准备'
                           : '未准备'}
                   </em>

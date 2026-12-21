@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { springFeedback } from '../../shared/resultPresentation';
+import { AnimatedNumber } from '../../shared/ui/AnimatedNumber';
 import { resolveSettlementOutcome } from '../../shared/ui/backgroundScene';
 import { isReady, sendMatch, useAppStore } from '../../stores/appStore';
 import type { GameSocket } from '../../transport/wsClient';
@@ -42,7 +43,8 @@ export function GameResult({ socket }: GameResultProps) {
       <section className="result-panel">
         <header className="result-heading">
           <span className="result-badge">
-            {winnerIsLandlord ? '地主获胜' : '农民获胜'}{spring && ` · ${spring.label}`}
+            {winnerIsLandlord ? '地主获胜' : '农民获胜'}
+            {spring && <strong className="result-spring">{spring.label}</strong>}
           </span>
           <h1 ref={heading} tabIndex={-1}>
             {outcome === 'victory' ? '你赢了' : outcome === 'defeat' ? '你输了' : '本局结束'}
@@ -67,8 +69,9 @@ export function GameResult({ socket }: GameResultProps) {
                   {score.player_id === playerId ? '（我）' : ''}
                 </span>
                 <strong className={score.score >= 0 ? 'is-positive' : 'is-negative'}>
-                  {score.score >= 0 ? '+' : ''}
-                  {score.score}
+                  {score.player_id === playerId ? (
+                    <AnimatedNumber value={score.score} prefix={score.score >= 0 ? '+' : ''} delay={320} />
+                  ) : score.score >= 0 ? `+${score.score}` : score.score}
                 </strong>
               </div>
             ))}

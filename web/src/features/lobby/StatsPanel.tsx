@@ -1,5 +1,6 @@
 import { MsgType } from '../../protocol/types';
 import { useAppStore } from '../../stores/appStore';
+import { AnimatedNumber } from '../../shared/ui/AnimatedNumber';
 import { Icon } from '../../shared/ui/Icon';
 import { useLobbyRequest } from './useLobbyRequest';
 import { PlayerAvatar } from '../table/PlayerAvatar';
@@ -78,13 +79,13 @@ export function StatsPanel({ socket }: LobbyProps) {
         </button>
       </header>
 
-      {status ? (
+      {status && !(isLoading && hasPlayedGames) ? (
         <div className={`sub-panel__state${isLoading ? '' : ' is-error'}`} role="status">
           {isLoading ? <span className="spinner spinner--large" aria-hidden="true" /> : null}
           <p>{status}</p>
         </div>
       ) : hasPlayedGames && stats ? (
-        <div className="stats-dashboard">
+        <div className="stats-dashboard" aria-busy={isLoading}>
           <div className="stats-overview">
             <div className="stats-identity">
               <PlayerAvatar name={displayName || '牌'} src={selfAvatar} />
@@ -106,7 +107,9 @@ export function StatsPanel({ socket }: LobbyProps) {
             <div className="stats-kpis">
               <div className="stats-kpi">
                 <span>累计净积分</span>
-                <strong className={score < 0 ? 'is-negative' : ''}>{score > 0 ? `+${score}` : score}</strong>
+                <strong className={score < 0 ? 'is-negative' : ''}>
+                  <AnimatedNumber value={score} prefix={score > 0 ? '+' : ''} />
+                </strong>
               </div>
               <div className="stats-kpi">
                 <span>总榜排名</span>
@@ -117,7 +120,7 @@ export function StatsPanel({ socket }: LobbyProps) {
             <div className="stats-winbar">
               <div className="stats-winbar__head">
                 <span>综合胜率</span>
-                <strong>{winRate.toFixed(1)}%</strong>
+                <strong><AnimatedNumber value={winRate} percent /></strong>
               </div>
               <div className="stats-meter" aria-hidden="true">
                 <span style={{ width: `${winRate}%` }} />
@@ -126,10 +129,10 @@ export function StatsPanel({ socket }: LobbyProps) {
           </div>
 
           <div className="stats-grid">
-            <Stat label="总局数" value={totalGames} meta="已完成场次" />
+            <Stat label="总局数" value={<AnimatedNumber value={totalGames} />} meta="已完成场次" />
             <Stat
               label="胜局 / 负局"
-              value={`${wins} / ${losses}`}
+              value={<><AnimatedNumber value={wins} /> / <AnimatedNumber value={losses} /></>}
               meta={`胜场差 ${wins - losses >= 0 ? `+${wins - losses}` : wins - losses}`}
             />
             <Stat label="当前走势" value={streakTileValue} meta="近期连续战况" />
@@ -199,7 +202,7 @@ export function StatsPanel({ socket }: LobbyProps) {
 
 interface StatProps {
   label: string;
-  value: string | number;
+  value: React.ReactNode;
   meta: string;
 }
 
@@ -238,7 +241,7 @@ function RoleStat({ role, title, tag, games, wins, losses, rate, totalGames }: R
         </div>
         <div className="role-stat__rate-box">
           <span>阵营胜率</span>
-          <strong className="role-stat__rate">{games > 0 ? `${rate.toFixed(1)}%` : '—'}</strong>
+          <strong className="role-stat__rate">{games > 0 ? <AnimatedNumber value={rate} percent /> : '—'}</strong>
         </div>
       </div>
       <div className="stats-meter" aria-hidden="true">

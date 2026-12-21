@@ -21,12 +21,10 @@ export function LeaderboardPanel({ socket }: LobbyProps) {
   const entries = useAppStore((state) => state.leaderboard[period]);
   const playerId = useAppStore((state) => state.playerId);
   const isLoading = status === '正在加载…';
+  const showBoard = entries.length > 0 && (!status || isLoading);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
-    if (status) {
-      return;
-    }
     const listEl = listRef.current;
     if (!listEl) {
       return;
@@ -44,7 +42,7 @@ export function LeaderboardPanel({ socket }: LobbyProps) {
     const rowTop = meRow.offsetParent === listEl ? meRow.offsetTop : meRow.offsetTop - listEl.offsetTop;
     const centerOffset = Math.max(0, (listEl.clientHeight - meRow.offsetHeight) / 2);
     listEl.scrollTop = Math.min(maxScrollTop, Math.max(0, Math.round(rowTop - centerOffset)));
-  }, [status, period, playerId]);
+  }, [showBoard, period, playerId]);
 
   return (
     <section className="sub-panel sub-panel--leaderboard">
@@ -70,13 +68,8 @@ export function LeaderboardPanel({ socket }: LobbyProps) {
           </button>
         ))}
       </div>
-      {status ? (
-        <div className={`sub-panel__state${isLoading ? '' : ' is-error'}`} role="status">
-          {isLoading ? <span className="spinner spinner--large" aria-hidden="true" /> : null}
-          <p>{status}</p>
-        </div>
-      ) : entries.length ? (
-        <div className="ranking-board">
+      {showBoard ? (
+        <div className="ranking-board" aria-busy={isLoading}>
           <div className="ranking-head" aria-hidden="true">
             <span>排名</span>
             <span>玩家</span>
@@ -94,7 +87,7 @@ export function LeaderboardPanel({ socket }: LobbyProps) {
                   className={`ranking-row${isMe ? ' is-me' : ''}${rank <= 3 ? ` is-top-${rank}` : ''}`}
                   key={`${entry.player_id}_${index}`}
                 >
-                  <span className="ranking-rank">{rank <= 3 ? rank : `#${rank}`}</span>
+                  <span className={`ranking-rank${rank <= 3 ? ' ranking-medal' : ''}`}>{rank <= 3 ? rank : `#${rank}`}</span>
                   <div className="ranking-player">
                     <PlayerAvatar name={entry.player_name} src={selfAvatar} />
                     <strong>{entry.player_name}</strong>
@@ -109,6 +102,18 @@ export function LeaderboardPanel({ socket }: LobbyProps) {
             })}
           </div>
         </div>
+      ) : isLoading ? (
+        <div className="ranking-skeleton" role="status">
+          <span>{status}</span>
+          {[1, 2, 3, 4, 5].map((row) => (
+            <div key={row} className="ranking-row" aria-hidden="true">
+              <span className="ranking-rank" /><span className="ranking-player" />
+              <span className="ranking-meta" /><em />
+            </div>
+          ))}
+        </div>
+      ) : status ? (
+        <div className="sub-panel__state is-error" role="status"><p>{status}</p></div>
       ) : (
         <div className="sub-panel__state">
           <span className="state-emblem" aria-hidden="true">
