@@ -23,3 +23,10 @@
 .state-panel p {
   margin: 0;
 }
+
+.match-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

@@ -118,6 +118,12 @@ func (h *Handler) handleQuickMatch(client types.ClientInterface) {
 	h.matcher.AddToQueue(client)
 }
 
+func (h *Handler) handleBotChoice(client types.ClientInterface, msg *protocol.Message) {
+	if len(msg.Payload) != 0 || client.GetRoom() != "" || !h.matcher.ChooseBotFill(client, msg.Type == protocol.MsgFillBots) {
+		client.SendMessage(codec.NewRequestError(msg.Type, protocol.ErrCodeInvalidMsg, "当前无法更改人机补位选择"))
+	}
+}
+
 // handlePracticeMatch 处理人机练习
 func (h *Handler) handlePracticeMatch(client types.ClientInterface, msg *protocol.Message) {
 	if h.server.IsMaintenanceMode() {

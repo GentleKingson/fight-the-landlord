@@ -96,3 +96,8 @@ message LeaderboardResultPayload {
 message RoomListResultPayload {
   repeated RoomListItem rooms = 1;
 }
+
+message BotFillStatusPayload {
+  int64 server_time = 1;
+  int64 deadline = 2; // Unix 毫秒，0 表示已确认仅匹配真人
+}

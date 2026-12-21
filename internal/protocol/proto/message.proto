@@ -65,6 +65,9 @@ enum MessageType {
   MSG_CANCEL_MATCH = 18;
   MSG_MATCH_CANCELED = 127;
   MSG_START_GAME = 19;
+  MSG_HUMANS_ONLY = 20;
+  MSG_FILL_BOTS = 21;
+  MSG_BOT_FILL_STATUS = 128;
 }
 
 // ========== 基础消息包装器 ==========

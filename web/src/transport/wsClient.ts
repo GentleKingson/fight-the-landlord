@@ -32,6 +32,8 @@ const READY_GATED_LOBBY_ACTIONS = new Set<string>([
   MsgType.JoinRoom,
   MsgType.LeaveRoom,
   MsgType.QuickMatch,
+  MsgType.HumansOnly,
+  MsgType.FillBots,
   MsgType.CancelMatch,
   MsgType.PracticeMatch,
   MsgType.Ready,

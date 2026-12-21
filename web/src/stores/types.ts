@@ -33,6 +33,8 @@ export interface ConnectionSlice {
 export interface LobbySlice {
   roomRequest: 'create_room' | 'join_room' | 'ready' | 'cancel_ready' | 'start_game' | null;
   cancellingMatch: boolean;
+  botFill: null | 'humans_only' | number;
+  botChoicePending: boolean;
   defaultTier: string;
   practiceTier: string;
   matchMode: 'practice' | 'online';

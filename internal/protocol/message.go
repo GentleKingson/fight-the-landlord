@@ -22,6 +22,9 @@ const (
 	MsgLeaveRoom     MessageType = "leave_room"  // 离开房间
 	MsgCancelMatch   MessageType = "cancel_match"
 	MsgMatchCanceled MessageType = "match_canceled"
+	MsgHumansOnly    MessageType = "humans_only"
+	MsgFillBots      MessageType = "fill_bots"
+	MsgBotFillStatus MessageType = "bot_fill_status"
 	MsgQuickMatch    MessageType = "quick_match"    // 快速匹配
 	MsgPracticeMatch MessageType = "practice_match" // 人机练习
 	MsgReady         MessageType = "ready"          // 准备就绪

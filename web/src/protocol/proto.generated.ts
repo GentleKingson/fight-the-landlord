@@ -78,6 +78,9 @@ export const MessageType = {
   MSG_CANCEL_MATCH: 18,
   MSG_MATCH_CANCELED: 127,
   MSG_START_GAME: 19,
+  MSG_HUMANS_ONLY: 20,
+  MSG_FILL_BOTS: 21,
+  MSG_BOT_FILL_STATUS: 128,
 } as const;
 
 export function encodeMessage(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
@@ -1119,6 +1122,35 @@ export function decodeRoomListResultPayload(input: ProtoReader | Uint8Array, len
   return out;
 }
 
+export interface BotFillStatusPayload {
+  server_time: number;
+  deadline: number;
+}
+
+export function encodeBotFillStatusPayload(msg: MsgRecord, w: ProtoWriter = Writer.create()): ProtoWriter {
+  wI64(w, 8, msg.server_time);
+  wI64(w, 16, msg.deadline);
+  return w;
+}
+
+export function decodeBotFillStatusPayload(input: ProtoReader | Uint8Array, length?: number): MsgRecord {
+  const r = toReader(input);
+  const end = length === undefined ? r.len : r.pos + length;
+  const out: MsgRecord = {
+    server_time: 0,
+    deadline: 0,
+  };
+  while (r.pos < end) {
+    const tag = r.uint32();
+    switch (tag) {
+      case 8: out.server_time = rI64(r); break;
+      case 16: out.deadline = rI64(r); break;
+      default: r.skipType(tag & 7); break;
+    }
+  }
+  return out;
+}
+
 export interface RoomCreatedPayload {
   room_code: string;
   player: PlayerInfo;
@@ -1718,6 +1750,7 @@ export const staticMessageCodecs: Record<string, StaticPayloadCodec> = {
   StatsResultPayload: { encode: (m) => encodeStatsResultPayload(m).finish(), decode: (b) => decodeStatsResultPayload(b) },
   LeaderboardResultPayload: { encode: (m) => encodeLeaderboardResultPayload(m).finish(), decode: (b) => decodeLeaderboardResultPayload(b) },
   RoomListResultPayload: { encode: (m) => encodeRoomListResultPayload(m).finish(), decode: (b) => decodeRoomListResultPayload(b) },
+  BotFillStatusPayload: { encode: (m) => encodeBotFillStatusPayload(m).finish(), decode: (b) => decodeBotFillStatusPayload(b) },
   RoomCreatedPayload: { encode: (m) => encodeRoomCreatedPayload(m).finish(), decode: (b) => decodeRoomCreatedPayload(b) },
   RoomJoinedPayload: { encode: (m) => encodeRoomJoinedPayload(m).finish(), decode: (b) => decodeRoomJoinedPayload(b) },
   PlayerJoinedPayload: { encode: (m) => encodePlayerJoinedPayload(m).finish(), decode: (b) => decodePlayerJoinedPayload(b) },

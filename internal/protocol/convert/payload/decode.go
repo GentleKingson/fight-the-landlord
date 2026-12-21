@@ -101,6 +101,12 @@ func decodeClientPayload(msgType protocol.MessageType, data []byte, target any) 
 // decodeConnectionMessages 解码连接相关消息
 func decodeConnectionMessages(msgType protocol.MessageType, data []byte, target any) (bool, error) {
 	switch msgType {
+	case protocol.MsgBotFillStatus:
+		var status pb.BotFillStatusPayload
+		if err := proto.Unmarshal(data, &status); err != nil {
+			return true, err
+		}
+		return true, assignPayload(target, protocol.BotFillStatusPayload{ServerTime: status.ServerTime, Deadline: status.Deadline})
 	case protocol.MsgConnected:
 		var pbMsg pb.ConnectedPayload
 		if err := proto.Unmarshal(data, &pbMsg); err != nil {

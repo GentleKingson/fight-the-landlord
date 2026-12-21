@@ -1,5 +1,10 @@
 package protocol
 
+type BotFillStatusPayload struct {
+	ServerTime int64 `json:"server_time"`
+	Deadline   int64 `json:"deadline"`
+}
+
 // --- 客户端请求 Payloads ---
 
 // PingPayload 心跳请求

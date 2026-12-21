@@ -23,7 +23,11 @@ export const useAppStore = create<AppState>((set, get, api) => ({
 }));
 
 export function sendMatch(socket: GameSocket, mode: 'online' | 'practice') {
-  if (mode === 'online') return socket.send(MsgType.QuickMatch);
+  if (mode === 'online') {
+    if (!socket.send(MsgType.QuickMatch)) return false;
+    useAppStore.setState({ botFill: null, botChoicePending: false });
+    return true;
+  }
   const { defaultTier, practiceTier } = useAppStore.getState();
   if (defaultTier && practiceTier === 'casual') return socket.send(MsgType.PracticeMatch, { casual: true });
   return defaultTier

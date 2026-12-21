@@ -7,6 +7,9 @@ export const MsgType = {
   LeaveRoom: 'leave_room',
   QuickMatch: 'quick_match',
   CancelMatch: 'cancel_match',
+  HumansOnly: 'humans_only',
+  FillBots: 'fill_bots',
+  BotFillStatus: 'bot_fill_status',
   MatchCanceled: 'match_canceled',
   PracticeMatch: 'practice_match',
   Ready: 'ready',
@@ -86,6 +89,7 @@ export interface IncomingPayloadMap {
   player_left: Wire.PlayerLeftPayload;
   player_ready: Wire.PlayerReadyPayload;
   match_canceled: Record<string, never>;
+  bot_fill_status: Wire.BotFillStatusPayload;
   match_found: Record<string, never>;
   game_start: Wire.GameStartPayload;
   deal_cards: Wire.DealCardsPayload;

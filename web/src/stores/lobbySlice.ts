@@ -8,6 +8,7 @@ import {
   type StatsResultPayload
 } from '../protocol/types';
 import { INITIAL_TABLE } from './tableState';
+import { turnTiming } from '../transport/clock';
 
 export const MATCH_MODE_STORAGE_KEY = 'ddz_match_mode';
 
@@ -18,6 +19,8 @@ export const createLobbySlice: StateCreator<AppState, [], [], LobbySlice> = (set
   practiceTier: '',
   matchMode: loadMatchMode(),
   cancellingMatch: false,
+  botFill: null,
+  botChoicePending: false,
   roomCode: '',
   ownerId: '',
   players: [],
@@ -124,6 +127,16 @@ export const handleLobbyMessage: MessageHandler = (message, state, set) => {
         players: state.players.map((player) =>
           player.id === payload.player_id ? { ...player, ready: payload.ready } : player
         )
+      });
+      break;
+    }
+    case MsgType.BotFillStatus: {
+      if (state.phase !== 'matching' || state.matchMode !== 'online') break;
+      const { server_time, deadline } = message.payload as IncomingPayloadMap['bot_fill_status'];
+      const timing = turnTiming({ server_time, turn_deadline: deadline });
+      set({
+        botFill: deadline ? timing.timerStart + timing.timeout * 1000 : 'humans_only',
+        botChoicePending: false
       });
       break;
     }

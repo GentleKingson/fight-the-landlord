@@ -20,6 +20,10 @@ func EncodePayload(msgType protocol.MessageType, payload any) ([]byte, error) {
 	}
 
 	switch msgType {
+	case protocol.MsgBotFillStatus:
+		return marshalPayload(payload, func(p protocol.BotFillStatusPayload) proto.Message {
+			return &pb.BotFillStatusPayload{ServerTime: p.ServerTime, Deadline: p.Deadline}
+		})
 	case protocol.MsgPing:
 		return marshalPayload(payload, func(p protocol.PingPayload) proto.Message {
 			return &pb.PingPayload{
@@ -323,6 +327,7 @@ func marshalPayload[T any](payload any, convertPayload func(T) proto.Message) ([
 func hasNoPayload(msgType protocol.MessageType) bool {
 	switch msgType {
 	case protocol.MsgCreateRoom, protocol.MsgLeaveRoom, protocol.MsgCancelMatch, protocol.MsgMatchCanceled,
+		protocol.MsgHumansOnly, protocol.MsgFillBots,
 		protocol.MsgQuickMatch, protocol.MsgReady, protocol.MsgCancelReady, protocol.MsgStartGame,
 		protocol.MsgGetStats, protocol.MsgGetRoomList, protocol.MsgGetOnlineCount, protocol.MsgGetMaintenanceStatus,
 		protocol.MsgMatchFound, protocol.MsgRoundResult:

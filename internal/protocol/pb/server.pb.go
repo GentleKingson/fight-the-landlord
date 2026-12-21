@@ -777,6 +777,58 @@ func (x *RoomListResultPayload) GetRooms() []*RoomListItem {
 	return nil
 }
 
+type BotFillStatusPayload struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ServerTime    int64                  `protobuf:"varint,1,opt,name=server_time,json=serverTime,proto3" json:"server_time,omitempty"`
+	Deadline      int64                  `protobuf:"varint,2,opt,name=deadline,proto3" json:"deadline,omitempty"` // Unix 毫秒，0 表示已确认仅匹配真人
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotFillStatusPayload) Reset() {
+	*x = BotFillStatusPayload{}
+	mi := &file_internal_protocol_proto_server_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotFillStatusPayload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotFillStatusPayload) ProtoMessage() {}
+
+func (x *BotFillStatusPayload) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_protocol_proto_server_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotFillStatusPayload.ProtoReflect.Descriptor instead.
+func (*BotFillStatusPayload) Descriptor() ([]byte, []int) {
+	return file_internal_protocol_proto_server_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *BotFillStatusPayload) GetServerTime() int64 {
+	if x != nil {
+		return x.ServerTime
+	}
+	return 0
+}
+
+func (x *BotFillStatusPayload) GetDeadline() int64 {
+	if x != nil {
+		return x.Deadline
+	}
+	return 0
+}
+
 var File_internal_protocol_proto_server_proto protoreflect.FileDescriptor
 
 const file_internal_protocol_proto_server_proto_rawDesc = "" +
@@ -841,7 +893,11 @@ const file_internal_protocol_proto_server_proto_rawDesc = "" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x124\n" +
 	"\aentries\x18\x02 \x03(\v2\x1a.protocol.LeaderboardEntryR\aentries\"E\n" +
 	"\x15RoomListResultPayload\x12,\n" +
-	"\x05rooms\x18\x01 \x03(\v2\x16.protocol.RoomListItemR\x05roomsB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
+	"\x05rooms\x18\x01 \x03(\v2\x16.protocol.RoomListItemR\x05rooms\"S\n" +
+	"\x14BotFillStatusPayload\x12\x1f\n" +
+	"\vserver_time\x18\x01 \x01(\x03R\n" +
+	"serverTime\x12\x1a\n" +
+	"\bdeadline\x18\x02 \x01(\x03R\bdeadlineB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
 
 var (
 	file_internal_protocol_proto_server_proto_rawDescOnce sync.Once
@@ -855,7 +911,7 @@ func file_internal_protocol_proto_server_proto_rawDescGZIP() []byte {
 	return file_internal_protocol_proto_server_proto_rawDescData
 }
 
-var file_internal_protocol_proto_server_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_internal_protocol_proto_server_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_internal_protocol_proto_server_proto_goTypes = []any{
 	(*ConnectedPayload)(nil),         // 0: protocol.ConnectedPayload
 	(*ReconnectedPayload)(nil),       // 1: protocol.ReconnectedPayload
@@ -869,14 +925,15 @@ var file_internal_protocol_proto_server_proto_goTypes = []any{
 	(*StatsResultPayload)(nil),       // 9: protocol.StatsResultPayload
 	(*LeaderboardResultPayload)(nil), // 10: protocol.LeaderboardResultPayload
 	(*RoomListResultPayload)(nil),    // 11: protocol.RoomListResultPayload
-	(*GameStateDTO)(nil),             // 12: protocol.GameStateDTO
-	(*LeaderboardEntry)(nil),         // 13: protocol.LeaderboardEntry
-	(*RoomListItem)(nil),             // 14: protocol.RoomListItem
+	(*BotFillStatusPayload)(nil),     // 12: protocol.BotFillStatusPayload
+	(*GameStateDTO)(nil),             // 13: protocol.GameStateDTO
+	(*LeaderboardEntry)(nil),         // 14: protocol.LeaderboardEntry
+	(*RoomListItem)(nil),             // 15: protocol.RoomListItem
 }
 var file_internal_protocol_proto_server_proto_depIdxs = []int32{
-	12, // 0: protocol.ReconnectedPayload.game_state:type_name -> protocol.GameStateDTO
-	13, // 1: protocol.LeaderboardResultPayload.entries:type_name -> protocol.LeaderboardEntry
-	14, // 2: protocol.RoomListResultPayload.rooms:type_name -> protocol.RoomListItem
+	13, // 0: protocol.ReconnectedPayload.game_state:type_name -> protocol.GameStateDTO
+	14, // 1: protocol.LeaderboardResultPayload.entries:type_name -> protocol.LeaderboardEntry
+	15, // 2: protocol.RoomListResultPayload.rooms:type_name -> protocol.RoomListItem
 	3,  // [3:3] is the sub-list for method output_type
 	3,  // [3:3] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
@@ -896,7 +953,7 @@ func file_internal_protocol_proto_server_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_protocol_proto_server_proto_rawDesc), len(file_internal_protocol_proto_server_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

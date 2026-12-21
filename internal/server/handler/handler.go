@@ -118,6 +118,8 @@ func (h *Handler) initHandlers() {
 				c.SendMessage(codec.NewErrorMessageWithText(protocol.ErrCodeGameStarted, "匹配已进入组桌阶段，无法取消，请等待进入牌局"))
 			}
 		},
+		protocol.MsgHumansOnly:    h.handleBotChoice,
+		protocol.MsgFillBots:      h.handleBotChoice,
 		protocol.MsgQuickMatch:    func(c types.ClientInterface, _ *protocol.Message) { h.handleQuickMatch(c) },
 		protocol.MsgPracticeMatch: h.handlePracticeMatch,
 		protocol.MsgReady:         h.handleReady,

@@ -48,7 +48,7 @@ func ValidTier(tier string) bool {
 type BotConfig struct {
 	DefaultTier    string `yaml:"default_tier"`
 	Enabled        bool   `yaml:"enabled"`
-	BotFillTimeout int    `yaml:"bot_fill_timeout"` // 等待玩家加入的超时秒数
+	BotFillTimeout int    `yaml:"bot_fill_timeout"` // 真人匹配满一分钟后的补位倒计时秒数
 
 	// DouZero 引擎配置；未启用时使用内置规则启发式机器人
 	DouZeroEnabled bool   `yaml:"douzero_enabled"` // 使用 DouZero 神经网络引擎
@@ -295,7 +295,7 @@ func setDefaults(cfg *Config) {
 	setDefaultInt(&cfg.Security.MessageLimit.MaxPerSecond, defaultMessageLimitPerSecond)
 
 	// Bot
-	setDefaultInt(&cfg.BOT.BotFillTimeout, 30)
+	setDefaultInt(&cfg.BOT.BotFillTimeout, 15)
 	setDefaultStr(&cfg.BOT.DouZeroURL, "http://localhost:2021")
 }
 

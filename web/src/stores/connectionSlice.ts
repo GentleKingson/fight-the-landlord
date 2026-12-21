@@ -141,6 +141,10 @@ export const handleConnectionMessage: MessageHandler = (message, state, set) => 
     case MsgType.Error: {
       const payload = message.payload as IncomingPayloadMap['error'];
       if (payload.request_type === MsgType.GetStats || payload.request_type === MsgType.GetLeaderboard) break;
+      if (payload.request_type === MsgType.HumansOnly || payload.request_type === MsgType.FillBots) {
+        set({ error: payload.message, botChoicePending: false });
+        break;
+      }
       set({
         error: payload.message || '未知错误',
         roomRequest: payload.request_type === state.roomRequest ? null : state.roomRequest,

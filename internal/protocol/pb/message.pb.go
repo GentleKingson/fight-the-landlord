@@ -73,6 +73,9 @@ const (
 	MessageType_MSG_CANCEL_MATCH       MessageType = 18
 	MessageType_MSG_MATCH_CANCELED     MessageType = 127
 	MessageType_MSG_START_GAME         MessageType = 19
+	MessageType_MSG_HUMANS_ONLY        MessageType = 20
+	MessageType_MSG_FILL_BOTS          MessageType = 21
+	MessageType_MSG_BOT_FILL_STATUS    MessageType = 128
 )
 
 // Enum value maps for MessageType.
@@ -126,6 +129,9 @@ var (
 		18:  "MSG_CANCEL_MATCH",
 		127: "MSG_MATCH_CANCELED",
 		19:  "MSG_START_GAME",
+		20:  "MSG_HUMANS_ONLY",
+		21:  "MSG_FILL_BOTS",
+		128: "MSG_BOT_FILL_STATUS",
 	}
 	MessageType_value = map[string]int32{
 		"MSG_UNKNOWN":                0,
@@ -176,6 +182,9 @@ var (
 		"MSG_CANCEL_MATCH":           18,
 		"MSG_MATCH_CANCELED":         127,
 		"MSG_START_GAME":             19,
+		"MSG_HUMANS_ONLY":            20,
+		"MSG_FILL_BOTS":              21,
+		"MSG_BOT_FILL_STATUS":        128,
 	}
 )
 
@@ -266,7 +275,7 @@ const file_internal_protocol_proto_message_proto_rawDesc = "" +
 	"%internal/protocol/proto/message.proto\x12\bprotocol\"N\n" +
 	"\aMessage\x12)\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x15.protocol.MessageTypeR\x04type\x12\x18\n" +
-	"\apayload\x18\x02 \x01(\fR\apayload*\x9e\b\n" +
+	"\apayload\x18\x02 \x01(\fR\apayload*\xe0\b\n" +
 	"\vMessageType\x12\x0f\n" +
 	"\vMSG_UNKNOWN\x10\x00\x12\f\n" +
 	"\bMSG_PING\x10\x02\x12\x13\n" +
@@ -316,7 +325,10 @@ const file_internal_protocol_proto_message_proto_rawDesc = "" +
 	"\x12MSG_PRACTICE_MATCH\x10\xc9\x01\x12\x14\n" +
 	"\x10MSG_CANCEL_MATCH\x10\x12\x12\x16\n" +
 	"\x12MSG_MATCH_CANCELED\x10\x7f\x12\x12\n" +
-	"\x0eMSG_START_GAME\x10\x13\"\x04\b\x01\x10\x01\"\x04\b\x10\x10\x10*\rMSG_RECONNECT*\bMSG_CHATB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
+	"\x0eMSG_START_GAME\x10\x13\x12\x13\n" +
+	"\x0fMSG_HUMANS_ONLY\x10\x14\x12\x11\n" +
+	"\rMSG_FILL_BOTS\x10\x15\x12\x18\n" +
+	"\x13MSG_BOT_FILL_STATUS\x10\x80\x01\"\x04\b\x01\x10\x01\"\x04\b\x10\x10\x10*\rMSG_RECONNECT*\bMSG_CHATB=Z;github.com/palemoky/fight-the-landlord/internal/protocol/pbb\x06proto3"
 
 var (
 	file_internal_protocol_proto_message_proto_rawDescOnce sync.Once

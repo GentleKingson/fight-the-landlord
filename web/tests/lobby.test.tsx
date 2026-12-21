@@ -10,6 +10,45 @@ import type { GameSocket } from '../src/transport/wsClient';
 
 afterEach(cleanup);
 
+it('offers immediate fill during countdown and keeps it after opting out until requeue', () => {
+  vi.useFakeTimers();
+  try {
+    useAppStore.setState({ phase: 'lobby', connected: true, lobbyPanel: 'home' });
+    const send = vi.fn().mockReturnValue(true);
+    render(<Lobby socket={{ send } as unknown as GameSocket} />);
+    const quick = () => fireEvent.click(screen.getByRole('button', { name: '快速开局' }));
+    const fill = () => screen.queryByRole('button', { name: '立即人机补位' });
+    const status = (deadline: number) => act(() => useAppStore.getState().handleMessage({
+      type: MsgType.BotFillStatus, payload: { server_time: Date.now(), deadline }
+    }));
+    quick();
+    act(() => vi.advanceTimersByTime(60000));
+    expect(fill()).toBeNull();
+    status(Date.now() + 15000);
+    expect(screen.getByRole('status')).toHaveTextContent('15 秒后');
+    expect(fill()).toBeEnabled();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole('status')).toHaveTextContent('14 秒后');
+    fireEvent.click(screen.getByRole('button', { name: '仅匹配真人' }));
+    expect(send).toHaveBeenLastCalledWith(MsgType.HumansOnly);
+    expect(fill()).toBeDisabled();
+    status(0);
+    act(() => vi.advanceTimersByTime(90000));
+    expect(screen.queryByRole('button', { name: '仅匹配真人' })).toBeNull();
+    expect(fill()).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: '取消匹配' }));
+    act(() => useAppStore.getState().handleMessage({ type: MsgType.MatchCanceled, payload: {} }));
+    quick();
+    expect(fill()).toBeNull();
+    status(Date.now() + 15000);
+    fireEvent.click(screen.getByRole('button', { name: '立即人机补位' }));
+    expect(send).toHaveBeenLastCalledWith(MsgType.FillBots);
+    expect(fill()).toBeDisabled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('enters matching immediately and sends only one practice request on repeated clicks', () => {
   useAppStore.setState({ phase: 'lobby', lobbyPanel: 'home', matchMode: 'online' });
   const send = vi.fn().mockReturnValue(true);
