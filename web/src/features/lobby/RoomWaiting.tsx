@@ -276,7 +276,7 @@ export function RoomWaiting({ socket, roomCode, players }: RoomWaitingProps) {
                 {player ? (
                   <PlayerAvatar
                     name={String(index + 1)}
-                    src={player.id === playerId ? selfAvatar : BOT_AVATARS[index === ((me?.seat ?? 0) + 2) % 3 ? 0 : 1]}
+                    src={!player.is_bot ? selfAvatar : BOT_AVATARS[index === ((me?.seat ?? 0) + 2) % 3 ? 0 : 1]}
                   />
                 ) : <span>{index + 1}</span>}
                 <strong>{player?.name || '等待加入'}</strong>

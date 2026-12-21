@@ -1,5 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { SessionGate } from './account/SessionGate';
+import { parsePairURL } from './account/QR';
 import { App } from './App';
 import { seedDemoState } from './stores/demoState';
 import './styles/reset.css';
@@ -36,8 +38,10 @@ if (!rootElement) {
   throw new Error('Missing #root element');
 }
 
+const scan = parsePairURL(location.href);
+if (scan) history.replaceState(null, '', '/');
 createRoot(rootElement).render(
   <StrictMode>
-    <App demo={demo} />
+    {demo ? <App demo={demo} /> : <SessionGate scan={scan} />}
   </StrictMode>
 );

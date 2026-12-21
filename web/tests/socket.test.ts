@@ -785,3 +785,12 @@ test('asymmetric RTT clock skew does not locally reject a valid turn submission 
     socket.close();
   }
 });
+
+test('a different account never inherits the previous player’s pending action', () => {
+  sessionStorage.setItem('ddz_pending_action', JSON.stringify({ player: 'old', token: 'last-turn' }));
+  const { transport } = openSocket();
+  transport.receive('connected', { player_id: 'new', player_name: '新玩家' });
+  transport.receive('reconnected', { player_id: 'new', player_name: '新玩家' });
+  expect(sessionStorage.getItem('ddz_pending_action')).toBeNull();
+  expect(useAppStore.getState()).toMatchObject({ playerId: 'new', submission: 'idle', submissionMessage: '' });
+});

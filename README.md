@@ -52,6 +52,7 @@ docker compose up -d --build
 `npm run dev` 和 Go 服务，步骤见[网页部署指南](docs/web-play.md)。
 
 CLI 已退役，旧客户端停止连接，历史源码保留在 Git 标签中。网页首次使用创建游客身份。
+点击大厅头像可添加设备、保存恢复码或管理登录。换设备可用六位配对码或扫码，详见[跨设备账号与续局](docs/web-play.md#跨设备登录)。
 现有部署升级前请阅读[Web-Only 迁移说明](docs/web-only-migration.md)，沿用原项目名和数据卷。
 
 ### Amp orb 开发环境

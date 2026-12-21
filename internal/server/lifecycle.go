@@ -195,6 +195,8 @@ func (s *Server) Shutdown() {
 
 func (s *Server) stopBackground() {
 	s.rateLimiter.Stop()
+	s.accountRate.Stop()
+	s.loginRate.Stop()
 	s.matcher.Stop()
 	s.roomManager.Stop()
 	s.sessionManager.Stop()

@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gorilla/websocket"
+
 	"github.com/palemoky/fight-the-landlord/internal/protocol"
 	"github.com/palemoky/fight-the-landlord/internal/protocol/codec"
 	"github.com/palemoky/fight-the-landlord/internal/types"
@@ -138,7 +140,7 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if created && identity != nil {
 			cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			_ = s.store.DeleteIdentity(cleanupCtx, identity.ID)
+			_ = s.store.DeleteIdentity(cleanupCtx, identity.DeviceID)
 			cancel()
 		}
 		log.Printf("WebSocket 升级失败: %v", err)
@@ -146,20 +148,51 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 创建客户端并移交信号量槽位释放职责
+	if identity == nil {
+		rejectSocket(conn, 4003)
+		return
+	}
+	defer s.reservePlayers(identity.ID)()
+	_, sessionErr := r.Cookie(sessionCookie)
+	if !created {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		verified, err := s.verifyCookieIdentity(ctx, r)
+		if err != nil {
+			rejectSocket(conn, 1011)
+			return
+		}
+		if verified == nil {
+			rejectSocket(conn, 4003)
+			return
+		}
+		identity = verified
+		if active := s.live(identity.ID); active != nil && (sessionErr == nil || active.device != identity.DeviceID || active.modern) {
+			grant, err := r.Cookie(takeoverCookie)
+			if err != nil || grant.Value != active.grantID || identity.DeviceID != active.grantDevice || !time.Now().Before(active.grantUntil) {
+				rejectSocket(conn, 4002)
+				return
+			}
+		}
+	}
 	client := NewClient(s, conn)
+	client.modern = sessionErr == nil
+	client.version = client.ID
+	client.device = identity.DeviceID
+	client.expiry.Store(identity.ExpiresAt.UnixMilli())
 	client.onConnClose = releaseSlot
 	handedOff = true
 	client.IP = clientIP // 记录客户端 IP
 	client.ID, client.Name = identity.ID, identity.Name
 	s.sessionManager.EnsureSession(client.ID, client.Name)
-	s.RestoreClient(client.ID, client, func() {
+	s.restoreReserved(client.ID, client, func() {
 		client.SendMessage(codec.MustNewMessage(protocol.MsgConnected, protocol.ConnectedPayload{
 			PlayerID: client.ID, PlayerName: client.Name, DefaultTier: s.matcher.DefaultTier(),
 		}))
 		s.handler.RestoreConnection(client, client.ID)
 	})
 
-	log.Printf("✅ 玩家 %s (%s) 已连接", client.Name, client.ID)
+	log.Printf("✅ 玩家 %s (%s) 已连接", client.GetName(), client.ID)
 
 	// 启动客户端读写协程
 	go client.ReadPump()
@@ -186,7 +219,7 @@ func (s *Server) unregisterClient(client *Client) {
 
 	if current, ok := s.clients[client.GetID()]; ok && current == client {
 		delete(s.clients, client.GetID())
-		log.Printf("❌ 玩家 %s (%s) 已断开", client.Name, client.ID)
+		log.Printf("❌ 玩家 %s (%s) 已断开", client.GetName(), client.ID)
 	}
 }
 
@@ -259,6 +292,10 @@ func (s *Server) RegisterClient(id string, client types.ClientInterface) {
 // RestoreClient keeps registration and room recovery ordered against other reconnects and disconnects.
 func (s *Server) RestoreClient(id string, client types.ClientInterface, restore func()) {
 	defer s.reservePlayers(id, client.GetID())()
+	s.restoreReserved(id, client, restore)
+}
+
+func (s *Server) restoreReserved(id string, client types.ClientInterface, restore func()) {
 	if c, ok := client.(*Client); ok {
 		c.mu.RLock()
 		closed := c.closed
@@ -342,4 +379,9 @@ func (s *Server) withActiveClients(clients []types.ClientInterface, create func(
 	}
 	create()
 	return true
+}
+
+func rejectSocket(conn *websocket.Conn, code int) {
+	_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, ""), time.Now().Add(writeWait))
+	_ = conn.Close()
 }

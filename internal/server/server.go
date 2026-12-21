@@ -50,11 +50,13 @@ type Server struct {
 	handler          *handler.Handler
 
 	// 安全组件
-	rateLimiter    *RateLimiter
-	originChecker  *OriginChecker
-	ipResolver     *ClientIPResolver
-	messageLimiter *MessageRateLimiter
-	ipFilter       *IPFilter
+	pairs                  pairRegistry
+	accountRate, loginRate *RateLimiter
+	rateLimiter            *RateLimiter
+	originChecker          *OriginChecker
+	ipResolver             *ClientIPResolver
+	messageLimiter         *MessageRateLimiter
+	ipFilter               *IPFilter
 
 	// 连接控制与 HTTP 服务
 	maxConnections int
@@ -114,6 +116,8 @@ func NewServer(cfg *config.Config) (*Server, error) {
 		store:          store,
 		clients:        make(map[string]*Client),
 		sessionManager: session.NewSessionManager(cfg.Game.ResultRetentionDuration()),
+		accountRate:    NewRateLimiter(60, 600, time.Minute),
+		loginRate:      NewRateLimiter(10, 25, time.Minute),
 		rateLimiter: NewRateLimiter(
 			cfg.Security.RateLimit.MaxPerSecond,
 			cfg.Security.RateLimit.MaxPerMinute,

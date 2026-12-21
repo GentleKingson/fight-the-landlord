@@ -1,8 +1,11 @@
+import { useContext } from 'react';
+import { OpenAccount } from '../../account/entry';
 import type { LobbyPanel } from '../../stores/types';
 import type { GameSocket } from '../../transport/wsClient';
 import { useAppStore } from '../../stores/appStore';
 import { SoundToggle } from '../../audio/SoundToggle';
 import { RulesPanel } from '../../shared/ui/RulesPanel';
+import avatar from '../../assets/riviera-09.webp';
 import landlordLogo from '../../assets/landlord-logo-176.webp';
 import { LobbyHome } from './LobbyHome';
 import { MatchingPanel } from './MatchingPanel';
@@ -28,6 +31,7 @@ const NAV_ITEMS = [
 
 /** Renders the main lobby screen, matchmaking status, room waiting room, and sub-panels. */
 export function Lobby({ socket }: LobbyProps) {
+  const openAccount = useContext(OpenAccount);
   const phase = useAppStore((state) => state.phase);
   const panel = useAppStore((state) => state.lobbyPanel);
   const roomCode = useAppStore((state) => state.roomCode);
@@ -42,7 +46,11 @@ export function Lobby({ socket }: LobbyProps) {
     <main className="lobby-screen">
       <header className="lobby-header">
         <div className="brand-lockup">
-          <img className="brand-mark" src={landlordLogo} alt="" width={44} height={44} />
+          {openAccount ? (
+            <button className="account-trigger" aria-label="账号管理" onClick={() => openAccount('home')}>
+              <img src={avatar} alt="" />
+            </button>
+          ) : <img className="brand-mark" src={landlordLogo} alt="" width={44} height={44} />}
           <div>
             <h1>斗地主</h1>
             <p>{playerName ? `${playerName}，准备开局` : '轻量牌桌，快速开局'}</p>

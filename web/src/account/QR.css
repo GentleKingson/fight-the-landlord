@@ -1,0 +1,18 @@
+.pair-qr,
+.pair-camera {
+  display: block;
+  margin-inline: auto;
+  width: min(216px, 100%, 45dvh);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+}
+
+.pair-camera {
+  object-fit: cover;
+  background: var(--sea);
+}
+
+.pair-camera[hidden] {
+  display: none;
+}

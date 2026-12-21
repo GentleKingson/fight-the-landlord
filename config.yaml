@@ -1,7 +1,7 @@
 # 斗地主服务端配置
 
 server:
-  identity_ttl: 2592000 # 30 天，秒
+  identity_ttl: 2592000 # 持久设备登录有效期，默认 30 天，单位秒
   cookie_secure: false # HTTPS/反向代理生产部署改为 true
   # 构建网页后设为 web/dist；留空仅提供 WebSocket
   web_dir: ""

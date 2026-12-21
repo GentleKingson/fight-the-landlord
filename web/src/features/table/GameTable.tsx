@@ -1,6 +1,7 @@
+import { OpenAccount } from '../../account/entry';
 import { EndBoard, GameEnd } from './GameEnd';
 import { UtilityDrawerPanel } from './UtilityDrawer';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundToggle } from '../../audio/SoundToggle';
 import { MsgType, type CardInfo, type PlayerInfo } from '../../protocol/types';
 import type { Phase, UtilityDrawer } from '../../stores/types';
@@ -96,6 +97,7 @@ export function GameTable({ socket }: GameTableProps) {
   const end = useAppStore((state) => state.endSnapshot);
   const playerId = useAppStore((state) => end?.playerId ?? state.playerId);
   const players = useAppStore((state) => end?.players ?? state.players);
+  const openAccount = useContext(OpenAccount);
   const phase = useAppStore((state) => state.phase);
   const currentTurn = useAppStore((state) => state.currentTurn);
   const bottomCards = useAppStore((state) => state.bottomCards);
@@ -208,7 +210,11 @@ export function GameTable({ socket }: GameTableProps) {
       </section>
 
       <PlayerHand phase={phase} active={isMyTurn} played={focusPlayerId === playerId}>
-        <PlayerAvatar name={seats.me?.name || '我'} src={selfAvatar} />
+        {
+          openAccount ? <button className="account-trigger" aria-label="连接新设备" onClick={() => openAccount('connect')}>
+            <PlayerAvatar name={seats.me?.name || '我'} src={selfAvatar} />
+          </button> : <PlayerAvatar name={seats.me?.name || '我'} src={selfAvatar} />
+        }
         <strong>{seats.me?.name || '我'} · {isBidding ? '待定' : seats.me?.is_landlord ? '地主' : '农民'}</strong>
       </PlayerHand>
       {phase === 'game_over' ? <GameEnd /> : phase !== 'dealing' && (
@@ -358,7 +364,7 @@ function PlayerBadge({ side, player, active, action }: PlayerBadgeProps) {
   const actionLabel = seatActionLabel(action);
   return (
     <div className={`player-badge ${active ? 'is-active' : ''} ${player.is_landlord ? 'is-landlord' : ''}`}>
-      <PlayerAvatar name={player.name} src={BOT_AVATARS[side === 'left' ? 0 : 1]} />
+      <PlayerAvatar name={player.name} src={player.is_bot ? BOT_AVATARS[side === 'left' ? 0 : 1] : selfAvatar} />
       <div className="player-info">
         <div className="player-identity">
           <strong title={player.name}>{player.name}</strong>

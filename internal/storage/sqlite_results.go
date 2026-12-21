@@ -74,8 +74,8 @@ func (s *SQLiteStore) writeResults(ctx context.Context, game string, results []G
 
 func (s *SQLiteStore) GetPlayerStats(ctx context.Context, id string) (*PlayerStats, error) {
 	p := &PlayerStats{PlayerID: id}
-	err := s.db.QueryRowContext(ctx, `SELECT name,score,games,wins,landlord_games,landlord_wins,streak,best,created,played
- FROM standings WHERE board=? AND player=?`, leaderboardKey, id).Scan(&p.PlayerName, &p.Score, &p.TotalGames, &p.Wins, &p.LandlordGames, &p.LandlordWins, &p.CurrentStreak, &p.MaxWinStreak, &p.CreatedAt, &p.LastPlayedAt)
+	err := s.db.QueryRowContext(ctx, `SELECT coalesce(a.name,s.name),score,games,wins,landlord_games,landlord_wins,streak,best,created,played
+ FROM standings s LEFT JOIN accounts a ON a.player_id=s.player WHERE board=? AND player=?`, leaderboardKey, id).Scan(&p.PlayerName, &p.Score, &p.TotalGames, &p.Wins, &p.LandlordGames, &p.LandlordWins, &p.CurrentStreak, &p.MaxWinStreak, &p.CreatedAt, &p.LastPlayedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -94,7 +94,7 @@ func (s *SQLiteStore) GetLeaderboard(ctx context.Context, kind string, offset, l
 	if limit <= 0 {
 		return out, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT player,name,score,wins,games FROM standings
+	rows, err := s.db.QueryContext(ctx, `SELECT player,coalesce(a.name,s.name),score,wins,games FROM standings s LEFT JOIN accounts a ON a.player_id=s.player
  WHERE board=? ORDER BY score DESC,player DESC LIMIT ? OFFSET ?`, boardKey(kind), limit, offset)
 	if err != nil {
 		return nil, err

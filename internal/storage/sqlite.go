@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -66,7 +65,7 @@ func OpenSQLite(ctx context.Context, path string) (*SQLiteStore, error) {
 		err = fmt.Errorf("WAL unavailable: %s", mode)
 	}
 	if err == nil {
-		_, err = db.ExecContext(ctx, sqliteSchema)
+		err = initializeSchema(ctx, db)
 	}
 	if err != nil {
 		_ = db.Close()
@@ -76,42 +75,6 @@ func OpenSQLite(ctx context.Context, path string) (*SQLiteStore, error) {
 }
 
 func (s *SQLiteStore) Close() error { return s.db.Close() }
-
-func (s *SQLiteStore) CreateIdentity(ctx context.Context, name string, ttl time.Duration) (*GuestIdentity, string, error) {
-	ident, token, err := newIdentity(name, ttl)
-	if err != nil {
-		return nil, "", err
-	}
-	data, err := json.Marshal(ident)
-	if err != nil {
-		return nil, "", err
-	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO guests VALUES(?,?,?)", ident.ID, data, ident.ExpiresAt.UnixMilli())
-	if err != nil {
-		return nil, "", err
-	}
-	return ident, token, nil
-}
-
-func (s *SQLiteStore) VerifyIdentity(ctx context.Context, id, token string) (*GuestIdentity, error) {
-	if !validCredentials(id, token) {
-		return nil, ErrInvalidIdentity
-	}
-	var data []byte
-	err := s.db.QueryRowContext(ctx, "SELECT data FROM guests WHERE id=?", id).Scan(&data)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrInvalidIdentity
-	}
-	if err != nil {
-		return nil, err
-	}
-	return verifyIdentity(data, id, token)
-}
-
-func (s *SQLiteStore) DeleteIdentity(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM guests WHERE id=?", id)
-	return err
-}
 
 func (s *SQLiteStore) TrainingPlayerKey(ctx context.Context) ([]byte, error) {
 	var key []byte
@@ -167,6 +130,14 @@ func (s *SQLiteStore) SaveGame(ctx context.Context, r *GameRecord) error {
 	}
 	if r.Casual != nil {
 		if err := saveCasual(ctx, tx, r); err != nil {
+			return err
+		}
+	}
+	if r.Ended {
+		// The validated roster also covers unrated practice games with no result rows.
+		_, err = tx.ExecContext(ctx, `UPDATE accounts SET reminder=1 WHERE reminder=0 AND player_id IN (
+ SELECT json_extract(value,'$.ID') FROM json_each(?, '$.Players') WHERE json_extract(value,'$.IsBot')=0)`, string(r.State))
+		if err != nil {
 			return err
 		}
 	}

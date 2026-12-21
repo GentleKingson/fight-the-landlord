@@ -5,7 +5,6 @@ import { useAppStore } from '../../stores/appStore';
 import { Icon } from '../../shared/ui/Icon';
 import { useLobbyRequest } from './useLobbyRequest';
 import { PlayerAvatar } from '../table/PlayerAvatar';
-import { BOT_AVATARS } from '../table/botAvatars';
 import selfAvatar from '../../assets/riviera-09.webp';
 import type { LobbyProps } from './Lobby';
 
@@ -88,7 +87,6 @@ export function LeaderboardPanel({ socket }: LobbyProps) {
             {entries.map((entry, index) => {
               const rank = entry.rank || index + 1;
               const isMe = Boolean(playerId && entry.player_id === playerId);
-              const avatarKey = entry.player_id || entry.player_name;
               const wins = entry.wins ?? 0;
               const winRate = Number.isFinite(entry.win_rate) ? entry.win_rate : 0;
               return (
@@ -98,7 +96,7 @@ export function LeaderboardPanel({ socket }: LobbyProps) {
                 >
                   <span className="ranking-rank">{rank <= 3 ? rank : `#${rank}`}</span>
                   <div className="ranking-player">
-                    <PlayerAvatar name={entry.player_name} src={isMe ? selfAvatar : BOT_AVATARS[avatarKey.charCodeAt(avatarKey.length - 1) % BOT_AVATARS.length]} />
+                    <PlayerAvatar name={entry.player_name} src={selfAvatar} />
                     <strong>{entry.player_name}</strong>
                     {isMe ? <small className="me-tag">我</small> : null}
                   </div>

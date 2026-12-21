@@ -46,6 +46,7 @@ func validateWebConfig(cfg *config.Config) error {
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/account/{action...}", s.handleAccount)
 	mux.HandleFunc("/ws", s.handleWebSocket)
 	mux.HandleFunc("/health", s.handleHealth)
 	mux.HandleFunc("GET /api/casual", s.handleCasualStats)

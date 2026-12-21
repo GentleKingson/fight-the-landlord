@@ -7,10 +7,11 @@ test('closing the last tab and reopening restores a retained practice game using
     return;
   }
   await page.goto(liveUrl);
+  await expect(page.getByRole('button', { name: '账号管理' })).toBeVisible();
   await expect(page.getByText('正在连接服务器...')).toHaveCount(0);
-  const cookie = (await context.cookies()).find((entry) => entry.name === 'ddz_guest');
+  const cookie = (await context.cookies()).find((entry) => entry.name === 'ddz_session');
   if (!cookie) {
-    throw new Error('Expected ddz_guest cookie');
+    throw new Error('Expected ddz_session cookie');
   }
   expect(cookie.httpOnly).toBe(true);
   expect(cookie.expires).toBeGreaterThan(Date.now() / 1000);
@@ -25,8 +26,8 @@ test('closing the last tab and reopening restores a retained practice game using
   await expect(reopened.getByLabel('斗地主牌桌')).toBeVisible();
   await expect(reopened.getByText(roomLabel, { exact: true })).toBeVisible();
   expect(await reopened.evaluate(() => sessionStorage.getItem('ddz_next_reconnect'))).toBeNull();
-  expect(await reopened.evaluate(() => document.cookie)).not.toContain('ddz_guest');
-  expect((await context.cookies()).find((entry) => entry.name === 'ddz_guest')?.value).toBe(cookie.value);
+  expect(await reopened.evaluate(() => document.cookie)).not.toContain('ddz_session');
+  expect((await context.cookies()).find((entry) => entry.name === 'ddz_session')?.value).toBe(cookie.value);
   await reopened.close();
 });
 
@@ -56,7 +57,7 @@ test('three browser identities can refresh, settle a spring and read their signe
     for (const page of pages) await expect(page.getByLabel('斗地主牌桌')).toBeVisible();
 
     const cookies = await Promise.all(contexts.map((context) => context.cookies()));
-    const identities = cookies.map((entries) => entries.find((entry) => entry.name === 'ddz_guest'));
+    const identities = cookies.map((entries) => entries.find((entry) => entry.name === 'ddz_session'));
     expect(identities.every((cookie) => cookie?.httpOnly)).toBe(true);
     expect(new Set(identities.map((cookie) => cookie?.value)).size).toBe(3);
     await pages[1].reload();
@@ -95,6 +96,7 @@ test('three browser identities can refresh, settle a spring and read their signe
       await expect(page.locator('.score-row.is-me strong')).toHaveText(delta);
       await expect(page.getByRole('status').filter({ hasText: '积分已到账' })).toBeVisible();
       await action(seat, '返回大厅').click();
+      await action(seat, '跳过').click();
       await action(seat, '我的战绩').click();
       await expect(page.locator('.stats-kpi').filter({ hasText: '累计净积分' }).locator('strong')).toHaveText(delta);
       await action(seat, '战绩榜').click();

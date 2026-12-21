@@ -4,6 +4,7 @@ import (
 	"log"
 	"math/rand/v2"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,9 +53,13 @@ type Client struct {
 	RoomID string // 当前所在房间 ID
 	IP     string // 客户端 IP 地址
 
-	server *Server
-	conn   *websocket.Conn
-	send   chan []byte
+	modern                                bool
+	device, version, grantDevice, grantID string
+	grantUntil                            time.Time
+	expiry                                atomic.Int64
+	server                                *Server
+	conn                                  *websocket.Conn
+	send                                  chan []byte
 
 	mu          sync.RWMutex
 	closed      bool
@@ -122,6 +127,10 @@ func (c *Client) ReadPump() {
 			break
 		}
 
+		if deadline := c.expiry.Load(); deadline > 0 && time.Now().UnixMilli() >= deadline {
+			c.closeWithCode(4003)
+			return
+		}
 		if c.isClosed() {
 			break
 		}

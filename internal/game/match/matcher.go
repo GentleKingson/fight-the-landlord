@@ -275,3 +275,10 @@ func (m *Matcher) GetQueueLength() int {
 	defer m.mu.Unlock()
 	return len(m.queue)
 }
+
+// IsMatching includes practice requests still waiting for their room.
+func (m *Matcher) IsMatching(player string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.queueIndexLocked(player) >= 0 || m.practicePending[player]
+}

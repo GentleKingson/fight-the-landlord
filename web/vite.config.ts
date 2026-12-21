@@ -105,7 +105,7 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port: 5174,
       proxy: {
-        '/api': { target: wsTarget.replace(/^ws/, 'http'), changeOrigin: true },
+        '/api': { target: wsTarget.replace(/^ws/, 'http'), changeOrigin: false },
         '/ws': {
           target: wsTarget,
           ws: true,

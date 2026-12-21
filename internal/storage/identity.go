@@ -16,10 +16,13 @@ var ErrInvalidIdentity = errors.New("identity expired or invalid")
 
 // GuestIdentity contains verification material, never the bearer credential.
 type GuestIdentity struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	TokenHash string    `json:"token_hash"`
-	ExpiresAt time.Time `json:"expires_at"`
+	ID           string    `json:"id"`
+	Name         string    `json:"name,omitempty"`
+	LegacyExpiry time.Time `json:"legacy_expiry,omitzero"`
+	DeviceID     string    `json:"-"`
+	Temporary    bool      `json:"temporary,omitempty"`
+	TokenHash    string    `json:"token_hash"`
+	ExpiresAt    time.Time `json:"expires_at"`
 }
 
 func newIdentity(name string, ttl time.Duration) (*GuestIdentity, string, error) {
@@ -30,6 +33,7 @@ func newIdentity(name string, ttl time.Duration) (*GuestIdentity, string, error)
 	token := hex.EncodeToString(secret)
 	hash := sha256.Sum256([]byte(token))
 	identity := &GuestIdentity{ID: uuid.NewString(), Name: name, TokenHash: hex.EncodeToString(hash[:]), ExpiresAt: time.Now().Add(ttl)}
+	identity.DeviceID = identity.ID
 	return identity, token, nil
 }
 
@@ -45,8 +49,9 @@ func verifyIdentity(data []byte, id, token string) (*GuestIdentity, error) {
 	}
 	hash := sha256.Sum256([]byte(token))
 	expected, err := hex.DecodeString(identity.TokenHash)
-	if err != nil || subtle.ConstantTimeCompare(expected, hash[:]) != 1 || identity.ID != id || !time.Now().Before(identity.ExpiresAt) {
+	if err != nil || subtle.ConstantTimeCompare(expected, hash[:]) != 1 || uuid.Validate(identity.ID) != nil || !time.Now().Before(identity.ExpiresAt) {
 		return nil, ErrInvalidIdentity
 	}
+	identity.DeviceID = id
 	return &identity, nil
 }

@@ -21,6 +21,9 @@ func (s *Server) resolveIdentity(r *http.Request) (identity *storage.GuestIdenti
 	if err != nil || identity != nil {
 		return identity, nil, false, err
 	}
+	if _, cookieErr := r.Cookie(sessionCookie); cookieErr == nil || r.URL.Query().Has("account") {
+		return nil, nil, false, nil
+	}
 	identity, token, err := s.store.CreateIdentity(ctx, GenerateNickname(), s.config.Server.IdentityTTLDuration())
 	if err != nil {
 		return nil, nil, false, err
@@ -38,7 +41,11 @@ func (s *Server) resolveIdentity(r *http.Request) (identity *storage.GuestIdenti
 // verifyCookieIdentity returns no identity and no error when a new guest is needed.
 // Storage failures propagate so an outage cannot replace an existing identity.
 func (s *Server) verifyCookieIdentity(ctx context.Context, r *http.Request) (*storage.GuestIdentity, error) {
-	cookie, err := r.Cookie(identityCookie)
+	cookie, err := r.Cookie(sessionCookie)
+	legacy := errors.Is(err, http.ErrNoCookie)
+	if legacy {
+		cookie, err = r.Cookie(identityCookie)
+	}
 	if errors.Is(err, http.ErrNoCookie) {
 		return nil, nil
 	}
@@ -48,6 +55,9 @@ func (s *Server) verifyCookieIdentity(ctx context.Context, r *http.Request) (*st
 	id, token, _ := strings.Cut(cookie.Value, ".")
 	identity, err := s.store.VerifyIdentity(ctx, id, token)
 	if errors.Is(err, storage.ErrInvalidIdentity) {
+		return nil, nil
+	}
+	if legacy && identity != nil && !time.Now().Before(identity.LegacyExpiry) {
 		return nil, nil
 	}
 	return identity, err

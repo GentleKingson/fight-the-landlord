@@ -209,3 +209,14 @@ func (sm *SessionManager) EnsureSession(id, name string) {
 		sm.sessions[id] = &PlayerSession{PlayerID: id, PlayerName: name, IsOnline: true}
 	}
 }
+
+// Rename updates the name restored on subsequent connections.
+func (sm *SessionManager) Rename(id, name string) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	if player := sm.sessions[id]; player != nil {
+		player.mu.Lock()
+		player.PlayerName = name
+		player.mu.Unlock()
+	}
+}

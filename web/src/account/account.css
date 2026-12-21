@@ -1,0 +1,160 @@
+.account-dialog {
+  width: min(420px, 100vw - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--gold-line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  background: var(--sea);
+  color: var(--text-light);
+  text-align: left;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.account-dialog::backdrop {
+  background: var(--table-shadow);
+  backdrop-filter: blur(4px);
+}
+
+.account-head,
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.account-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 12px 8px 20px;
+  background: var(--sea);
+  border-bottom: 1px solid var(--gold-line);
+}
+
+.account-title {
+  margin: 0;
+  font: 800 21px/1.4 var(--font-display);
+  color: var(--gold-hi);
+}
+
+.account-content,
+.account-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.account-content {
+  padding: 20px;
+  margin: 0;
+  border: 0;
+}
+
+.account-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-row .player-avatar {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  background: transparent;
+  color: var(--gold-soft);
+  font-weight: 600;
+}
+
+.account-link:enabled:hover {
+  color: var(--text-white);
+  text-decoration: underline;
+}
+
+.account-link:disabled {
+  opacity: 0.55;
+}
+
+.account-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--table-label);
+}
+
+.account-alert {
+  margin: 0;
+  color: var(--table-highlight);
+}
+
+.account-input {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--control-paper);
+  color: var(--card-ink);
+  border-radius: var(--radius-sm);
+}
+
+.account-dialog input:focus-visible {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: 2px;
+}
+
+.account-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.account-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--button-blue);
+}
+
+.account-secret {
+  display: block;
+  text-align: center;
+  padding: 12px;
+  font:
+    700 18px/1.5 ui-monospace,
+    monospace;
+  user-select: all;
+  color: var(--sea);
+  background: var(--control-paper);
+  border-radius: var(--radius-sm);
+}
+
+.account-digits {
+  font-size: 32px;
+  letter-spacing: 0.15em;
+}
+
+.account-device {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--gold-line);
+}
+
+.account-device .account-link {
+  flex: none;
+}

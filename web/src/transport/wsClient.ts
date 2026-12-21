@@ -152,7 +152,10 @@ export class GameSocket {
       // result). Only the latter can resolve a pending action or unlock sending.
       if (message.type === MsgType.Reconnected && this.pending) {
         const payload = message.payload as { player_id?: string; game_state?: { last_action_token?: string } };
-        if (payload.game_state) {
+        if (payload.player_id && payload.player_id !== this.pending.player) {
+          this.finish(null);
+          useAppStore.setState({ submissionMessage: '' });
+        } else if (payload.game_state) {
           this.finish(payload.player_id === this.pending.player && payload.game_state.last_action_token === this.pending.token);
         } else {
           this.finish(null);
@@ -199,9 +202,10 @@ export class GameSocket {
       this.markUnknown();
       this.socket = null;
       useAppStore.getState().setConnected(false);
-      if (event.code === SESSION_REPLACED_CLOSE_CODE) {
+      if ([SESSION_REPLACED_CLOSE_CODE, 4002, 4003].includes(event.code)) {
         this.intentionalClose = true;
         useAppStore.setState({ sessionReplaced: true });
+        window.dispatchEvent(new CustomEvent('ddz-paused', { detail: event.code }));
         return;
       }
       if (!this.intentionalClose) {
@@ -341,6 +345,6 @@ export class GameSocket {
 
 /** Creates a GameSocket targeting the current page host's `/ws` endpoint. */
 export function createGameSocket(): GameSocket {
-  const url = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
+  const url = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws?account`;
   return new GameSocket(url);
 }
