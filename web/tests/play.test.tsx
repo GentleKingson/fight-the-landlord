@@ -106,7 +106,9 @@ it.each([0, 1, 2])('keeps previous player left and next player right with their 
   receive({ type: MsgType.CardPlayed, payload: { player_id: 'p2', player_name: '山月', cards: [{ rank: 9, suit: 1, color: 1 }], cards_left: 19, hand_type: '单张' } });
   receive({ type: MsgType.CardPlayed, payload: { player_id: 'p3', player_name: '松风', cards: [{ rank: 10, suit: 0, color: 0 }], cards_left: 16, hand_type: '单张' } });
 
-  render(<GameTable socket={{ send: vi.fn() } as unknown as GameSocket} />);
+  const { container } = render(<GameTable socket={{ send: vi.fn() } as unknown as GameSocket} />);
+  expect(container.querySelectorAll('.landlord-crown')).toHaveLength(1);
+  expect(container.querySelector('.seat-panel--right .landlord-crown')).not.toBeNull();
   const left = screen.getByRole('region', { name: '松风的出牌' });
   const right = screen.getByRole('region', { name: '山月的出牌' });
   expect(left.classList.contains('played-seat--left')).toBe(true);

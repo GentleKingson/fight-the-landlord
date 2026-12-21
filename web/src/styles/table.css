@@ -261,12 +261,29 @@
   border: 1px solid #d7eaff77;
   background: #214f7c;
   box-shadow: 0 3px 9px var(--table-shadow);
-  overflow: hidden;
   font-size: 18px;
 }
+.live-table .player-avatar:has(.landlord-crown) { border: 2px solid var(--gold-accent); }
+.landlord-crown {
+  position: absolute;
+  top: -22%;
+  left: -12%;
+  width: max(21px, 58%);
+  aspect-ratio: 1;
+  padding: 6%;
+  color: var(--gold-hi);
+  background: var(--crest-red-dark);
+  border: 2px solid var(--gold-accent);
+  border-radius: 50%;
+  box-shadow: 0 2px 5px var(--table-shadow);
+  pointer-events: none;
+}
+.seat-panel--right .landlord-crown { left: auto; right: -12%; }
 .live-table .is-active .player-avatar { box-shadow: 0 0 0 2px #76e0ca, 0 0 14px #82f2cf55; }
 .live-table .has-played .player-avatar { box-shadow: 0 0 0 2px var(--table-highlight), 0 0 14px #ffc14d47; }
 .live-table .is-active strong { color: var(--turn-active); }
+.live-table .is-landlord strong,
+.hand-heading:has(.landlord-crown) strong { color: var(--table-highlight); }
 
 .player-badge > div {
   min-width: 0;
@@ -531,7 +548,7 @@
   .table-screen.live-table { --pad: 2px; --avatar: 28px; }
   .table-topbar { padding-block: 0; }
   .table-tools .tool-button { min-height: 36px; }
-  .hand-heading .player-avatar, .turn-banner__copy span { display: none; }
+  .hand-heading .player-avatar:not(:has(.landlord-crown)), .turn-banner__copy span { display: none; }
   .opponent-row { min-height: 52px; }
   .player-identity { display: flex; gap: 3px; align-items: center; }
   .player-identity span { font-size: 10px; }

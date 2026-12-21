@@ -125,6 +125,7 @@ export function GameTable({ socket }: GameTableProps) {
     (targetPlayerId === seats.left.id || targetPlayerId === seats.right.id) &&
     seatActions[seats.left.id]?.type === 'play' && seatActions[seats.right.id]?.type === 'play';
   const isBidding = phase === 'bidding' || phase === 'dealing';
+  const myAvatar = <PlayerAvatar name={seats.me?.name || '我'} src={selfAvatar} landlord={!isBidding && seats.me?.is_landlord} />;
 
   return (
     <main className="table-screen live-table">
@@ -212,8 +213,8 @@ export function GameTable({ socket }: GameTableProps) {
       <PlayerHand phase={phase} active={isMyTurn} played={focusPlayerId === playerId}>
         {
           openAccount ? <button className="account-trigger" aria-label="连接新设备" onClick={() => openAccount('connect')}>
-            <PlayerAvatar name={seats.me?.name || '我'} src={selfAvatar} />
-          </button> : <PlayerAvatar name={seats.me?.name || '我'} src={selfAvatar} />
+            {myAvatar}
+          </button> : myAvatar
         }
         <strong>{seats.me?.name || '我'} · {isBidding ? '待定' : seats.me?.is_landlord ? '地主' : '农民'}</strong>
       </PlayerHand>
@@ -360,11 +361,12 @@ function SeatPanel({ player, side, active, action, played }: SeatPanelProps) {
 function PlayerBadge({ side, player, active, action }: PlayerBadgeProps) {
   const phase = useAppStore((state) => state.phase);
   const pendingRole = phase === 'dealing' || phase === 'bidding';
+  const landlord = !pendingRole && player.is_landlord;
   const low = phase === 'playing' && player.cards_count > 0 && player.cards_count <= 2;
   const actionLabel = seatActionLabel(action);
   return (
-    <div className={`player-badge ${active ? 'is-active' : ''} ${player.is_landlord ? 'is-landlord' : ''}`}>
-      <PlayerAvatar name={player.name} src={player.is_bot ? BOT_AVATARS[side === 'left' ? 0 : 1] : selfAvatar} />
+    <div className={`player-badge ${active ? 'is-active' : ''} ${landlord ? 'is-landlord' : ''}`}>
+      <PlayerAvatar name={player.name} src={player.is_bot ? BOT_AVATARS[side === 'left' ? 0 : 1] : selfAvatar} landlord={landlord} />
       <div className="player-info">
         <div className="player-identity">
           <strong title={player.name}>{player.name}</strong>
