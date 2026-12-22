@@ -118,11 +118,11 @@ function LobbySubPanel({ socket, panel }: LobbySubPanelProps) {
     return <StatsPanel socket={socket} />;
   }
   return (
-    <section className="sub-panel">
+    <section className="sub-panel sub-panel--rules">
       <header className="sub-panel__head">
-        <div className="sub-panel__title">
+        <div className="rules-head-row">
           <h2>玩法说明</h2>
-          <p>标准三人斗地主规则与操作指引</p>
+          <p>标准三人斗地主 · 分章速览</p>
         </div>
       </header>
       <RulesPanel />

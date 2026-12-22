@@ -1,17 +1,101 @@
-/** Static Dou Dizhu rules summary displayed in the lobby panel and table drawer. */
+import { useId, useState } from 'react';
+
+type RulesChapter = 'flow' | 'hands' | 'scoring';
+
+const CHAPTERS: ReadonlyArray<{ id: RulesChapter; title: string; subtitle: string }> = [
+  { id: 'flow', title: '01 流程与胜负', subtitle: '叫抢 · 阵营 · 领出' },
+  { id: 'hands', title: '02 牌型与大小', subtitle: '常规牌型 · 炸弹王炸' },
+  { id: 'scoring', title: '03 倍数与操作', subtitle: '计分 · 榜单 · 快捷键' }
+];
+
+/** Chaptered Dou Dizhu rules summary displayed in the lobby panel and table drawer. */
 export function RulesPanel() {
+  const [chapter, setChapter] = useState<RulesChapter>('flow');
+  const idPrefix = useId();
+  const activeTabId = `${idPrefix}-tab-${chapter}`;
+  const activePanelId = `${idPrefix}-panel-${chapter}`;
+
   return (
     <div className="rules-panel">
-      <p>地主独自对抗两名农民。同阵营任意一人先出完手牌，该阵营获胜。</p>
-      <p>选牌：点击切换选中状态，也可拖动连续选牌。键盘用方向键移动、空格或 Enter 选牌；“重选”清空选择。“提示”再次点击可切换可用方案。</p>
-      <p>叫抢：按顺序叫地主；不叫者失去本轮抢地主资格。有人叫地主后进入抢地主阶段，按界面提示决定抢或不抢；抢地主会翻倍。全员不叫时重新发牌。身份确定后地主获得三张底牌并先出牌。</p>
-      <p>支持单张、对子、三张、三带一、三带二、顺子、连对、飞机及带翅膀、四带二、炸弹和王炸。顺子至少五张，连对至少三对，顺子、连对和飞机主体不含 2 和王。</p>
-      <p>跟牌需同牌型、同张数且点数更大；炸弹可压普通牌型，王炸最大。其他两人均不出后开启新一轮，由最后出牌者领出；领出不能“不出”。</p>
-      <p>春天：地主出完手牌时，两名农民都没出过牌。反春天：农民先出完，地主只出过首手牌。两种情况都在已有倍数上再翻一倍，“不出”不算出牌。</p>
-      <p>计分：底分为 1，叫地主从 1 倍开始，每次抢地主、打出普通炸弹或王炸都翻一倍。每名农民赢或输「底分 × 最终倍数」，地主承担两份，三家合计为零。</p>
-      <p>三名真人的正式局按本局得分累加积分，输分照扣，可为负数，没有额外奖励。只要有一名电脑玩家就是练习局，仍显示本局得分，但不计入战绩、积分和榜单。</p>
-      <p>日榜和周榜只累计本日或本周的正式局得分，以香港时间零点为界，周一开始新的一周。</p>
-      <p>超时：叫抢按不叫／不抢处理；出牌由系统自动处理，请在倒计时结束前操作。最后 5 秒会强化提醒，静音不影响视觉提示。</p>
+      <div className="rules-rail" role="tablist" aria-label="规则章节">
+        {CHAPTERS.map((item) => {
+          const isActive = chapter === item.id;
+          return (
+            <button
+              key={item.id}
+              id={`${idPrefix}-tab-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-controls={`${idPrefix}-panel-${item.id}`}
+              className={`rules-nav${isActive ? ' is-active' : ''}`}
+              onClick={() => setChapter(item.id)}
+            >
+              <strong>{item.title}</strong>
+              <span>{item.subtitle}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        id={activePanelId}
+        className="rules-stage"
+        role="tabpanel"
+        aria-labelledby={activeTabId}
+      >
+        {chapter === 'flow' ? (
+          <>
+            <div className="rules-cards">
+              <div className="rules-card">
+                <strong>叫抢定地主</strong>
+                <p>顺次叫抢，不叫失去本轮抢权；全不叫重发。地主拿 3 张底牌先出。</p>
+              </div>
+              <div className="rules-card">
+                <strong>1 打 2 阵营胜负</strong>
+                <p>1 名地主对抗 2 名农民；同阵营任一人先出完手牌，全阵营获胜。</p>
+              </div>
+              <div className="rules-card">
+                <strong>跟牌与新一轮</strong>
+                <p>跟牌同型同张数更大；另两家均不出后由最后出牌者领出。</p>
+              </div>
+            </div>
+            <div className="rules-strip">
+              领出不能选「不出」；最后 5 秒强化视觉提醒，超时由系统自动处理。
+            </div>
+          </>
+        ) : null}
+
+        {chapter === 'hands' ? (
+          <>
+            <div className="rules-hands">
+              <div className="rules-hand"><strong>单张 / 对子</strong><code>K · 33</code></div>
+              <div className="rules-hand"><strong>三张 / 三带一·二</strong><code>3334 · 33344</code></div>
+              <div className="rules-hand"><strong>顺子（5张+）</strong><code>34567</code></div>
+              <div className="rules-hand"><strong>连对（3对+）</strong><code>334455</code></div>
+              <div className="rules-hand"><strong>飞机 / 四带二</strong><code>333444+翅</code></div>
+              <div className="rules-hand rules-hand--power"><strong>炸弹 / 王炸（最大）</strong><code>3333 · 小王大王</code></div>
+            </div>
+            <div className="rules-strip">
+              点数顺序：大王 &gt; 小王 &gt; 2 &gt; A &gt; K … 3 · 顺子、连对和飞机主体不含 2 和王。
+            </div>
+          </>
+        ) : null}
+
+        {chapter === 'scoring' ? (
+          <>
+            <div className="rules-mults">
+              <div className="rules-mult"><strong>×1</strong><span>叫地主起倍</span></div>
+              <div className="rules-mult"><strong>×2</strong><span>每次抢地主</span></div>
+              <div className="rules-mult"><strong>×2</strong><span>炸弹 / 王炸</span></div>
+              <div className="rules-mult"><strong>×2</strong><span>春天 / 反春</span></div>
+            </div>
+            <div className="rules-strip">
+              底分 1，农民 ±(1×倍数)、地主两份（三家零和）。全真人正式局计榜（含电脑为练习局），日/周榜按香港时间零点与周一起算；支持点击、拖动及方向键 + 空格选牌。
+            </div>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

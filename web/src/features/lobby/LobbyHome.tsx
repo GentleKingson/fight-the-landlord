@@ -57,91 +57,127 @@ export function LobbyHome({ socket }: LobbyProps) {
 
   return (
     <section className="lobby-home">
-      <div className="quick-card">
-        <div className="quick-card__art" aria-hidden="true">
-          <span className="quick-card__back" />
-          <Card card={{ rank: 13, suit: 1, color: 1 }} size="played" disabled />
-          <Card card={{ rank: 14, suit: 0, color: 0 }} size="played" disabled />
-        </div>
-        <div className="quick-card__copy">
+      <div className="lobby-hero">
+        <div className="lobby-hero__copy">
           <h2>快速开局</h2>
-          <p>匹配在线玩家，进入标准三人牌桌。</p>
-        </div>
-        <button
-          className="primary-action"
-          disabled={Boolean(pending)}
-          onClick={() => {
-            startMatch('online');
-          }}
-        >
-          <Icon name="play" /> 快速开局
-        </button>
-      </div>
-
-      <div className="entry-grid">
-        <button
-          className="entry-tile"
-          disabled={Boolean(pending)}
-          onClick={() => {
-            submitRoomRequest(socket, MsgType.CreateRoom);
-          }}
-        >
-          <Icon name="room" />
-          <strong>{pending === MsgType.CreateRoom ? '正在创建…' : '创建房间'}</strong>
-          <span>好友同玩</span>
-        </button>
-        <div className="practice-entry">
-          <button className="entry-tile" disabled={Boolean(pending)} onClick={() => startMatch('practice')}>
-            <Icon name="bot" />
-            <strong>人机练习</strong>
-            <span>{practiceTier === 'casual' ? '推荐 · 自动调级' : '不计战绩与积分'}</span>
-          </button>
-          {defaultTier && (
-            <select
-              aria-label="人机难度"
+          <p>匹配在线玩家，进入标准三人牌桌。真随机发牌，不控牌、无广告，纯粹拼运气与技巧。</p>
+          <div className="lobby-hero__cta">
+            <button
+              className="primary-action"
               disabled={Boolean(pending)}
-              value={practiceTier}
-              onChange={(event) => selectPracticeTier(event.target.value)}
+              onClick={() => {
+                startMatch('online');
+              }}
             >
-              <option value="casual">休闲模式</option>
-              {tierNames.map((name, level) => (
-                <option key={name} value={`L${level}`}>L{level} {name}</option>
-              ))}
-            </select>
-          )}
-          {defaultTier && practiceTier === 'casual' && <CasualDetails />}
+              <Icon name="play" /> 快速开局
+            </button>
+          </div>
+        </div>
+        <div className="lobby-hero__stage" aria-hidden="true">
+          <div className="quick-card__art">
+            <span className="quick-card__back" />
+            <Card card={{ rank: 13, suit: 1, color: 1 }} size="played" disabled />
+            <Card card={{ rank: 14, suit: 0, color: 0 }} size="played" disabled />
+          </div>
         </div>
       </div>
 
-      <form
-        className="join-strip"
-        onSubmit={(event) => {
-          event.preventDefault();
-          joinRoom();
-        }}
-      >
-        <label htmlFor="room-code">加入房间</label>
-        <input
-          id="room-code"
-          name="room_code"
-          value={roomCodeInput}
-          onChange={(event) => {
-            setRoomCodeInput(event.target.value);
+      <div className="lobby-modes">
+        <div className="entry-grid">
+          <button
+            className="entry-tile"
+            disabled={Boolean(pending)}
+            onClick={() => {
+              submitRoomRequest(socket, MsgType.CreateRoom);
+            }}
+          >
+            <Icon name="room" />
+            <strong>{pending === MsgType.CreateRoom ? '正在创建…' : '创建房间'}</strong>
+            <span>好友同玩</span>
+            <svg className="entry-tile__mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2 22 12 12 22 2 12Z" />
+            </svg>
+            <svg
+              className="entry-tile__chev"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+          <div className="practice-entry">
+            <button className="entry-tile" disabled={Boolean(pending)} onClick={() => startMatch('practice')}>
+              <Icon name="bot" />
+              <strong>人机练习</strong>
+              <span>{practiceTier === 'casual' ? '推荐 · 自动调级' : '不计战绩与积分'}</span>
+              <svg className="entry-tile__mark" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2a5 5 0 0 0-4 8 5 5 0 1 0 3 8c0 2-1 3-3 4h8c-2-1-3-2-3-4a5 5 0 1 0 3-8 5 5 0 0 0-4-8Z" />
+              </svg>
+              <svg
+                className="entry-tile__chev"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+            </button>
+            {defaultTier && (
+              <select
+                aria-label="人机难度"
+                disabled={Boolean(pending)}
+                value={practiceTier}
+                onChange={(event) => selectPracticeTier(event.target.value)}
+              >
+                <option value="casual">休闲模式</option>
+                {tierNames.map((name, level) => (
+                  <option key={name} value={`L${level}`}>L{level} {name}</option>
+                ))}
+              </select>
+            )}
+            {defaultTier && practiceTier === 'casual' && <CasualDetails />}
+          </div>
+        </div>
+
+        <form
+          className="join-strip"
+          onSubmit={(event) => {
+            event.preventDefault();
+            joinRoom();
           }}
-          {...imeEnter}
-          maxLength={8}
-          placeholder="输入房间号"
-          inputMode="numeric"
-          enterKeyHint="go"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-        />
-        <button type="submit" disabled={Boolean(pending)}>
-          {pending === MsgType.JoinRoom ? '正在加入…' : '加入'}
-        </button>
-      </form>
+        >
+          <label htmlFor="room-code">加入房间</label>
+          <input
+            id="room-code"
+            name="room_code"
+            value={roomCodeInput}
+            onChange={(event) => {
+              setRoomCodeInput(event.target.value);
+            }}
+            {...imeEnter}
+            maxLength={8}
+            placeholder="输入房间号"
+            inputMode="numeric"
+            enterKeyHint="go"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          <button type="submit" disabled={Boolean(pending)}>
+            {pending === MsgType.JoinRoom ? '正在加入…' : '加入'}
+          </button>
+        </form>
+      </div>
 
       <section className="room-browser" aria-label="可加入房间">
         <div className="room-browser__head">
@@ -170,13 +206,24 @@ export function LobbyHome({ socket }: LobbyProps) {
               </button>
             ))
           ) : (
-            <p className="empty-text">
-              {requested
-                ? '当前没有可加入的房间，可创建房间邀请好友或刷新重试。'
-                : '点击刷新查看可加入房间，也可创建房间邀请好友。'}
-            </p>
+            <div className="room-browser__empty">
+              <p className="empty-text">
+                {requested
+                  ? '当前没有可加入的房间，可创建房间邀请好友或刷新重试。'
+                  : '点击右上角刷新查看可加入房间，或立即创建一个好友房。'}
+              </p>
+              <button
+                type="button"
+                className="secondary-action"
+                disabled={Boolean(pending)}
+                onClick={refreshRooms}
+              >
+                立即刷新房间
+              </button>
+            </div>
           )}
         </div>
+        <p className="room-browser__note">真随机发牌 · 机器人牌桌仅作练习，不计入排位积分</p>
       </section>
     </section>
   );

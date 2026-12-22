@@ -140,7 +140,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .ranking-skeleton .ranking-row { animation: ranking-pulse 850ms ease-in-out infinite alternate; }
-  .ranking-medal { animation: medal-enter 380ms cubic-bezier(.2, .9, .3, 1.4) backwards; }
+  .ranking-medal { animation: medal-enter 380ms cubic-bezier(.16, 1, .3, 1) backwards; }
   .is-top-2 .ranking-medal { animation-delay: 70ms; }
   .is-top-3 .ranking-medal { animation-delay: 140ms; }
 }

@@ -169,7 +169,7 @@
   line-height: 1;
 }
 
-.live-table :is(.bottom-cards, .played-cards) .card__joker-art {
+.live-table :is(.bottom-cards, .played-cards, .history-cards) .card__joker-art {
   width: 70%;
   height: 70%;
   font-size: 0;
@@ -181,8 +181,8 @@
   font-size: calc(var(--w) * .12);
 }
 
-.live-table :is(.hand, .played-cards, .bottom-cards) .card--red { color: #da1129; }
-.live-table :is(.hand, .played-cards, .bottom-cards) .card--black { color: #141823; }
+.live-table :is(.hand, .played-cards, .bottom-cards, .history-cards) .card--red { color: #da1129; }
+.live-table :is(.hand, .played-cards, .bottom-cards, .history-cards) .card--black { color: #141823; }
 
 /* ---------- Card Back & Placeholders ---------- */
 .card-back-stack {

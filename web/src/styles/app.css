@@ -323,10 +323,6 @@ summary:focus-visible {
   color: rgba(255, 255, 255, .7);
 }
 
-.rules-panel p {
-  line-height: 1.7;
-}
-
 .submission-notice {
   flex: none;
   display: flex;

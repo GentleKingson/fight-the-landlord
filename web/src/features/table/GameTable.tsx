@@ -130,31 +130,40 @@ export function GameTable({ socket }: GameTableProps) {
   return (
     <main className="table-screen live-table">
       <header className="table-topbar" aria-label="牌桌状态">
-        <div className="table-brand">
-          <span className="table-brand__logo">{tier === 'casual' ? '休闲模式' : tier ? `练习局 ${tier}` : players.some((p) => p.is_bot) ? '练习局' : '斗地主'}</span>
-          {roomCode && <span aria-label={`房间号 ${roomCode}`}><span className="room-prefix">房间号 </span>{roomCode}</span>}
+        <div className="table-island table-island--left">
+          <div className="table-brand">
+            <span className="table-brand__logo">{tier === 'casual' ? '休闲模式' : tier ? `练习局 ${tier}` : players.some((p) => p.is_bot) ? '练习局' : '斗地主'}</span>
+            {roomCode && <span aria-label={`房间号 ${roomCode}`}><span className="room-prefix">房间号 </span>{roomCode}</span>}
+          </div>
+          <span className="table-island__sep" aria-hidden="true" />
+          <div className="table-score-strip">
+            <span>底分 {baseScore || '—'}</span>
+            <strong key={multiplier}>倍数 {multiplier ? `x${multiplier}` : '—'}</strong>
+          </div>
         </div>
-        <div className="table-score-strip">
-          <span>底分 {baseScore || '—'}</span>
-          <strong key={multiplier}>倍数 {multiplier ? `x${multiplier}` : '—'}</strong>
+
+        <div className="table-island table-island--center">
+          <BottomCards cards={bottomCards} revealed={bottomCardsRevealed} />
         </div>
-        <BottomCards cards={bottomCards} revealed={bottomCardsRevealed} />
-        <div className={`table-network is-${quality}`} role="status">
-          <span className="network-dot" />
-          <span>{syncing ? '同步牌局' : !connected ? '连接中断' : probing ? '检测网络' : latency ? `${latency}ms` : '已连接'}</span>
-        </div>
-        <div className="table-tools">
-          {tier === 'casual' && phase !== 'game_over' && (
-            <button className="casual-leave" disabled={!connected} onClick={() => {
-              if (window.confirm('退出休闲模式？本局不计战绩，也不会调整难度。') && !socket.send(MsgType.LeaveRoom)) {
-                useAppStore.getState().setError('退出失败，请等待连接恢复后重试');
-              }
-            }}>退出</button>
-          )}
-          <SoundToggle />
-          <ToolButton drawer="counter" label="记牌器" icon="counter" />
-          <ToolButton drawer="history" label="历史" icon="history" />
-          <ToolButton drawer="rules" label="规则" icon="rules" />
+
+        <div className="table-island table-island--right">
+          <div className={`table-network is-${quality}`} role="status">
+            <span className="network-dot" />
+            <span>{syncing ? '同步牌局' : !connected ? '连接中断' : probing ? '检测网络' : latency ? `${latency}ms` : '已连接'}</span>
+          </div>
+          <div className="table-tools">
+            {tier === 'casual' && phase !== 'game_over' && (
+              <button className="casual-leave" disabled={!connected} onClick={() => {
+                if (window.confirm('退出休闲模式？本局不计战绩，也不会调整难度。') && !socket.send(MsgType.LeaveRoom)) {
+                  useAppStore.getState().setError('退出失败，请等待连接恢复后重试');
+                }
+              }}>退出</button>
+            )}
+            <SoundToggle />
+            <ToolButton drawer="counter" label="记牌器" icon="counter" />
+            <ToolButton drawer="history" label="历史" icon="history" />
+            <ToolButton drawer="rules" label="规则" icon="rules" />
+          </div>
         </div>
       </header>
 
