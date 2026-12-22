@@ -28,21 +28,10 @@ export function sendMatch(socket: GameSocket, mode: 'online' | 'practice') {
     useAppStore.setState({ botFill: null, botChoicePending: false });
     return true;
   }
-  const { defaultTier, practiceTier } = useAppStore.getState();
-  if (defaultTier && practiceTier === 'casual') return socket.send(MsgType.PracticeMatch, { casual: true });
-  return defaultTier
-    ? socket.send(MsgType.PracticeMatch, { tier: practiceTier || defaultTier })
-    : socket.send(MsgType.PracticeMatch);
-}
-
-export function selectPracticeTier(tier: string) {
-  const player = useAppStore.getState().playerId;
-  useAppStore.setState({ practiceTier: tier });
-  try {
-    localStorage.setItem('ddz_practice_' + player, tier);
-  } catch {
-    // The in-memory selection remains usable.
-  }
+  if (!useAppStore.getState().defaultTier) return socket.send(MsgType.PracticeMatch);
+  if (!socket.send(MsgType.PracticeMatch, { casual: true })) return false;
+  useAppStore.setState({ practiceTier: 'casual' });
+  return true;
 }
 
 useAppStore.subscribe((state, previous) => {

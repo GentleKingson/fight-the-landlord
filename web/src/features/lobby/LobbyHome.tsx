@@ -1,6 +1,5 @@
 import { MsgType } from '../../protocol/types';
-import { CasualDetails } from './CasualDetails';
-import { selectPracticeTier, sendMatch, useAppStore } from '../../stores/appStore';
+import { sendMatch, useAppStore } from '../../stores/appStore';
 import { Card } from '../../shared/cards/Card';
 import { Icon } from '../../shared/ui/Icon';
 import { useImeSafeEnter } from '../../shared/ui/imeSafeSubmit';
@@ -8,11 +7,8 @@ import { useLobbyRequest } from './useLobbyRequest';
 import type { LobbyProps } from './Lobby';
 import { submitRoomRequest } from './roomRequest';
 
-const tierNames = ['新手', '入门', '休闲', '进阶', '高手', '大师', '宗师'];
-
 export function LobbyHome({ socket }: LobbyProps) {
   const defaultTier = useAppStore((state) => state.defaultTier);
-  const practiceTier = useAppStore((state) => state.practiceTier);
   const { status, retry, requested } = useLobbyRequest(
     socket,
     MsgType.GetRoomList,
@@ -110,42 +106,26 @@ export function LobbyHome({ socket }: LobbyProps) {
               <path d="M9 6l6 6-6 6" />
             </svg>
           </button>
-          <div className="practice-entry">
-            <button className="entry-tile" disabled={Boolean(pending)} onClick={() => startMatch('practice')}>
-              <Icon name="bot" />
-              <strong>人机练习</strong>
-              <span>{practiceTier === 'casual' ? '推荐 · 自动调级' : '不计战绩与积分'}</span>
-              <svg className="entry-tile__mark" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2a5 5 0 0 0-4 8 5 5 0 1 0 3 8c0 2-1 3-3 4h8c-2-1-3-2-3-4a5 5 0 1 0 3-8 5 5 0 0 0-4-8Z" />
-              </svg>
-              <svg
-                className="entry-tile__chev"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M9 6l6 6-6 6" />
-              </svg>
-            </button>
-            {defaultTier && (
-              <select
-                aria-label="人机难度"
-                disabled={Boolean(pending)}
-                value={practiceTier}
-                onChange={(event) => selectPracticeTier(event.target.value)}
-              >
-                <option value="casual">休闲模式</option>
-                {tierNames.map((name, level) => (
-                  <option key={name} value={`L${level}`}>L{level} {name}</option>
-                ))}
-              </select>
-            )}
-            {defaultTier && practiceTier === 'casual' && <CasualDetails />}
-          </div>
+          <button className="entry-tile practice-entry" disabled={Boolean(pending)} onClick={() => startMatch('practice')}>
+            <Icon name="bot" />
+            <strong>人机练习</strong>
+            <span>{defaultTier ? '自动匹配等级' : '不计战绩与积分'}</span>
+            <svg className="entry-tile__mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2a5 5 0 0 0-4 8 5 5 0 1 0 3 8c0 2-1 3-3 4h8c-2-1-3-2-3-4a5 5 0 1 0 3-8 5 5 0 0 0-4-8Z" />
+            </svg>
+            <svg
+              className="entry-tile__chev"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
         </div>
 
         <form

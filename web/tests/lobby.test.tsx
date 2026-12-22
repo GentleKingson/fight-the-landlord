@@ -63,6 +63,17 @@ it('enters matching immediately and sends only one practice request on repeated 
   expect(send).toHaveBeenCalledWith(MsgType.PracticeMatch);
 });
 
+it('starts casual practice directly even after a fixed-tier game', () => {
+  useAppStore.setState({ phase: 'lobby', lobbyPanel: 'home', defaultTier: 'L5', practiceTier: 'L2' });
+  const send = vi.fn().mockReturnValue(true);
+  render(<Lobby socket={{ send } as unknown as GameSocket} />);
+  expect(screen.queryByRole('combobox', { name: '人机难度' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /详情/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /人机练习/ }));
+  expect(send).toHaveBeenCalledExactlyOnceWith(MsgType.PracticeMatch, { casual: true });
+  expect(useAppStore.getState().practiceTier).toBe('casual');
+});
+
 it('shows a vacant middle seat without duplicating the third player', () => {
   useAppStore.setState({ phase: 'waiting', lobbyPanel: 'home', players: [
     { id: 'a', name: 'A', seat: 0, ready: false, is_landlord: false, online: true, cards_count: 0 },

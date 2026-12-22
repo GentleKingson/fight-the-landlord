@@ -45,9 +45,7 @@ export const handleConnectionMessage: MessageHandler = (message, state, set) => 
           : {}),
         connected: true,
         defaultTier: payload.default_tier ?? '',
-        practiceTier: payload.default_tier
-          ? (samePlayer && state.practiceTier) || savedTier(payload.player_id)
-          : '',
+        practiceTier: keepActiveView ? state.practiceTier : '',
         ...(!['pending', 'unknown'].includes(state.submission)
           ? ({ submission: 'idle', submissionMessage: '' } as const)
           : {}),
@@ -167,14 +165,4 @@ export const handleConnectionMessage: MessageHandler = (message, state, set) => 
 
 export function isReady(state: AppState) {
   return state.connected && !state.syncing;
-}
-
-function savedTier(player: string) {
-  try {
-    const saved = localStorage.getItem('ddz_practice_' + player);
-    if (saved && /^L[0-6]$/.test(saved)) return saved;
-  } catch {
-    // Storage is optional in private browsing.
-  }
-  return 'casual';
 }

@@ -202,7 +202,7 @@
   color: var(--gold-soft);
 }
 
-.practice-entry .entry-tile .icon { background: var(--gold-text); color: var(--sea); }
+.entry-tile.practice-entry .icon { background: var(--gold-text); color: var(--sea); }
 .entry-tile span { color: var(--table-label); font-size: 12px; }
 
 .entry-tile .icon {
