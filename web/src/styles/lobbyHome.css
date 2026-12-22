@@ -151,7 +151,7 @@
   box-shadow: inset 0 0 0 2px #a96d46, 0 3px 6px #0004;
 }
 
-.lobby-home :is(.primary-action, .entry-tile, .secondary-action, .join-strip button),
+.lobby-home :is(.primary-action, .entry-tile, .practice-entry, .secondary-action, .join-strip button),
 .lobby-hero .icon,
 .entry-tile .icon {
   transition: transform .2s cubic-bezier(.16, 1, .3, 1), filter .16s ease;
@@ -161,11 +161,13 @@
   .lobby-hero:has(.primary-action:enabled:hover) .quick-card__back { rotate: -8deg; }
   .lobby-hero:has(.primary-action:enabled:hover) .card:last-child { rotate: 8deg; }
   .lobby-hero .primary-action:enabled:hover .icon { transform: translateX(3px); }
-  .entry-tile:enabled:hover { transform: translateY(-3px); }
+  .entry-grid > .entry-tile:enabled:hover,
+  .practice-entry:hover:has(> .entry-tile:enabled) { transform: translateY(-3px); }
   .entry-tile:enabled:hover .icon { transform: rotate(-9deg); }
 }
 
-.lobby-home :is(.primary-action, .entry-tile, .secondary-action, .join-strip button):enabled:active {
+.lobby-home :is(.primary-action, .entry-grid > .entry-tile, .secondary-action, .join-strip button):enabled:active,
+.practice-entry:has(> .entry-tile:enabled:active) {
   transform: scale(.96);
   transition-duration: 80ms;
 }
